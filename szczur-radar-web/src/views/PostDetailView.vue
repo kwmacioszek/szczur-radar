@@ -8,7 +8,7 @@ import ErrorState from '../components/ErrorState.vue'
 import LoadingState from '../components/LoadingState.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PostAssessment from '../components/PostAssessment.vue'
-import { formatDateTime, postOrigin, postType } from '../labels'
+import { formatDateTime, originalUrl, postOrigin, postType } from '../labels'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,16 +47,7 @@ const title = computed(() => {
 })
 
 /** The original on the source's site: only an http(s) address becomes a link. */
-const original = computed(() => {
-  const address = post.value?.webUrl
-  if (!address) return null
-  try {
-    const url = new URL(address)
-    return url.protocol === 'https:' || url.protocol === 'http:' ? { href: url.href, host: url.hostname } : null
-  } catch {
-    return null
-  }
-})
+const original = computed(() => originalUrl(post.value?.webUrl))
 
 /**
  * `retry`: from the error's own button, whose error stays until the answer. The busy button loses the focus, so after
