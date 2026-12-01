@@ -88,6 +88,20 @@ export function postOrigin(source: string, channel: string): string {
 }
 
 /**
+ * A post's original on its source's site: its `href` and host. Only an http(s) address becomes a link, so an address
+ * like `javascript:` never reaches an `href`; anything else, or no address, is `null`.
+ */
+export function originalUrl(address: string | null | undefined): { href: string; host: string } | null {
+  if (!address) return null
+  try {
+    const url = new URL(address)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? { href: url.href, host: url.hostname } : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * The word for a post's item type in each source's own vocabulary (source → item type → word). Wykop's words never
  * go to Reddit (PRD FR-023, Q-13). Not a set of `labels`: it is the product of two sets of values.
  */
@@ -135,6 +149,13 @@ const date = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeZone: 'E
 /** The Warsaw calendar day of an instant, e.g. `1.10.2026`. */
 export function formatDate(iso: string): string {
   return date.format(new Date(iso))
+}
+
+const count = new Intl.NumberFormat('pl-PL')
+
+/** A count as Polish text: a space every three digits from five digits on, e.g. `3134`, `12 345`. */
+export function formatCount(value: number): string {
+  return count.format(value)
 }
 
 const pluralRules = new Intl.PluralRules('pl-PL')

@@ -6,7 +6,7 @@
 // and where its focus goes once the post is there.
 import { computed, ref, useId, useTemplateRef } from 'vue'
 import { type PostItem, fetchPostRaw } from '../api/posts'
-import { formatDateTime, label, postTitle } from '../labels'
+import { formatDateTime, label, originalUrl, postTitle } from '../labels'
 import AppButton from './AppButton.vue'
 import AppIcon from './AppIcon.vue'
 import ErrorState from './ErrorState.vue'
@@ -31,16 +31,7 @@ const rawButton = useTemplateRef<InstanceType<typeof AppButton>>('raw-button')
 const title = computed(() => postTitle(props.post))
 
 /** The original on the source's site: only an http(s) address becomes a link. */
-const original = computed(() => {
-  const address = props.post.webUrl
-  if (!address) return null
-  try {
-    const url = new URL(address)
-    return url.protocol === 'https:' || url.protocol === 'http:' ? { href: url.href, host: url.hostname } : null
-  } catch {
-    return null
-  }
-})
+const original = computed(() => originalUrl(props.post.webUrl))
 
 /** "Post inwestycyjny. Oceniono 20.10.2026, 09:44." */
 const assessmentMeta = computed(() => {

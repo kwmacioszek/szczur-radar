@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatCount,
   formatDate,
   formatDateTime,
   formatDuration,
   formatRelative,
   formatTime,
   label,
+  originalUrl,
   plural,
   postOrigin,
   postTitle,
@@ -43,6 +45,17 @@ describe('postOrigin', () => {
     ['x', 'y', 'x · y'],
   ])('shows %s and %s as "%s"', (source, channel, text) => {
     expect(postOrigin(source, channel)).toBe(text)
+  })
+})
+
+describe('originalUrl', () => {
+  it('gives an http(s) address with its host', () => {
+    expect(originalUrl('https://wykop.pl/wpis/1')).toEqual({ href: 'https://wykop.pl/wpis/1', host: 'wykop.pl' })
+    expect(originalUrl('http://www.reddit.com/r/stocks/')).toEqual({ href: 'http://www.reddit.com/r/stocks/', host: 'www.reddit.com' })
+  })
+
+  it.each([null, undefined, '', 'javascript:alert(1)', 'ftp://wykop.pl/wpis/1', 'not a url'])('gives nothing for %s', (address) => {
+    expect(originalUrl(address)).toBeNull()
   })
 })
 
@@ -134,6 +147,17 @@ describe('formatTime', () => {
     expect(formatTime('2026-10-11T22:05:00Z')).toBe('00:05')
     // Winter time: one hour ahead of UTC.
     expect(formatTime('2026-12-31T22:59:00Z')).toBe('23:59')
+  })
+})
+
+describe('formatCount', () => {
+  // ui-design.md, "Daty, godziny i liczby": a space every three digits only from five digits on.
+  it.each([
+    [0, '0'],
+    [3134, '3134'],
+    [12345, '12\u00a0345'],
+  ])('writes %i as %s', (value, text) => {
+    expect(formatCount(value)).toBe(text)
   })
 })
 
