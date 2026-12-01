@@ -111,6 +111,28 @@ describe('SidePanel', () => {
     expect(document.activeElement).toBe(byText('Odnośnik'))
   })
 
+  it('wraps Tab at the last drawn control, past a hidden one after it (a closed v-show)', () => {
+    mount(SidePanel, {
+      props: { labelledby: 'panel-title' },
+      slots: {
+        bar: () => [h('button', { type: 'button' }, 'Zamknij')],
+        default: () => [
+          h('h2', { id: 'panel-title', tabindex: '-1' }, 'Tytuł'),
+          h('button', { type: 'button' }, 'Surowe dane'),
+          h('div', { style: 'display: none' }, [h('pre', { tabindex: '0' }, '{}')]),
+        ],
+      },
+      attachTo: app,
+    })
+    byText('Surowe dane').focus()
+    const forward = press('Tab')
+    expect(forward.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(byText('Zamknij'))
+
+    press('Tab', { shiftKey: true })
+    expect(document.activeElement).toBe(byText('Surowe dane'))
+  })
+
   it('goes to the last control on Shift+Tab from the dialog itself', () => {
     mountPanel()
     expect(document.activeElement).toBe(dialog())

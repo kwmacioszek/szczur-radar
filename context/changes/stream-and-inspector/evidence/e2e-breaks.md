@@ -29,6 +29,21 @@ Wszystkie złamania sprawdzono na całym `e2e/post.spec.ts`. Kolumna „Czerwone
 
 Ostatniego złamania początkowo nie łapał żaden test: wszystkie 10 testów `post.spec.ts` było zielonych. Dopisałem więc test „otwarcie i zamknięcie panelu nie przewija listy na górę”. Pierwsza próba usunęła import `withinPostsScreen`, przez co `vue-tsc` przerywał build i testy nie ruszały. Druga próba zostawiła import w użyciu (`&& false`).
 
+### Uzupełnienie po przeglądzie implementacji (F1, F2)
+
+Przegląd (`reviews/impl-review.md`, F2) wykazał, że pięć testów `post.spec.ts` nie miało złamania. Każde złamanie poniżej sprawdzono samym testem (`npx playwright test e2e/post.spec.ts -g "<nazwa>"`) i cofnięto; potem cały `post.spec.ts` był zielony (11 testów).
+
+| Złamanie | Czerwony test |
+| --- | --- |
+| pułapka fokusu liczy ukryte elementy (`SidePanel.vue`: `rendered()` z `&& false`; po poprawce F1) | „Tab z ostatniego elementu panelu wraca na pierwszy…” (`post.spec.ts:122`: po rozwinięciu i zwinięciu „Surowe dane” Tab nie wraca na „Zamknij post”) |
+| `pre` surowych danych bez `role="region"` (`PostInspector.vue`) | „„Surowe dane” rozwijają JSON…” (region „Surowe dane posta” nie istnieje) |
+| brak szkieletu surowych danych (`PostInspector.vue`: `LoadingState v-if="false"`) | „surowe dane w trakcie wczytywania pokazują szkielet” (brak „Wczytywanie…”) |
+| błąd surowych danych bez `ErrorState` (`PostInspector.vue`: `v-else-if="false"`) | „błąd surowych danych pozwala je ponowić…” (brak `alert`) |
+| 404 traktowane jak błąd (`PostPanel.vue`: `missing` tylko dla statusu 499) | „nieznany id posta mówi w panelu…” (brak dialogu „Nie ma takiego posta”) |
+| brak `inert`, ponownie po F3 (`SidePanel.vue`: `data-x` zamiast `inert`); asercja `#app[inert]` zamieniona na skutek po roli | „klik wiersza otwiera post w panelu…” (`post.spec.ts:49`: wiersz pod panelem przyjmuje fokus) |
+
+Pierwsza próba złamania 404 (`const missing = false && …`) i pierwsza próba pułapki (usunięte `.filter(rendered)`) przerywały build `vue-tsc`, więc testy nie ruszały; druga próba każdego zostawiła kod w użyciu.
+
 ## Faza 3
 
 Każde złamanie sprawdzono na `e2e/feed.spec.ts` i `e2e/states.spec.ts` razem.

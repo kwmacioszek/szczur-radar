@@ -232,6 +232,7 @@ Post otwiera się w modalnym panelu nad listą pod `/posts/:id`. `PostDetailView
 **Contract**:
 - Props: `post: PostItem`. Zdarzenie: `close`.
 - **Pasek** (slot `bar` panelu): `postOrigin`, typ, pełna data (`formatDateTime`) i przycisk z samą ikoną `i-x` „Zamknij post”.
+  - *Addendum (impl-review F5):* pasek to osobny komponent `src/components/PostPanelBar.vue` (`post: PostItem | null`, zdarzenie `close`), który `PostPanel` wkłada w slot `bar` także w stanach ładowania, błędu i 404, więc „Zamknij post” jest w każdym stanie. `PostInspector` nie ma paska ani zdarzenia `close` (dostaje za to `headingId`), dzięki czemu katalog używa go bez dialogu. `PostPanelBar` jest w `CLEANED`, w katalogu („Panel boczny”) i w `REPOSITORY_GUIDELINES.md`; testuje go `PostPanel.test.ts`.
 - **Artykuł:**
   - `h2` z tytułem albo zastępczym „{Typ} użytkownika {autor}” (funkcja `postTitle(post)` w `labels.ts`, wspólna z nazwą dialogu);
   - autor;
@@ -273,6 +274,7 @@ Post otwiera się w modalnym panelu nad listą pod `/posts/:id`. `PostDetailView
 - **Zamknięcie** (przycisk, Esc, przyciemnienie): `router.back()`, gdy `history.state.back` rozwiązuje się do `posts` z tym samym zapytaniem. Inaczej `router.replace({ name: 'posts', query: route.query })`.
 - **Fokus:**
   - po otwarciu na nagłówek posta w panelu (albo stanu);
+    - *Addendum (impl-review F4):* w stanach bez posta (ładowanie, błąd, 404) fokus zostaje na samym dialogu, który nazywa nagłówek stanu (`aria-labelledby`); nagłówki `ErrorState`/`EmptyState` nie przyjmują fokusu. Po nieudanym ponowieniu fokus idzie na „Spróbuj ponownie”;
   - po zamknięciu na odnośnik wiersza tego posta, a bez niego na nagłówek „Posty”;
   - „wstecz” przeglądarki zamyka panel tak samo.
 - **`scroll.ts`:** znika oczekiwanie na wczytanie listy i oddawanie fokusu (`reportFeedLoaded`, `nextFeedLoad`, `RESTORE_TIMEOUT_MS`, `focusLinkTo`), razem z wywołaniami w `FeedView` i testami. Zostaje: „ta sama ścieżka albo oba końce w ekranie postów → brak przewijania; inna ścieżka → góra”. Warunek „ekran postów” (`name` to `posts` albo `post`) to jedna funkcja w `src/router/`, której używają `scroll.ts` i dzwonek.

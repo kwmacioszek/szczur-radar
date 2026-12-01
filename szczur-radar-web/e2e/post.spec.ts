@@ -44,7 +44,10 @@ test('klik wiersza otwiera post w panelu nad listą, z jego adresem, fokusem w p
     .toHaveAttribute('target', '_blank')
   // The list stays under the panel, inert: one main and its heading.
   await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Posty', exact: true })).toBeVisible()
-  await expect(page.locator('#app')).toHaveAttribute('inert', '')
+  // Inert under the panel: its row takes no focus, which stays on the dialog's heading.
+  await row.focus()
+  await expect(row).not.toBeFocused()
+  await expect(dialog.getByRole('heading', { level: 2, name: POST_0_NAME, exact: true })).toBeFocused()
 })
 
 test('„Zamknij post” zamyka panel, oddaje fokus wierszowi i wraca do listy z tym samym filtrem i stroną', async ({ page }) => {
@@ -112,6 +115,14 @@ test('Tab z ostatniego elementu panelu wraca na pierwszy, a Shift+Tab z pierwsze
 
   await page.keyboard.press('Shift+Tab')
   await expect(raw).toBeFocused()
+
+  // Opened and closed again, the raw data hides its region: "Surowe dane" is the last control once more.
+  await raw.click()
+  await expect(dialog.getByRole('region', { name: 'Surowe dane posta', exact: true })).toBeVisible()
+  await raw.click()
+  await expect(raw).toHaveAttribute('aria-expanded', 'false')
+  await page.keyboard.press('Tab')
+  await expect(close).toBeFocused()
 })
 
 test('„Surowe dane” rozwijają JSON źródła w regionie „Surowe dane posta”', async ({ page }) => {

@@ -28,7 +28,9 @@ const EXCERPT_LENGTH = 200
 /** The title, or the start of the text when there is none (a Wykop entry or a comment). */
 const heading = computed(() => {
   const text = props.post.title ?? props.post.body ?? ''
-  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH)}…` : text
+  // By characters, not UTF-16 units: the cut never splits an emoji into a lone half.
+  const characters = Array.from(text)
+  return characters.length > EXCERPT_LENGTH ? `${characters.slice(0, EXCERPT_LENGTH).join('')}…` : text
 })
 
 const item = useTemplateRef<HTMLLIElement>('item')

@@ -112,8 +112,19 @@ function retry(): void {
   if (openedId !== null) void load(openedId, { retry: true })
 }
 
+/**
+ * A close under way: another request (a double click, Escape and the scrim) waits until its navigation has ended, or a
+ * second `back()` would leave the list for the entry before it.
+ */
+let closing = false
+const stopAfterEach = router.afterEach(() => {
+  closing = false
+})
+
 /** Back to the list the post was opened from, at the same place; to the list with the same query otherwise. */
 function close(): void {
+  if (closing) return
+  closing = true
   const list = router.resolve({ name: 'posts', query: route.query })
   const back = router.options.history.state.back
   if (typeof back === 'string') {
@@ -135,6 +146,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  stopAfterEach()
   if (openedId !== null) emit('closed', openedId)
 })
 </script>

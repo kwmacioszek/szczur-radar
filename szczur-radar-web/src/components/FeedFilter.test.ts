@@ -166,6 +166,24 @@ describe('FeedFilter', () => {
     expect(wrapper.emitted('apply')).toBeUndefined()
   })
 
+  it('is dismissed without applying and without taking the focus, nor hearing Escape afterwards', async () => {
+    const wrapper = mountFilter({}, document.body)
+    await openPanel(wrapper)
+    const { text } = fields(wrapper)
+    await text.setValue('orlen')
+    ;(text.element as HTMLInputElement).focus()
+
+    wrapper.vm.dismiss()
+    await wrapper.vm.$nextTick()
+
+    expect(isOpen(wrapper)).toBe(false)
+    expect(toggle(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).not.toBe(toggle(wrapper).element)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(document.activeElement).not.toBe(toggle(wrapper).element)
+    expect(wrapper.emitted('apply')).toBeUndefined()
+  })
+
   it('closes on "Zamknij filtry" without applying and gives the focus back to "Filtry"', async () => {
     const wrapper = mountFilter({}, document.body)
     await openPanel(wrapper)

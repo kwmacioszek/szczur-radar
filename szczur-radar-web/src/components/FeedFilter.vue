@@ -119,7 +119,12 @@ watch(
 )
 onBeforeUnmount(() => listen(false))
 
-defineExpose({ focusToggle })
+/** Closes the panel without moving the focus: something else takes it (a post opened over the list, its panel modal). */
+function dismiss(): void {
+  open.value = false
+}
+
+defineExpose({ focusToggle, dismiss })
 </script>
 
 <template>

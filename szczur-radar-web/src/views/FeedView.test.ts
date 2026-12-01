@@ -541,6 +541,42 @@ describe('FeedView', () => {
       expect(window.scrollTo).not.toHaveBeenCalled()
     })
 
+    it.each([
+      ['comes', (next: ReturnType<typeof deferred<Page<PostItem>>>) => next.resolve(answer([post('51')], 120))],
+      ['fails', (next: ReturnType<typeof deferred<Page<PostItem>>>) => next.reject(new TypeError('Failed to fetch'))],
+    ])('leaves the scroll and the focus to a post opened while the next page loads, when the page %s', async (_, end) => {
+      const next = deferred<Page<PostItem>>()
+      vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1')], 120)).mockReturnValueOnce(next.promise)
+      const { wrapper, router } = await mountFeed('/posts', document.body)
+      await button(wrapper, 'Starsze').trigger('click')
+      await flushPromises()
+
+      // A row of the page still on screen, clicked while "Starsze" loads: the address keeps the page being loaded.
+      await router.push('/posts/1?page=1')
+      await flushPromises()
+      end(next)
+      await flushPromises()
+
+      expect(fetchPosts).toHaveBeenCalledTimes(2)
+      expect(window.scrollTo).not.toHaveBeenCalled()
+      expect(document.activeElement).not.toBe(wrapper.find('h1').element)
+    })
+
+    it('closes the filter’s open panel when a post opens over the list, by "back" or "forward" too', async () => {
+      vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 120))
+      const { wrapper, router } = await mountFeed('/posts', document.body)
+      const toggle = wrapper.get('button[aria-expanded]')
+      await toggle.trigger('click')
+      expect(toggle.attributes('aria-expanded')).toBe('true')
+
+      await router.push('/posts/1')
+      await flushPromises()
+
+      expect(toggle.attributes('aria-expanded')).toBe('false')
+      // The panel of the post takes the focus, not the button under it.
+      expect(document.activeElement).not.toBe(toggle.element)
+    })
+
     it('puts the focus back on the row of the post whose panel closed', async () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('1'), post('2')], 2))
       const { wrapper, router } = await mountFeed('/posts/2', document.body)

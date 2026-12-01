@@ -1,7 +1,7 @@
 // The screens of the router that more than one place has to tell apart. The posts screen is the list (`posts`) and a
 // post open in its panel over the list (`post`, the list's child route): moving between them neither scrolls the page
 // (router/scroll.ts) nor reads the admin's notifications again (components/NotificationBell.vue), because the list stays
-// on the screen.
+// on the screen; nor does it read the date of the data again (components/AppShell.vue).
 import type { RouteLocationNormalized } from 'vue-router'
 
 /** The route is the list of posts or a post open over it. */

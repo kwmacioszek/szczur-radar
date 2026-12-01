@@ -110,6 +110,11 @@ describe('PostRow', () => {
     expect(title.text()).toBe(`${'a'.repeat(200)}…`)
   })
 
+  it('counts an emoji as one character and never cuts it in half', () => {
+    const title = mountRow(post({ body: `${'a'.repeat(199)}📈${'b'.repeat(50)}` })).get('.title')
+    expect(title.text()).toBe(`${'a'.repeat(199)}📈…`)
+  })
+
   it('shows a target with its kind and stance', () => {
     const stances = mountRow().findAll('.targets .stance')
     expect(stances.map((stance) => stance.text())).toEqual(['XTBspółkawzrostowo (ostrożnie)'])

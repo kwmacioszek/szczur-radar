@@ -238,6 +238,22 @@ describe('PostPanel', () => {
       expect(replace).not.toHaveBeenCalled()
     })
 
+    it('goes back once while its close is under way: a double click, Escape and the scrim', async () => {
+      const { router } = await mountPanel('/posts/1?page=1', {
+        items: [post('1')],
+        history: historyWithBack('/posts?page=1'),
+      })
+      // The browser's back has not ended yet: the panel is still there.
+      const back = vi.spyOn(router, 'back').mockImplementation(() => {})
+
+      button('Zamknij post').click()
+      button('Zamknij post').click()
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      document.querySelector<HTMLElement>('.scrim')?.click()
+
+      expect(back).toHaveBeenCalledTimes(1)
+    })
+
     it.each([
       ['after a link to the post', null],
       ['when the entry before is another page', '/admin'],

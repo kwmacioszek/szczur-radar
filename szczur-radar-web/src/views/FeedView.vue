@@ -74,6 +74,20 @@ const panelItems = computed(() => (listOnScreen.value && shown.value ? shown.val
 /** The id of the post open in the panel over the list, if any: its row is the selected one. */
 const openPostId = computed(() => (route.name === 'post' && typeof route.params.id === 'string' ? route.params.id : null))
 
+/**
+ * A post is open over the list: a page that ends loading under it (a row clicked while "Starsze" loads) neither scrolls
+ * nor takes the focus, which the panel holds over the inert list.
+ */
+function panelOpen(): boolean {
+  return openPostId.value !== null
+}
+
+// A post opened over the list (also by "back" or "forward") closes the filter's panel: it would stay over the scrim,
+// and one Escape would close both.
+watch(openPostId, (id) => {
+  if (id !== null) feedFilter.value?.dismiss()
+})
+
 /** The rows on screen by their post's id, for the focus to come back to one when its panel closes. */
 const rows = new Map<string, InstanceType<typeof PostRow>>()
 
@@ -129,7 +143,7 @@ async function load(target: number, conditions: PostFilter, kind: LoadKind, afte
     failed.value = false
     loading.value = null
     await nextTick()
-    if (id !== latestLoad) return
+    if (id !== latestLoad || panelOpen()) return
     if (after === 'top') window.scrollTo({ top: 0 })
     if (after !== 'none') header.value?.focus()
   } catch {
@@ -137,7 +151,7 @@ async function load(target: number, conditions: PostFilter, kind: LoadKind, afte
     failed.value = true
     loading.value = null
     await nextTick()
-    if (id !== latestLoad) return
+    if (id !== latestLoad || panelOpen()) return
     if (after === 'top') {
       window.scrollTo({ top: 0 })
       header.value?.focus()

@@ -227,27 +227,38 @@ describe('AppShell', () => {
     })
 
     it('reads it again after a page change once the last read is a minute old', async () => {
-      const { router } = await mountShell('user')
+      const { router } = await mountShell('admin')
       vi.setSystemTime(START.getTime() + MINUTE)
 
-      await router.push('/posts/1')
+      await router.push('/admin')
       await flushPromises()
 
       expect(fetchFreshness).toHaveBeenCalledTimes(2)
     })
 
-    it('does not read it again after a page change within the minute', async () => {
+    it('does not read it again when a post opens and closes over the list, even a minute later', async () => {
       const { router } = await mountShell('user')
-      vi.setSystemTime(START.getTime() + MINUTE - 1)
+      vi.setSystemTime(START.getTime() + MINUTE)
 
       await router.push('/posts/1')
+      await router.push('/posts')
+      await flushPromises()
+
+      expect(fetchFreshness).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not read it again after a page change within the minute', async () => {
+      const { router } = await mountShell('admin')
+      vi.setSystemTime(START.getTime() + MINUTE - 1)
+
+      await router.push('/admin')
       await flushPromises()
 
       expect(fetchFreshness).toHaveBeenCalledTimes(1)
     })
 
     it('reads it again when the tab becomes visible after a minute, not while it is hidden or fresh', async () => {
-      await mountShell('user')
+      await mountShell('admin')
       vi.setSystemTime(START.getTime() + MINUTE)
 
       visibility('hidden')
@@ -266,7 +277,7 @@ describe('AppShell', () => {
     })
 
     it('does not ask for it on the way to /login after signing out', async () => {
-      const { wrapper } = await mountShell('user')
+      const { wrapper } = await mountShell('admin')
       vi.setSystemTime(START.getTime() + MINUTE)
 
       await wrapper.get('header').findAll('button').find((button) => button.text() === 'Wyloguj')!.trigger('click')
@@ -276,7 +287,7 @@ describe('AppShell', () => {
     })
 
     it('does not ask for it after a navigation that did not happen', async () => {
-      const { router } = await mountShell('user')
+      const { router } = await mountShell('admin')
       vi.setSystemTime(START.getTime() + MINUTE)
 
       // The same address again: the router ends it with a failure.
@@ -288,11 +299,11 @@ describe('AppShell', () => {
     })
 
     it('keeps the previous date when a later read fails', async () => {
-      const { wrapper, router } = await mountShell('user')
+      const { wrapper, router } = await mountShell('admin')
       vi.mocked(fetchFreshness).mockRejectedValue(new TypeError('Failed to fetch'))
       vi.setSystemTime(START.getTime() + MINUTE)
 
-      await router.push('/posts/1')
+      await router.push('/admin')
       await flushPromises()
 
       expect(fetchFreshness).toHaveBeenCalledTimes(2)
@@ -300,11 +311,11 @@ describe('AppShell', () => {
     })
 
     it('keeps the previous date while the next read is under way', async () => {
-      const { wrapper, router } = await mountShell('user')
+      const { wrapper, router } = await mountShell('admin')
       vi.mocked(fetchFreshness).mockReturnValue(new Promise(() => {}))
       vi.setSystemTime(START.getTime() + MINUTE)
 
-      await router.push('/posts/1')
+      await router.push('/admin')
       await flushPromises()
 
       expect(fetchFreshness).toHaveBeenCalledTimes(2)
@@ -313,9 +324,9 @@ describe('AppShell', () => {
 
     it('asks only once while a read is under way', async () => {
       vi.mocked(fetchFreshness).mockReturnValue(new Promise(() => {}))
-      const { router } = await mountShell('user')
+      const { router } = await mountShell('admin')
 
-      await router.push('/posts/1')
+      await router.push('/admin')
       await router.push('/posts')
       visibility('visible')
       document.dispatchEvent(new Event('visibilitychange'))
@@ -325,11 +336,11 @@ describe('AppShell', () => {
     })
 
     it('shows the new date when a later read succeeds', async () => {
-      const { wrapper, router } = await mountShell('user')
+      const { wrapper, router } = await mountShell('admin')
       vi.mocked(fetchFreshness).mockResolvedValue({ sources: [{ source: 'wykop', lastUpdatedAt: '2026-10-14T03:12:00Z' }] })
       vi.setSystemTime(START.getTime() + MINUTE)
 
-      await router.push('/posts/1')
+      await router.push('/admin')
       await flushPromises()
 
       expect(wrapper.get('header').text()).toContain('Wykop 14.10.2026, 05:12')
@@ -337,11 +348,11 @@ describe('AppShell', () => {
 
     it('has no label when it cannot be read, and tries again on the next page change', async () => {
       vi.mocked(fetchFreshness).mockRejectedValue(new TypeError('Failed to fetch'))
-      const { wrapper, router } = await mountShell('user')
+      const { wrapper, router } = await mountShell('admin')
       expect(wrapper.get('header').text()).not.toContain('Dane')
       expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 
-      await router.push('/posts/1')
+      await router.push('/admin')
       await flushPromises()
 
       expect(fetchFreshness).toHaveBeenCalledTimes(2)

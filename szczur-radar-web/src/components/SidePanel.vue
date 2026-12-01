@@ -32,8 +32,16 @@ const panel = useTemplateRef<HTMLElement>('panel')
 const TABBABLE =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
+/** Drawn: neither the element nor an ancestor inside the panel is `display: none` (e.g. a closed `v-show`). */
+function rendered(element: HTMLElement): boolean {
+  for (let node: HTMLElement | null = element; node && node !== panel.value; node = node.parentElement) {
+    if (getComputedStyle(node).display === 'none') return false
+  }
+  return true
+}
+
 function tabbables(): HTMLElement[] {
-  return [...(panel.value?.querySelectorAll<HTMLElement>(TABBABLE) ?? [])]
+  return [...(panel.value?.querySelectorAll<HTMLElement>(TABBABLE) ?? [])].filter(rendered)
 }
 
 /** Tab past the last control goes to the first, Shift+Tab before the first (or from the dialog itself) to the last. */

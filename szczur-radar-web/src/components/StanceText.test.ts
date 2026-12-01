@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Direction, Stance } from '../api/posts'
 import StanceText from './StanceText.vue'
 
-function mountStance(stance: Stance, props: { tag?: 'span' | 'dd'; target?: string; kind?: string } = {}) {
+function mountStance(stance: Stance, props: { target?: string; kind?: string } = {}) {
   return mount(StanceText, { props: { stance, ...props } })
 }
 
@@ -41,10 +41,8 @@ describe('StanceText', () => {
     expect(wrapper.find('svg').attributes('aria-hidden')).toBe('true')
   })
 
-  it('is a span by default and the given element otherwise', () => {
-    const stance = stanceOf('neutral')
-    expect(mountStance(stance).element.tagName).toBe('SPAN')
-    expect(mountStance(stance, { tag: 'dd' }).element.tagName).toBe('DD')
+  it('is a span', () => {
+    expect(mountStance(stanceOf('neutral')).element.tagName).toBe('SPAN')
   })
 
   it('is the stance alone without a target', () => {

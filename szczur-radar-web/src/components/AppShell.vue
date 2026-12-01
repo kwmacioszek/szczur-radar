@@ -5,14 +5,16 @@
 // The main navigation's item is the page's section (`meta.section`), not the exact address: a run's page is still
 // "Panel admina". The date of the data is read on mount, after every page change and when the tab becomes visible,
 // unless the last read is fresher than FRESHNESS_FRESH_MS (no polling in the background: an idle tab lets the API
-// sleep). While it is read again the previous date stays, so the height of the bar does not change under the list's
-// scroll position while a post opens and closes over it (router/scroll.ts).
+// sleep). Opening or closing a post over the list is no page change (router/screens.ts): the list stays on the screen,
+// and so does the date over it. While it is read again the previous date stays, so the height of the bar does not
+// change under the list.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { logout } from '../api/auth'
 import { type Freshness, fetchFreshness } from '../api/freshness'
 import { clearSession, currentUser } from '../auth/session'
 import type { AppSection } from '../router'
+import { withinPostsScreen } from '../router/screens'
 import AppBar, { type NavItem } from './AppBar.vue'
 import NotificationBell from './NotificationBell.vue'
 import StatusMessage from './StatusMessage.vue'
@@ -101,8 +103,8 @@ let removeAfterEach: (() => void) | undefined
 onMounted(() => {
   mounted = true
   refreshFreshness()
-  removeAfterEach = router.afterEach((_to, _from, failure) => {
-    if (!failure) refreshFreshness()
+  removeAfterEach = router.afterEach((to, from, failure) => {
+    if (!failure && !withinPostsScreen(to, from)) refreshFreshness()
   })
   document.addEventListener('visibilitychange', refreshWhenVisible)
 })
