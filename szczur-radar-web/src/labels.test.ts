@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCount, formatDate, formatDateTime, formatDuration, formatRelative, label, plural, postOrigin, postType } from './labels'
+import { formatCount, formatDate, formatDateTime, formatDuration, formatRelative, label, originalUrl, plural, postOrigin, postType } from './labels'
 
 const NOW = Date.parse('2026-10-15T08:00:00Z')
 const SECOND = 1000
@@ -32,6 +32,17 @@ describe('postOrigin', () => {
     ['x', 'y', 'x · y'],
   ])('shows %s and %s as "%s"', (source, channel, text) => {
     expect(postOrigin(source, channel)).toBe(text)
+  })
+})
+
+describe('originalUrl', () => {
+  it('gives an http(s) address with its host', () => {
+    expect(originalUrl('https://wykop.pl/wpis/1')).toEqual({ href: 'https://wykop.pl/wpis/1', host: 'wykop.pl' })
+    expect(originalUrl('http://www.reddit.com/r/stocks/')).toEqual({ href: 'http://www.reddit.com/r/stocks/', host: 'www.reddit.com' })
+  })
+
+  it.each([null, undefined, '', 'javascript:alert(1)', 'ftp://wykop.pl/wpis/1', 'not a url'])('gives nothing for %s', (address) => {
+    expect(originalUrl(address)).toBeNull()
   })
 })
 

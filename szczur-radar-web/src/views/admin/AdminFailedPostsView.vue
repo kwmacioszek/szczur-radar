@@ -19,7 +19,7 @@ import StatusBadge, { type BadgeTone } from '../../components/StatusBadge.vue'
 import StatusMessage from '../../components/StatusMessage.vue'
 import { pageFromQuery } from '../../feedFilter'
 import { restoreFocus } from '../../focus'
-import { formatCount, formatDateTime, label, plural, postOrigin } from '../../labels'
+import { formatCount, formatDateTime, label, originalUrl, plural, postOrigin } from '../../labels'
 import { useAdminPanel } from './adminPanel'
 import { type Read, sectionFocus } from './sectionState'
 
@@ -51,6 +51,8 @@ const failedRetrying = ref(false)
 let failedLoaded = false
 /** The number of the latest read; the answer or error of any earlier one is dropped. */
 let latestFailed = 0
+/** Who started a read that moved past the last page: the read of the page it moved to settles its focus. */
+let movedRead: { read: Read; after: 'page' | 'none' } | null = null
 /** One selection of the page, of both kinds: the dead posts in it are restored, the others retried. */
 const selected = ref<string[]>([])
 const retryingSelected = ref(false)
@@ -90,11 +92,15 @@ async function loadFailed(read: Read = {}, target = page.value, after: 'page' | 
   try {
     const answer = await fetchFailedPosts(target, FAILED_PAGE_SIZE)
     if (current !== latestFailed) return
-    if (answer.items.length === 0 && answer.total > 0 && target > 0) {
-      // Past the last page: that page is read instead, and its read settles this one's focus.
-      moved = true
-      void goTo(Math.ceil(answer.total / FAILED_PAGE_SIZE) - 1, 'replace')
-      return
+    const last = Math.max(0, Math.ceil(answer.total / FAILED_PAGE_SIZE) - 1)
+    if (answer.items.length === 0 && target > last) {
+      // Past the last page (a restore emptied it, or the address names one): the last page is read instead, the first
+      // one without `page` when nothing is left, and that read settles this one's focus. An empty page that is not past
+      // the last one (the list and its count read apart) is drawn as it came, so the read always ends.
+      movedRead = { read, after }
+      moved = !(await goTo(last, 'replace'))
+      if (moved) return
+      movedRead = null
     }
     failed.value = answer.items
     total.value = answer.total
@@ -105,6 +111,7 @@ async function loadFailed(read: Read = {}, target = page.value, after: 'page' | 
     ok = true
   } catch {
     if (current !== latestFailed) return
+    movedRead = null
     failedError.value = true
   } finally {
     if (current === latestFailed && !moved) {
@@ -129,7 +136,10 @@ function goTo(target: number, how: 'push' | 'replace' = 'push') {
 watch(page, (next) => {
   if (route.name !== 'admin-posts') return
   selected.value = []
-  void loadFailed({}, next, 'page')
+  // The pager's page focuses the heading; a move past the last page keeps the focus of the read that moved.
+  const how = movedRead ?? { read: {}, after: 'page' as const }
+  movedRead = null
+  void loadFailed(how.read, next, how.after)
 })
 
 /** Only the outcome of the latest action on the list stays on screen. */
@@ -179,7 +189,7 @@ async function restore(): Promise<void> {
     restoreMessage.value =
       restored === 0
         ? 'Żaden z zaznaczonych postów nie był już martwy.'
-        : `Przywrócono ${restored} post(ów) do oceny. Oceni je kolejny przebieg.`
+        : `Przywrócono ${restored} ${plural(restored, 'post', 'posty', 'postów')} do oceny. Oceni je kolejny przebieg.`
     selected.value = []
     done = true
   } catch {
@@ -198,6 +208,11 @@ async function restore(): Promise<void> {
 function excerpt(post: FailedPost): string {
   const text = post.title ?? post.body ?? ''
   return text.length > 120 ? `${text.slice(0, 120)}…` : text
+}
+
+/** The original's address as a link, only an http(s) one (`originalUrl`, as on the post page); else the title is text. */
+function originalHref(post: FailedPost): string | null {
+  return originalUrl(post.webUrl)?.href ?? null
 }
 
 /** The post's state in words with its tone: dead (no attempt left), on hold (its technical errors) or to retry. */
@@ -283,9 +298,9 @@ onMounted(async () => {
               </td>
               <th scope="row" class="post-cell" :class="{ untitled: post.title === null }">
                 <a
-                  v-if="post.webUrl"
+                  v-if="originalHref(post)"
                   class="excerpt"
-                  :href="post.webUrl"
+                  :href="originalHref(post) ?? undefined"
                   target="_blank"
                   rel="noopener noreferrer"
                   :aria-label="`${excerpt(post)} (otwiera się w nowej karcie)`"

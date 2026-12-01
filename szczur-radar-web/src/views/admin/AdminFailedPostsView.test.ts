@@ -242,13 +242,16 @@ describe('AdminFailedPostsView', () => {
       expect(link.find('use').attributes('href')).toBe('#i-external-link')
     })
 
-    it('shows the title as plain text without the original\'s address', async () => {
-      vi.mocked(fetchFailedPosts).mockResolvedValue({ items: [failed('t', 'failed', { title: 'Bez adresu', webUrl: null })], page: 0, size: 50, total: 1 })
-      const wrapper = await mountAdmin()
-      const head = wrapper.find('.failed-post th')
-      expect(head.find('a').exists()).toBe(false)
-      expect(head.text()).toBe('Bez adresu')
-    })
+    it.each([null, 'javascript:alert(1)', 'ftp://wykop.pl/link/1', 'not a url'])(
+      'shows the title as plain text without an http(s) address of the original: %s',
+      async (webUrl) => {
+        vi.mocked(fetchFailedPosts).mockResolvedValue({ items: [failed('t', 'failed', { title: 'Bez adresu', webUrl })], page: 0, size: 50, total: 1 })
+        const wrapper = await mountAdmin()
+        const head = wrapper.find('.failed-post th')
+        expect(head.find('a').exists()).toBe(false)
+        expect(head.text()).toBe('Bez adresu')
+      },
+    )
   })
 
   describe('pages', () => {
@@ -336,9 +339,10 @@ describe('AdminFailedPostsView', () => {
         .mockResolvedValueOnce({ items: [], page: 1, size: FAILED_PAGE_SIZE, total: 50 })
         .mockResolvedValue(onPage(0, 50))
       vi.mocked(restorePosts).mockResolvedValue({ restored: 7 })
-      const { wrapper, router, panel } = await mountPart(AdminFailedPostsView, '/admin/posts?page=1')
+      const { wrapper, router, panel } = await mountPart(AdminFailedPostsView, '/admin/posts?page=1', { attachTo: document.body })
       for (const box of wrapper.findAll('.failed-post input[type="checkbox"]')) await box.setValue(true)
 
+      // As in Chromium, the busy (disabled) button has dropped the focus to <body>.
       await wrapper.findAll('button').find((button) => button.text() === 'Przywróć martwe (7)')!.trigger('click')
       await flushPromises()
 
@@ -351,7 +355,37 @@ describe('AdminFailedPostsView', () => {
       expect(router.currentRoute.value.fullPath).toBe('/admin/posts')
       expect(wrapper.findAll('.failed-post')).toHaveLength(50)
       expect(pager(wrapper).exists()).toBe(false)
-      expect(wrapper.find('[role="status"]').text()).toBe('Przywrócono 7 post(ów) do oceny. Oceni je kolejny przebieg.')
+      expect(wrapper.find('[role="status"]').text()).toBe('Przywrócono 7 postów do oceny. Oceni je kolejny przebieg.')
+      // The read of the page it moved to is the restore's, not the pager's: the focus stays on the outcome.
+      expect(document.activeElement).toBe(wrapper.find('[role="status"]').element)
+    })
+
+    it('takes the page out of the address when a restore emptied the whole list', async () => {
+      const dead = { items: [failed('d', 'dead')], page: 1, size: FAILED_PAGE_SIZE, total: 51 }
+      vi.mocked(fetchFailedPosts)
+        .mockResolvedValueOnce(dead)
+        .mockResolvedValue({ items: [], page: 0, size: FAILED_PAGE_SIZE, total: 0 })
+      vi.mocked(restorePosts).mockResolvedValue({ restored: 1 })
+      const { wrapper, router } = await mountPart(AdminFailedPostsView, '/admin/posts?page=1')
+      await wrapper.find('.failed-post input[type="checkbox"]').setValue(true)
+
+      await wrapper.findAll('button').find((button) => button.text() === 'Przywróć martwe (1)')!.trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe('/admin/posts')
+      expect(fetchFailedPosts).toHaveBeenLastCalledWith(0, FAILED_PAGE_SIZE)
+      expect(wrapper.text()).toContain('Brak nieudanych postów')
+    })
+
+    it('draws an empty page that is not past the last one, and ends the read', async () => {
+      // The list and its count are read apart: an empty page 1 with 57 posts names page 1 as the last one.
+      vi.mocked(fetchFailedPosts).mockResolvedValue({ items: [], page: 1, size: FAILED_PAGE_SIZE, total: 57 })
+      const { wrapper, router } = await mountPart(AdminFailedPostsView, '/admin/posts?page=1')
+
+      expect(fetchFailedPosts).toHaveBeenCalledTimes(1)
+      expect(router.currentRoute.value.fullPath).toBe('/admin/posts?page=1')
+      expect(wrapper.find('section[aria-labelledby="failed-title"]').attributes('aria-busy')).toBeUndefined()
+      expect(wrapper.text()).not.toContain('Wczytywanie…')
     })
   })
 
@@ -549,7 +583,7 @@ describe('AdminFailedPostsView', () => {
       expect(restorePosts).toHaveBeenCalledWith(['b', 'd'])
       expect(retryPosts).not.toHaveBeenCalled()
       const message = section(wrapper).find('[role="status"]')
-      expect(message.text()).toBe('Przywrócono 2 post(ów) do oceny. Oceni je kolejny przebieg.')
+      expect(message.text()).toBe('Przywrócono 2 posty do oceny. Oceni je kolejny przebieg.')
       expect(fetchFailedPosts).toHaveBeenCalledTimes(2)
       expect(fetchFailedPosts).toHaveBeenLastCalledWith(0, FAILED_PAGE_SIZE)
       expect(panel.refreshFailedCount).toHaveBeenCalledTimes(1)

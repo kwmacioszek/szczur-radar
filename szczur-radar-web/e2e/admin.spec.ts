@@ -268,7 +268,7 @@ test.describe('części panelu', () => {
 
     await failed.getByRole('button', { name: 'Przywróć martwe (1)', exact: true }).click()
 
-    await expect(failed.getByRole('status')).toHaveText('Przywrócono 1 post(ów) do oceny. Oceni je kolejny przebieg.')
+    await expect(failed.getByRole('status')).toHaveText('Przywrócono 1 post do oceny. Oceni je kolejny przebieg.')
     await expect(select(page, POST_3)).toHaveCount(0)
     await expect(failed.getByRole('checkbox')).toHaveCount(3)
     await expect(parts(page).getByRole('link', { name: 'Nieudane posty 3', exact: true })).toBeVisible()
