@@ -566,4 +566,4 @@ Brak zmian danych i API. Stare adresy działają: `/?…` przekierowuje na `/pos
 
 #### Manual
 
-- [x] 4.6 Właściciel akceptuje wygląd listy, panelu posta i panelu filtrów w galerii zrzutów obok prototypów — 99056a8 (akceptacja 2026-12-02, galeria https://claude.ai/artifact/Lo6Y69DEeYr9rMJQ2fMpua)
+- [x] 4.6 Właściciel akceptuje wygląd listy, panelu posta i panelu filtrów w galerii zrzutów obok prototypów — 92b2a83
