@@ -10,7 +10,7 @@ const RUN_1 = '/admin/runs/00000000-0000-4000-8000-000100000001'
 const RUN_1_TITLE = 'Przebieg z 20.10.2026, 11:48'
 
 test('pozycja nawigacji otwiera swój ekran i przenosi zaznaczenie', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/posts')
   const nav = page.getByRole('banner').getByRole('navigation', { name: 'Główna', exact: true })
   const main = page.getByRole('main')
   const posts = nav.getByRole('link', { name: 'Posty', exact: true })
@@ -40,24 +40,25 @@ test('pozycja nawigacji otwiera swój ekran i przenosi zaznaczenie', async ({ pa
 
   await posts.click()
 
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/posts')
   await expect(main.getByRole('heading', { level: 1, name: 'Posty' })).toBeVisible()
   await expect(posts).toHaveAttribute('aria-current', 'page')
   await expect(admin).not.toHaveAttribute('aria-current', 'page')
 
-  // A post's page is still the posts' section.
-  await main.getByRole('article').first().getByRole('link').click()
+  // A post open over the list is still the posts' section.
+  await main.getByRole('listitem').first().getByRole('link').click()
 
   await expect(page).toHaveURL(POST_0)
-  await expect(main.getByRole('heading', { level: 1, name: 'Wpis użytkownika uzytkownik0' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Wpis użytkownika uzytkownik0', exact: true })).toBeVisible()
   await expect(posts).toHaveAttribute('aria-current', 'page')
   await expect(admin).not.toHaveAttribute('aria-current', 'page')
 })
 
 test.describe('każdy ekran po zalogowaniu ma jeden pasek, jedną treść i jeden nagłówek 1', () => {
   const SCREENS = [
-    { name: 'lista postów', path: '/', title: 'Posty', section: 'Posty' },
-    { name: 'post', path: POST_0, title: 'Wpis użytkownika uzytkownik0', section: 'Posty' },
+    { name: 'lista postów', path: '/posts', title: 'Posty', section: 'Posty' },
+    // The post is a panel over the list: the page is still the list's, with its heading.
+    { name: 'post', path: POST_0, title: 'Posty', section: 'Posty' },
     { name: 'panel admina', path: '/admin', title: 'Panel admina', section: 'Panel admina' },
     { name: 'jakość ocen', path: '/admin/quality', title: 'Panel admina', section: 'Panel admina' },
     { name: 'nieudane posty', path: '/admin/posts', title: 'Panel admina', section: 'Panel admina' },
@@ -89,7 +90,7 @@ test.describe('data danych', () => {
     test.use({ modes: { FRESHNESS: 'apart' } })
 
     test('data danych pokazuje dzień i godzinę każdego źródła', async ({ page }) => {
-      await page.goto('/')
+      await page.goto('/posts')
       const banner = page.getByRole('banner')
 
       await expect(banner.getByText('Dane:', { exact: true })).toBeVisible()
@@ -106,7 +107,7 @@ test.describe('data danych', () => {
     test.use({ modes: { FRESHNESS: 'none' } })
 
     test('bez aktualizacji pasek mówi, że danych jeszcze nie ma', async ({ page }) => {
-      await page.goto('/')
+      await page.goto('/posts')
       const banner = page.getByRole('banner')
 
       await expect(banner.getByText('Dane nie były jeszcze aktualizowane.', { exact: true })).toBeVisible()
@@ -118,7 +119,7 @@ test.describe('data danych', () => {
     test.use({ modes: { FRESHNESS: 'error' } })
 
     test('błąd daty danych nie psuje strony', async ({ page }) => {
-      await page.goto('/')
+      await page.goto('/posts')
       const main = page.getByRole('main')
 
       await expect(main.getByRole('status')).toHaveText('Ocenione posty: 120')
@@ -133,7 +134,7 @@ test.describe('data danych', () => {
     test.use({ viewport: { width: 375, height: 812 } })
 
     test('na wąskim ekranie data danych zostaje w pasku', async ({ page }) => {
-      await page.goto('/')
+      await page.goto('/posts')
       const banner = page.getByRole('banner')
 
       await expect(banner.getByText('Dane:', { exact: true })).toBeVisible()
@@ -142,7 +143,7 @@ test.describe('data danych', () => {
     })
 
     test('pasek z datą danych nie poszerza strony na wąskim ekranie', async ({ page }) => {
-      await page.goto('/')
+      await page.goto('/posts')
       await expect(page.getByRole('banner').getByText('Dane:', { exact: true })).toBeVisible()
 
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
@@ -152,7 +153,7 @@ test.describe('data danych', () => {
       test.use({ modes: { FRESHNESS: 'none' } })
 
       test('pasek z napisem o braku aktualizacji nie poszerza strony na wąskim ekranie', async ({ page }) => {
-        await page.goto('/')
+        await page.goto('/posts')
         await expect(page.getByRole('banner').getByText('Dane nie były jeszcze aktualizowane.')).toBeVisible()
 
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)

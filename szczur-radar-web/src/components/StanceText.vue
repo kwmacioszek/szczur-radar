@@ -11,14 +11,12 @@ import type { IconName } from './iconNames'
 withDefaults(
   defineProps<{
     stance: Stance
-    /** The element: `dd` when the stance is the description of a target term (PostCard). */
-    tag?: 'span' | 'dd'
     /** The target's name: the marker is then a target with its stance. */
     target?: string
     /** The target's kind, after its name. */
     kind?: string
   }>(),
-  { tag: 'span', target: undefined, kind: undefined },
+  { target: undefined, kind: undefined },
 )
 
 /** The sign of each direction; "bez stanowiska" and "niejasno" share one. */
@@ -33,13 +31,13 @@ const MARKS: Record<Direction, IconName> = {
 </script>
 
 <template>
-  <component :is="tag" class="stance" :class="stance.direction">
+  <span class="stance" :class="stance.direction">
     <span v-if="target" class="t-name">{{ target }}</span>
     <span v-if="kind" class="kind">{{ kind }}</span>
     <AppIcon class="mark" :name="MARKS[stance.direction]" />
     <span class="t-stance">{{ label('direction', stance.direction) }}</span>
     <span v-if="stance.assertiveness === 'hedged'" class="t-hedge"> (ostrożnie)</span>
-  </component>
+  </span>
 </template>
 
 <style scoped>

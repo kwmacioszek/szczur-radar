@@ -353,7 +353,7 @@ test.describe('części panelu', () => {
     test('część panelu bez roli admina odbija na listę postów', async ({ page }) => {
       await page.goto('/admin/posts')
 
-      await expect(page).toHaveURL('/')
+      await expect(page).toHaveURL('/posts')
       await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Posty' })).toBeVisible()
       await expect(region(page, 'Nieudane posty')).toHaveCount(0)
     })

@@ -42,7 +42,7 @@ vi.mock('../views/admin/AdminPanelView.vue', async () => {
 })
 const emptyPage = vi.hoisted(() => ({ render: () => null }))
 vi.mock('../views/FeedView.vue', () => ({ default: emptyPage }))
-vi.mock('../views/PostDetailView.vue', () => ({ default: emptyPage }))
+vi.mock('../views/PostPanel.vue', () => ({ default: emptyPage }))
 vi.mock('../views/admin/AdminRunsView.vue', () => ({ default: emptyPage }))
 vi.mock('../views/admin/AdminQualityView.vue', () => ({ default: emptyPage }))
 vi.mock('../views/admin/AdminFailedPostsView.vue', () => ({ default: emptyPage }))
@@ -70,29 +70,37 @@ describe('route guard', () => {
     vi.mocked(window.scrollTo).mockRestore()
   })
 
-  it('sends an anonymous visitor on / to /login with a redirect back', async () => {
+  it('sends an anonymous visitor on / to /login with a redirect back to the posts', async () => {
     vi.mocked(fetchMe).mockRejectedValue(new ApiError(401, 'not_authenticated'))
-    expect(await navigate('/')).toBe('/login?redirect=/')
+    expect(await navigate('/')).toBe('/login?redirect=/posts')
   })
 
   it('sends an anonymous visitor on an unknown path to /login', async () => {
     vi.mocked(fetchMe).mockRejectedValue(new ApiError(401, 'not_authenticated'))
-    expect(await navigate('/some/deep/route')).toBe('/login?redirect=/')
+    expect(await navigate('/some/deep/route')).toBe('/login?redirect=/posts')
   })
 
   it('treats a failed session probe as logged out', async () => {
     vi.mocked(fetchMe).mockRejectedValue(new TypeError('Failed to fetch'))
-    expect(await navigate('/')).toBe('/login?redirect=/')
+    expect(await navigate('/')).toBe('/login?redirect=/posts')
   })
 
   it('lets a logged-in user in', async () => {
     vi.mocked(fetchMe).mockResolvedValue(ADMIN)
-    expect(await navigate('/')).toBe('/')
+    expect(await navigate('/posts')).toBe('/posts')
   })
 
-  it('sends a logged-in user away from /login', async () => {
+  it('leads the old address of the list to /posts with the same filter and page', async () => {
     vi.mocked(fetchMe).mockResolvedValue(ADMIN)
-    expect(await navigate('/login')).toBe('/')
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/?q=orlen&direction=bullish&page=1')
+    expect(router.currentRoute.value.name).toBe('posts')
+    expect(router.currentRoute.value.fullPath).toBe('/posts?q=orlen&direction=bullish&page=1')
+  })
+
+  it('sends a logged-in user away from /login to the posts', async () => {
+    vi.mocked(fetchMe).mockResolvedValue(ADMIN)
+    expect(await navigate('/login')).toBe('/posts')
   })
 
   it('sends an anonymous visitor on a post to /login with a redirect back', async () => {
@@ -113,9 +121,9 @@ describe('route guard', () => {
     expect(await navigate('/admin')).toBe('/admin')
   })
 
-  it('sends a plain user away from /admin to the feed', async () => {
+  it('sends a plain user away from /admin to the posts', async () => {
     vi.mocked(fetchMe).mockResolvedValue({ ...ADMIN, role: 'user' })
-    expect(await navigate('/admin')).toBe('/')
+    expect(await navigate('/admin')).toBe('/posts')
   })
 
   it.each([
@@ -129,9 +137,9 @@ describe('route guard', () => {
     expect(router.currentRoute.value.name).toBe(name)
   })
 
-  it.each(['/admin/quality', '/admin/posts'])('sends a plain user away from the part %s to the feed', async (path) => {
+  it.each(['/admin/quality', '/admin/posts'])('sends a plain user away from the part %s to the posts', async (path) => {
     vi.mocked(fetchMe).mockResolvedValue({ ...ADMIN, role: 'user' })
-    expect(await navigate(path)).toBe('/')
+    expect(await navigate(path)).toBe('/posts')
   })
 
   it("lets an admin into a run's page", async () => {
@@ -142,9 +150,9 @@ describe('route guard', () => {
     expect(router.currentRoute.value.params.id).toBe('x')
   })
 
-  it("sends a plain user away from a run's page to the feed", async () => {
+  it("sends a plain user away from a run's page to the posts", async () => {
     vi.mocked(fetchMe).mockResolvedValue({ ...ADMIN, role: 'user' })
-    expect(await navigate('/admin/runs/x')).toBe('/')
+    expect(await navigate('/admin/runs/x')).toBe('/posts')
   })
 
   it("sends an anonymous visitor on a run's page to /login with a redirect back", async () => {
@@ -175,7 +183,7 @@ describe('route guard', () => {
   it('asks the server for the session only once', async () => {
     vi.mocked(fetchMe).mockResolvedValue(ADMIN)
     const router = createAppRouter(createMemoryHistory())
-    await router.push('/')
+    await router.push('/posts')
     await router.push('/login')
     expect(fetchMe).toHaveBeenCalledTimes(1)
   })
@@ -195,8 +203,8 @@ describe('shell', () => {
   })
 
   it.each([
-    ['/', 'home', 'posts', 2],
-    ['/posts/x', 'post', 'posts', 2],
+    ['/posts', 'posts', 'posts', 2],
+    ['/posts/x', 'post', 'posts', 3],
     ['/admin', 'admin', 'admin', 3],
     ['/admin/quality', 'admin-quality', 'admin', 3],
     ['/admin/posts', 'admin-posts', 'admin', 3],
@@ -210,9 +218,17 @@ describe('shell', () => {
     expect(router.currentRoute.value.matched).toHaveLength(depth)
   })
 
+  it('opens a post over the list: a child of the list, in the section of the posts', async () => {
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/posts/x?page=1')
+    expect(router.currentRoute.value.name).toBe('post')
+    expect(router.currentRoute.value.meta.section).toBe('posts')
+    expect(router.currentRoute.value.matched.map((record) => record.name)).toEqual([undefined, 'posts', 'post'])
+    // Every record has its component: one without makes vue-router warn on every navigation.
+    expect(router.currentRoute.value.matched.every((record) => record.components?.default !== undefined)).toBe(true)
+  })
+
   it.each([
-    ['/', 'narrow'],
-    ['/posts/x', 'narrow'],
     ['/admin', 'wide'],
     ['/admin/quality', 'wide'],
     ['/admin/posts', 'wide'],
@@ -223,10 +239,18 @@ describe('shell', () => {
     expect(router.currentRoute.value.meta.column).toBe(column)
   })
 
-  it('gives every page of the shell a column', () => {
+  it.each(['/posts', '/posts/x'])("gives the compact list of posts on %s the shell's whole column", async (path) => {
+    const router = createAppRouter(createMemoryHistory())
+    await router.push(path)
+    expect(router.currentRoute.value.meta.column).toBeUndefined()
+  })
+
+  it('gives every other page of the shell a column', () => {
     const shell = routes.find((route) => route.children)
-    expect(shell?.children?.length).toBeGreaterThan(0)
-    for (const child of shell?.children ?? []) {
+    // The redirect of `/` is no page, and the compact list (`posts`, with its post) spans the shell's whole column.
+    const children = (shell?.children ?? []).filter((child) => child.name !== 'posts' && child.redirect === undefined)
+    expect(children.length).toBeGreaterThan(0)
+    for (const child of children) {
       // A layout's children (the admin panel's parts) inherit its column, or have their own.
       const pages = child.children ?? [child]
       expect(pages.length, String(child.path)).toBeGreaterThan(0)
@@ -246,14 +270,14 @@ describe('shell', () => {
 
   it('does not mount the shell again when the page changes between its children', async () => {
     const router = createAppRouter(createMemoryHistory())
-    await router.push('/')
+    await router.push('/posts')
     const app = mount({ render: () => h(RouterView) }, { global: { plugins: [router] } })
     expect(mounted.shell).toBe(1)
 
     await router.push('/posts/x')
     await router.push('/admin')
     await router.push('/admin/runs/x')
-    await router.push('/')
+    await router.push('/posts')
 
     expect(mounted.shell).toBe(1)
     app.unmount()
@@ -277,10 +301,10 @@ describe('shell', () => {
 
   it('mounts the shell again after leaving it for a public page', async () => {
     const router = createAppRouter(createMemoryHistory())
-    await router.push('/')
+    await router.push('/posts')
     const app = mount({ render: () => h(RouterView) }, { global: { plugins: [router] } })
     await router.push('/activate#token')
-    await router.push('/')
+    await router.push('/posts')
     expect(mounted.shell).toBe(2)
     app.unmount()
   })
