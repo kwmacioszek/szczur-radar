@@ -3,7 +3,7 @@ project: "Szczur Radar"
 version: 6
 status: draft # draft | active | locked
 created: 2026-09-27
-updated: 2026-12-01
+updated: 2026-12-02
 prd_version: 4
 main_goal: quality
 top_blocker: capacity # 19 pozycji, jeden recenzent i osoba mergująca; fundament UI dotyka wspólnych plików (tokeny, komponenty, router), więc pierwsze fale są sekwencyjne; darmowe runnery GitHuba muszą zmieścić testy w przeglądarce i zrzuty
@@ -125,7 +125,7 @@ Na Wykopie (#gielda) i Reddicie codziennie pojawiają się setki postów o inwes
 | S-48 | shared-view-states            | użytkownik widzi w każdym widoku to samo ładowanie, pustą listę, błąd z ponowieniem i stronicowanie | S-47          | FR-007, FR-009, NFR `prd.md:328` | done |
 | S-49 | login-on-shared-foundation    | użytkownik loguje się i aktywuje konto na ekranach zbudowanych ze wspólnych komponentów i tokenów | F-08          | FR-026, FR-027, FR-028 | done |
 | S-50 | admin-panel-components        | admin pracuje w panelu z trzema częściami pod własnymi adresami (Przebiegi, Jakość ocen, Nieudane posty); strona przebiegu osobno | S-48          | FR-014, FR-015, FR-021, FR-022, FR-033, FR-034 | done        |
-| S-51 | stream-and-inspector          | użytkownik przegląda zwartą listę postów i czyta ocenę wybranego posta w panelu wysuwanym z prawej | S-48          | FR-006, FR-007, FR-009, FR-010, FR-011a | in-progress |
+| S-51 | stream-and-inspector          | użytkownik przegląda zwartą listę postów i czyta ocenę wybranego posta w panelu wysuwanym z prawej | S-48          | FR-006, FR-007, FR-009, FR-010, FR-011a | done |
 | S-52 | investment-posts-by-default   | użytkownik widzi domyślnie tylko posty inwestycyjne, a przełącznik „Inwestycyjne N / Wszystkie M” pokazuje resztę | S-51          | FR-007 (doprecyzowanie v4) | proposed |
 | S-53 | reader-quote-highlighting     | użytkownik widzi w panelu posta podświetlone fragmenty, na których oparto ocenę, i przechodzi do poprzedniego i następnego posta | S-51          | FR-009 (doprecyzowanie v4) | proposed |
 | S-54 | post-list-sorting             | użytkownik ustawia kolejność listy postów w panelu filtrów (data, źródło, pola oceny) | S-51          | FR-008, FR-011b | proposed |
@@ -303,7 +303,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Unknowns:**
   - Czy wybrany post ma własny adres? Projekt rekomenduje: tak (działa link z powiadomienia i z innego ekranu, „wstecz” wraca do listy z filtrem, odświeżenie nie gubi wyboru). — Owner: team (`/10x-plan`). Block: no.
 - **Risk:** gwiazda przewodnia; jedna etykieta stanowiska na cały post (makieta) jest sprzeczna z kontraktem bez globalnego sentymentu posta (`prd.md:132`), więc wiersz pokazuje stanowisko per cel; panel jest oknem nad listą, więc fokus klawiatury i „wstecz” przeglądarki wymagają testu w przeglądarce.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-52: Domyślnie tylko posty inwestycyjne
 
@@ -573,3 +573,4 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **S-47: użytkownik porusza się po aplikacji przez pasek u góry strony: nawigacja według roli (po tym wycinku „Posty” i „Panel admina” dla admina; „Cele” i „Przegląd” dochodzą ze swoimi ekranami w S-57 i S-59), data ostatniej aktualizacji danych per źródło z dniem i godziną, powiadomienia admina, przełącznik motywu, e-mail zalogowanego i „Wyloguj”; treść jest w jednej kolumnie, bez kolumny bocznej i paneli stałych, a obecne widoki działają w powłoce zamiast stawiać własny nagłówek.** — Archived 2026-11-22 → `context/archive/2026-11-22-app-shell-navigation/`. Lesson: —.
 - **S-48: użytkownik widzi w każdym widoku te same cztery wspólne elementy: ładowanie jako szkielet, pustą listę, błąd z ponowieniem i stronicowanie, pokazane w katalogu komponentów we wszystkich wariantach; widoki przestają kopiować kontener strony i wzorzec stanów.** — Archived 2026-11-23 → `context/archive/2026-11-23-shared-view-states/`. Lesson: —.
 - **S-50: admin pracuje w panelu podzielonym na trzy części z własnymi adresami, przełączane paskiem pod nagłówkiem: „Przebiegi” (nowy przebieg, dni bez danych z uzupełnieniem, ostatnie przebiegi jako tabela), „Jakość ocen” (miary z 7 dni per źródło wobec progów) i „Nieudane posty” (tabela ze stanem posta, liczbą prób i ostatnim błędem; ponowienie zaznaczonych i przywrócenie martwych); strona przebiegu zostaje osobnym ekranem złożonym z tych samych elementów.** — Archived 2026-12-01 → `context/archive/2026-11-24-admin-panel-components/`. Lesson: —.
+- **S-51: użytkownik przegląda zwartą listę postów (jeden post w jednej linii: źródło, czas, tytuł, cele ze stanowiskiem), filtruje ją po celu i stanowisku w panelu „Filtry” z widocznymi znacznikami aktywnych filtrów i czyta ocenę wybranego posta w panelu wysuwanym z prawej, z listą widoczną w tle: cele ze stanowiskiem, tezy z cytatem, „Otwórz oryginał” i surowe dane; na wąskim ekranie panel zajmuje cały ekran; zastępuje dzisiejszy feed i stronę posta.** — Archived 2026-12-02 → `context/archive/2026-11-24-stream-and-inspector/`. Lesson: —.
