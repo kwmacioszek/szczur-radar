@@ -7,9 +7,10 @@ import { FIXED_NOW } from '../src/contract/mockModes.ts'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
-// dev/mock-api.js: 120 feed posts in pages of 50; 20 of them match "orlen", all on one page (feed.spec.ts).
+// dev/mock-api.js: 128 feed posts in the default scope in pages of 50; 24 of them match "orlen", all on one page
+// (feed.spec.ts).
 const PAGE_SIZE = 50
-const ORLEN_POSTS = 20
+const ORLEN_POSTS = 24
 // The admin panel's parts (S-50) with their sections.
 const PARTS = [
   { path: '/admin', sections: ['Nowy przebieg', 'Dni bez danych', 'Ostatnie przebiegi'] },

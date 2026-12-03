@@ -5,9 +5,10 @@ import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
 const ORLEN_TITLE = 'Orlen ogłasza buyback za 4 mld zł'
-// dev/mock-api.js: of the 120 feed posts, post n is variant n % 6, and only variant 5 (the Orlen link) has a target
-// whose quote holds "orlen" — "Orlen", bullish. 120 / 6 = 20 posts, all on the first page of 50.
-const ORLEN_BULLISH_POSTS = 20
+// dev/mock-api.js: of the 165 feed posts (128 in the default scope), post n is variant n % 6, and only variant 5 (the
+// Orlen link) has a target whose quote holds "orlen" — "Orlen", bullish: 27 posts, less the 3 that are instead not
+// investment related (n % 16 === 7), so 24, all on the first page of 50.
+const ORLEN_BULLISH_POSTS = 24
 
 /** The form "Filtr postów": its button "Filtry" and, once opened, its panel. */
 function filterForm(main: Locator): Locator {
@@ -26,7 +27,7 @@ function filterChips(main: Locator): Locator {
 test('filtr po celu i stanowisku trafia do adresu i zawęża listę', async ({ page }) => {
   await page.goto('/posts')
   const main = page.getByRole('main')
-  await expect(main.getByRole('status')).toHaveText('Ocenione posty: 120')
+  await expect(main.getByRole('status')).toHaveText('Ocenione posty: 128')
   await expect(filterChips(main)).toHaveCount(0)
 
   const toggle = filterForm(main).getByRole('button', { name: 'Filtry', exact: true })
@@ -104,8 +105,9 @@ test('stary adres listy z filtrem prowadzi na /posts z tym samym filtrem', async
 })
 
 // dev/mock-api.js: post n is published 17 min before the previous one, from 2026-10-12, 22:00 in Warsaw. The second
-// page (posts 50–99) runs from 07:50 on 12 October to 17:57 on the 11th: posts 50–77 are Monday's, the last one at
-// 00:11, posts 78–99 Sunday's, the first one at 23:54.
+// page of the default scope (its posts 50–99, without the prefiltered and the not investment related ones: posts
+// 65–129) runs from 03:35 on 12 October to 09:44 on the 11th: its first 10 rows are Monday's, the last one at 00:11,
+// the other 40 Sunday's, the first one at 23:54.
 test('wiersze stoją pod nagłówkiem swojego dnia', async ({ page }) => {
   await page.goto('/posts?page=1')
   const main = page.getByRole('main')
@@ -114,8 +116,8 @@ test('wiersze stoją pod nagłówkiem swojego dnia', async ({ page }) => {
   const monday = main.getByRole('region', { name: 'Poniedziałek, 12 października', exact: true })
   const sunday = main.getByRole('region', { name: 'Niedziela, 11 października', exact: true })
   await expect(monday.getByRole('heading', { level: 2 })).toHaveText('Poniedziałek, 12 października')
-  await expect(monday.getByRole('listitem')).toHaveCount(28)
-  await expect(sunday.getByRole('listitem')).toHaveCount(22)
+  await expect(monday.getByRole('listitem')).toHaveCount(10)
+  await expect(sunday.getByRole('listitem')).toHaveCount(40)
   // Midnight in Warsaw is the border: the last row of Monday and the first of Sunday.
   await expect(monday.getByRole('listitem').last().getByRole('time')).toHaveText('00:11')
   await expect(sunday.getByRole('listitem').first().getByRole('time')).toHaveText('23:54')
@@ -152,7 +154,7 @@ test('filtr bez wyników pozwala wrócić do pełnej listy', async ({ page }) =>
   // "Wyczyść filtry" is also in the markers and the panel: this is the empty result's.
   await empty.getByRole('button', { name: 'Wyczyść filtry', exact: true }).click()
 
-  await expect(main.getByRole('status')).toHaveText('Ocenione posty: 120')
+  await expect(main.getByRole('status')).toHaveText('Ocenione posty: 128')
   await expect(page).toHaveURL('/posts')
   await expect(filterChips(main)).toHaveCount(0)
   await expect(main.getByRole('listitem').getByRole('link')).toHaveCount(50)
@@ -165,7 +167,7 @@ test('„Wyczyść filtry” w znacznikach wraca do pełnej listy', async ({ pag
 
   await filterChips(main).getByRole('button', { name: 'Wyczyść filtry', exact: true }).click()
 
-  await expect(main.getByRole('status')).toHaveText('Ocenione posty: 120')
+  await expect(main.getByRole('status')).toHaveText('Ocenione posty: 128')
   await expect(page).toHaveURL('/posts')
   await expect(filterChips(main)).toHaveCount(0)
   await expect(filterForm(main).getByRole('button', { name: 'Filtry', exact: true })).toBeFocused()

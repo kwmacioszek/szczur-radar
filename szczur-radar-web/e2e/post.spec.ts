@@ -7,13 +7,14 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
 // dev/mock-api.js: feed post n is 00000000-0000-4000-8000-0004 followed by n as 8 digits; post 0 (variant 0, a Wykop
-// entry without a title, by uzytkownik0) is the first row of the first page, about CDR; post 70 is on the second page.
+// entry without a title, by uzytkownik0) is the first row of the first page, about CDR; post 70 (variant 4, the
+// prefilter's) is on no page of the default scope, yet its link opens it.
 const postPath = (n: number) => `/posts/00000000-0000-4000-8000-0004${String(n).padStart(8, '0')}`
 const POST_0_NAME = 'Wpis użytkownika uzytkownik0'
-// With the filter "wzrostowo" 60 posts match (variants 0, 2 and 5): the second page has 10 rows, the first of them
-// post 101, the Orlen link.
+// With the filter "wzrostowo" 80 investment posts match (variants 0, 2 and 5, without the 10 not investment related
+// ones): the second page has 30 rows, the first of them post 104, a Reddit post without a title.
 const BULLISH_PAGE_1 = '/posts?page=1&direction=bullish'
-const ORLEN_TITLE = 'Orlen ogłasza buyback za 4 mld zł'
+const BULLISH_PAGE_1_FIRST = 'Post użytkownika uzytkownik104'
 
 /** The dialog of the post named `name`. */
 function postDialog(page: Page, name: string) {
@@ -54,9 +55,9 @@ test('„Zamknij post” zamyka panel, oddaje fokus wierszowi i wraca do listy z
   await page.goto(BULLISH_PAGE_1)
   const row = firstRow(page)
   await row.click()
-  const dialog = postDialog(page, ORLEN_TITLE)
+  const dialog = postDialog(page, BULLISH_PAGE_1_FIRST)
   await expect(dialog).toBeVisible()
-  await expect(page).toHaveURL(`${postPath(101)}?page=1&direction=bullish`)
+  await expect(page).toHaveURL(`${postPath(104)}?page=1&direction=bullish`)
 
   await dialog.getByRole('button', { name: 'Zamknij post', exact: true }).click()
 
@@ -71,7 +72,7 @@ test('Esc zamyka panel, oddaje fokus wierszowi i wraca do listy z tym samym filt
   await page.goto(BULLISH_PAGE_1)
   const row = firstRow(page)
   await row.click()
-  const dialog = postDialog(page, ORLEN_TITLE)
+  const dialog = postDialog(page, BULLISH_PAGE_1_FIRST)
   await expect(dialog).toBeVisible()
 
   await page.keyboard.press('Escape')
@@ -205,7 +206,8 @@ test.describe('na wąskim ekranie', () => {
     await page.goto('/posts?page=1')
     const row = firstRow(page)
     await row.click()
-    const dialog = postDialog(page, 'Post użytkownika uzytkownik50')
+    // Post 65, the first of the second page: the Orlen link of Reddit.
+    const dialog = postDialog(page, 'Orlen ogłasza buyback za 4 mld zł')
     await expect(dialog).toBeVisible()
 
     // Once it has slid in (it moves only by `transform`, where motion is welcome).

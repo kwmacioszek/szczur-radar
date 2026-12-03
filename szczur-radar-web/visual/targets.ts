@@ -32,13 +32,15 @@ export const DEV_SERVER_URL = `http://localhost:${DEV_PORT}`
 const RUN_3 = '00000000-0000-4000-8000-000100000003'
 const POST_0 = '00000000-0000-4000-8000-000400000000'
 
-// The list's first page, one day (2026-10-12): post n is variant n % 6 (e2e/feed.spec.ts), so the first 6 rows show
-// every variant and the 7th is where the list's screenshot ends.
+// The list's first page, one day (2026-10-12): post n is variant n % 6 (e2e/feed.spec.ts), and the default scope leaves
+// out the prefilter's variant 4 and the posts not investment related (n % 16 === 7), so the first 6 rows (posts 0–3, 5
+// and 6) show every investment variant and the 7th is where the list's screenshot ends.
 const POSTS_PAGE = 50
 export const POSTS_SHOWN_ROWS = 6
 
-// dev/mock-api.js: of the 120 posts, the 20 of variant 5 have the target "Orlen", bullish (e2e/feed.spec.ts).
-const ORLEN_BULLISH_POSTS = 20
+// dev/mock-api.js: of the 165 posts, 24 of variant 5 have the target "Orlen", bullish: 27, less the 3 that are instead
+// not investment related (e2e/feed.spec.ts).
+const ORLEN_BULLISH_POSTS = 24
 
 /** The rows of the list of posts: each row is one link in an item of its day's list. */
 export function postRows(main: Locator): Locator {
@@ -165,7 +167,7 @@ export const VIEWS: readonly View[] = [
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(POSTS_PAGE)
-      await expect(main.getByRole('status')).toHaveText('Ocenione posty: 120')
+      await expect(main.getByRole('status')).toHaveText('Ocenione posty: 128')
       await freshnessLoaded(page)
     },
     clipToRow: POSTS_SHOWN_ROWS,

@@ -126,12 +126,15 @@ const notificationRefs: Ref[] = [
   { file: 'notifications-without-run.json', at: '$.items[]' },
 ]
 
-/** All pages of a list route, as the SPA reads them (page by page, from 0, until the total is read). */
-async function pages(api: MockApi, path: string, size: number): Promise<{ bodies: unknown[]; items: unknown[] }> {
+/**
+ * All pages of a list route, as the SPA reads them (page by page, from 0, until the total is read); `query` is sent
+ * with every page.
+ */
+async function pages(api: MockApi, path: string, size: number, query = ''): Promise<{ bodies: unknown[]; items: unknown[] }> {
   const bodies: unknown[] = []
   const items: unknown[] = []
   for (let page = 0; ; page++) {
-    const response = await api.call('GET', `${path}?page=${page}&size=${size}`)
+    const response = await api.call('GET', `${path}?page=${page}&size=${size}${query}`)
     expect(response.status, `${path} page ${page}`).toBe(200)
     const body = response.body as { items: unknown[]; total: number }
     bodies.push(body)
@@ -249,19 +252,22 @@ const ROUTES: Route[] = [
     checks: [{ at: '$', refs: runRefs, enums: RUN_ENUMS }],
   },
   {
-    name: 'GET /api/posts (every page)',
+    name: 'GET /api/posts (every page of both scopes)',
     request: { method: 'GET', path: '/api/posts' },
-    fetch: async (api) => (await pages(api, '/api/posts', 50)).bodies,
+    fetch: async (api) => [
+      ...(await pages(api, '/api/posts', 50)).bodies,
+      ...(await pages(api, '/api/posts', 50, '&scope=all')).bodies,
+    ],
     checks: [
-      { at: '$', refs: [{ file: 'posts-page.json', at: '$' }], stop: ['$.items[]'] },
+      { at: '$', refs: [{ file: 'posts-page.json', at: '$' }], stop: ['$.items[]'], enums: { '$.scope': 'postScope' } },
       { at: '$.items[]', refs: postRefs, enums: POST_ENUMS },
     ],
   },
   {
-    name: 'GET /api/posts/{id} (every post of the feed)',
+    name: 'GET /api/posts/{id} (every post of the feed, both scopes)',
     request: { method: 'GET', path: `/api/posts/${POST_0}` },
     fetch: async (api) => {
-      const { items } = await pages(api, '/api/posts', 50)
+      const { items } = await pages(api, '/api/posts', 50, '&scope=all')
       return Promise.all(items.map((post) => ok(api, 'GET', `/api/posts/${(post as { id: string }).id}`)))
     },
     checks: [{ at: '$', refs: postRefs, enums: POST_ENUMS }],
@@ -631,6 +637,12 @@ const ROWS: Row[] = [
   // a page past the end of the feed stays a 200 (the API's), the filter keeps its 400
   { name: 'the feed past its end', method: 'GET', path: '/api/posts?page=9', status: 200 },
   { name: 'the feed with an unknown kind', method: 'GET', path: '/api/posts?kind=nope', status: 400, detail: 'invalid_request' },
+  // the scope: the contract values or nothing (posts/PostScope through ContractValueBinding)
+  { name: 'the feed in the scope investment', method: 'GET', path: '/api/posts?scope=investment', status: 200 },
+  { name: 'the feed in the scope all', method: 'GET', path: '/api/posts?scope=all', status: 200 },
+  { name: 'the feed with an empty scope', method: 'GET', path: '/api/posts?scope=', status: 200 },
+  { name: 'the feed with an unknown scope', method: 'GET', path: '/api/posts?scope=zzz', status: 400, detail: 'invalid_request' },
+  { name: 'the feed with a scope\'s constant name', method: 'GET', path: '/api/posts?scope=ALL', status: 400, detail: 'invalid_request' },
 
   // a mode's error answer is the API's unexpected error
   { name: 'freshness: error', constants: { FRESHNESS: 'error' }, method: 'GET', path: '/api/freshness', status: 500, detail: 'internal_error' },
@@ -706,6 +718,55 @@ describe('dev/mock-api.js behaves like the API', () => {
     expect(second.total).toBe(4)
     const past = (await ok(api, 'GET', '/api/admin/posts/failed?page=3&size=2')) as { items: unknown[] }
     expect(past.items).toEqual([])
+  })
+
+  it('the feed is the investment posts by default, every post in the scope all, and counts both', async () => {
+    const api = await installMock()
+    type FeedPage = {
+      items: { id: string; assessment: { resultSource: string; output: { relevance: string } } }[]
+      total: number
+      scope: string
+      scopeCounts: { investment: number; all: number }
+    }
+    const counts = { investment: 128, all: 165 }
+    const byDefault = (await ok(api, 'GET', '/api/posts')) as FeedPage
+    expect(byDefault).toMatchObject({ scope: 'investment', total: 128, scopeCounts: counts })
+    expect(await ok(api, 'GET', '/api/posts?scope=investment')).toEqual(byDefault)
+    const all = (await ok(api, 'GET', '/api/posts?scope=all')) as FeedPage
+    expect(all).toMatchObject({ scope: 'all', total: 165, scopeCounts: counts })
+    // The first page of all has both hidden kinds, the default scope's pages neither.
+    const hidden = (item: FeedPage['items'][number]) =>
+      item.assessment.resultSource === 'prefilter' || item.assessment.output.relevance === 'not_investment_related'
+    expect(all.items.some((item) => item.assessment.resultSource === 'prefilter')).toBe(true)
+    expect(all.items.some((item) => item.assessment.output.relevance === 'not_investment_related')).toBe(true)
+    const investment = (await pages(api, '/api/posts', 50)).items as FeedPage['items']
+    expect(investment).toHaveLength(128)
+    expect(investment.filter(hidden)).toEqual([])
+    const every = (await pages(api, '/api/posts', 50, '&scope=all')).items as FeedPage['items']
+    expect(every.filter(hidden)).toHaveLength(37)
+    expect(every.filter((item) => item.assessment.output.relevance === 'not_investment_related')).toHaveLength(10)
+    // A hidden post opens by its link.
+    const greeting = every.find((item) => item.assessment.output.relevance === 'not_investment_related')!
+    expect(await ok(api, 'GET', `/api/posts/${greeting.id}`)).toEqual(greeting)
+  })
+
+  it('the feed\'s filter applies to both counts, and MODE empty counts nothing', async () => {
+    const api = await installMock()
+    for (const scope of ['investment', 'all']) {
+      expect(await ok(api, 'GET', `/api/posts?q=orlen&direction=bullish&scope=${scope}`)).toMatchObject({
+        scope, total: 24, scopeCounts: { investment: 24, all: 24 },
+      })
+      expect(await ok(api, 'GET', `/api/posts?q=zzz&scope=${scope}`)).toMatchObject({
+        items: [], total: 0, scopeCounts: { investment: 0, all: 0 },
+      })
+      expect(await ok(api, 'GET', `/api/posts?page=9&scope=${scope}`)).toMatchObject({
+        items: [], scopeCounts: { investment: 128, all: 165 },
+      })
+    }
+    const empty = await installMock({ MODE: 'empty' })
+    expect(await ok(empty, 'GET', '/api/posts?scope=all')).toMatchObject({
+      items: [], total: 0, scope: 'all', scopeCounts: { investment: 0, all: 0 },
+    })
   })
 
   it('FAILED many gives 57 failed posts: 50 on page 0 and 7 on page 1, and MODE empty still gives none', async () => {

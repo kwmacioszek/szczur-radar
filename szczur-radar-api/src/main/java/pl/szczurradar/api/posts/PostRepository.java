@@ -13,6 +13,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import pl.szczurradar.api.agents.assessor.AssessmentResult;
+import pl.szczurradar.api.agents.assessor.Provenance;
+import pl.szczurradar.api.agents.assessor.contract.Relevance;
 import pl.szczurradar.api.sources.Source;
 
 /**
@@ -90,13 +92,6 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			+ " WHERE p.stage = :stage AND latest.run_id IN (:runIds) GROUP BY p.source", nativeQuery = true)
 	List<Object[]> countWhoseLatestAssessmentIsIn(String stage, Collection<UUID> runIds);
 
-	/** A page of posts in {@code stages}, newest first. */
-	default Page<Post> findPage(Collection<PostStage> stages, int page, int size) {
-		return findByStageIn(stages, PageRequest.of(page, size, NEWEST_FIRST));
-	}
-
-	Page<Post> findByStageIn(Collection<PostStage> stages, Pageable page);
-
 	/**
 	 * A page of the admin's failed list, newest first: failed and dead posts, and stored posts on hold
 	 * ({@link Post#MAX_TECHNICAL_FAILURES} technical failures in a row, never assessed since). A failed post on
@@ -113,39 +108,80 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			Pageable page);
 
 	/**
-	 * A page of the feed (FR-011a), newest first, with {@code total} counted after the filter. Without a
-	 * condition it is every assessed post ({@link #findPage}). With one, an assessed post is in only if
-	 * its latest {@code ok} assessment (the one the feed shows: latest {@code assessed_at}, then greatest
-	 * id, as {@link AssessmentRepository#findLatestOk}) has a target that meets every given condition
-	 * itself — the same element of {@code targets[]}, so a quote of one target and the direction of
-	 * another never make a match. A post without targets (the prefilter's output) never matches.
+	 * A page of the feed (FR-006, FR-007, FR-011a), newest first, with the counts of both scopes after the
+	 * filter. A post is in the feed only if it is assessed and has an {@code ok} assessment; its latest one
+	 * (the one the feed shows: latest {@code assessed_at}, then greatest id, as
+	 * {@link AssessmentRepository#findLatestOk}) decides the rest, so a post without one is in no scope:
+	 * <ul>
+	 * <li>{@code scope} — {@link PostScope#INVESTMENT} keeps only the posts that assessment finds investment
+	 * posts ({@link #INVESTMENT}: not the prefilter's, not {@code not_investment_related}; a model's
+	 * {@code unclear} is in), {@link PostScope#ALL} keeps every one;</li>
+	 * <li>the filter, only when it has a condition — one target of that assessment meets every given
+	 * condition itself: the same element of {@code targets[]}, so a quote of one target and the direction of
+	 * another never make a match, and a post without targets (the prefilter's output) never matches.</li>
+	 * </ul>
+	 * Two queries: the page ({@link #FEED_PAGE}) and one count of both scopes ({@link #FEED_COUNTS}).
 	 */
-	default Page<Post> findAssessedPage(PostFilter filter, int page, int size) {
-		if (filter.isEmpty()) {
-			return findPage(List.of(PostStage.ASSESSED), page, size);
-		}
-		return findMatching(PostStage.ASSESSED.value(), AssessmentResult.Status.OK.value(), filter.quotePattern(),
-				filter.kind() == null ? null : filter.kind().value(),
-				filter.direction() == null ? null : filter.direction().value(), PageRequest.of(page, size));
+	default FeedPage findAssessedPage(PostFilter filter, PostScope scope, int page, int size) {
+		String stage = PostStage.ASSESSED.value();
+		String status = AssessmentResult.Status.OK.value();
+		String kind = filter.kind() == null ? null : filter.kind().value();
+		String direction = filter.direction() == null ? null : filter.direction().value();
+		String prefilter = Provenance.Source.PREFILTER.value();
+		String irrelevant = Relevance.NOT_INVESTMENT_RELATED.value();
+		List<Post> found = findFeedPage(stage, status, filter.quotePattern(), kind, direction, prefilter, irrelevant,
+				scope == PostScope.INVESTMENT, size, page * size);
+		Object[] counts = countFeed(stage, status, filter.quotePattern(), kind, direction, prefilter, irrelevant)
+			.getFirst();
+		return new FeedPage(found,
+				new ScopeCounts(((Number) counts[0]).longValue(), ((Number) counts[1]).longValue()));
 	}
 
 	/**
-	 * Posts in {@code stage} joined with their latest assessment in {@code status}, and the target condition
-	 * of {@link #findAssessedPage}: a {@code null} parameter is no condition (cast, so Postgres knows its
-	 * type even when it is {@code null}).
+	 * The rows of the feed, for both of its queries: posts in {@code :stage} joined with their latest assessment
+	 * in {@code :status} ({@code latest}), and the target condition of {@link #findAssessedPage} — only when
+	 * the filter has a condition: a {@code null} parameter is no condition (cast, so Postgres knows its type
+	 * even when it is {@code null}), and with none the posts without targets stay. No scope condition: the
+	 * page adds it, the count counts both.
 	 */
-	String MATCHING = " FROM posts p CROSS JOIN LATERAL (SELECT a.output FROM assessments a"
+	String FEED = " FROM posts p CROSS JOIN LATERAL (SELECT a.output, a.result_source FROM assessments a"
 			+ " WHERE a.post_id = p.id AND a.status = :status ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest"
-			+ " WHERE p.stage = :stage AND EXISTS (SELECT 1 FROM jsonb_array_elements(latest.output -> 'targets') t"
+			+ " WHERE p.stage = :stage AND ((CAST(:pattern AS text) IS NULL AND CAST(:kind AS text) IS NULL"
+			+ " AND CAST(:direction AS text) IS NULL)"
+			+ " OR EXISTS (SELECT 1 FROM jsonb_array_elements(latest.output -> 'targets') t"
 			+ " WHERE (CAST(:pattern AS text) IS NULL"
 			+ " OR t -> 'anchor' ->> 'quote' ILIKE CAST(:pattern AS text) ESCAPE '" + PostFilter.LIKE_ESCAPE + "')"
 			+ " AND (CAST(:kind AS text) IS NULL OR t ->> 'kind' = CAST(:kind AS text))"
-			+ " AND (CAST(:direction AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST(:direction AS text)))";
+			+ " AND (CAST(:direction AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST(:direction AS text))))";
 
-	/** Unsorted {@code page} only: the order is the query's own (native SQL knows no entity field names). */
-	@Query(value = "SELECT p.*" + MATCHING + " ORDER BY p.published_at DESC, p.id DESC",
-			countQuery = "SELECT count(*)" + MATCHING, nativeQuery = true)
-	Page<Post> findMatching(String stage, String status, @Nullable String pattern, @Nullable String kind,
-			@Nullable String direction, Pageable page);
+	/**
+	 * The one rule of {@link PostScope#INVESTMENT} on a row of {@link #FEED}: its latest {@code ok} assessment
+	 * is not the prefilter's ({@code :prefilter}) and its relevance is not {@code :irrelevant}
+	 * ({@code not_investment_related}; {@code IS DISTINCT FROM}, so an output without one stays in). The page's
+	 * condition and the count's filter alike.
+	 */
+	String INVESTMENT = "(latest.result_source <> CAST(:prefilter AS text)"
+			+ " AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST(:irrelevant AS text))";
+
+	/**
+	 * A page of {@link #FEED}, newest first, ties by id: only {@link #INVESTMENT} rows while
+	 * {@code :investmentOnly}; {@code :size} rows from {@code :offset}.
+	 */
+	String FEED_PAGE = "SELECT p.*" + FEED + " AND (NOT CAST(:investmentOnly AS boolean) OR " + INVESTMENT + ")"
+			+ " ORDER BY p.published_at DESC, p.id DESC LIMIT :size OFFSET :offset";
+
+	/** The counts of {@link #FEED} in one pass: {@link PostScope#INVESTMENT}'s, then {@link PostScope#ALL}'s. */
+	String FEED_COUNTS = "SELECT count(*) FILTER (WHERE " + INVESTMENT + "), count(*)" + FEED;
+
+	/** {@link #FEED_PAGE}, with the values {@link #findAssessedPage} binds. */
+	@Query(value = FEED_PAGE, nativeQuery = true)
+	List<Post> findFeedPage(String stage, String status, @Nullable String pattern, @Nullable String kind,
+			@Nullable String direction, String prefilter, String irrelevant, boolean investmentOnly, int size,
+			int offset);
+
+	/** {@link #FEED_COUNTS}: one row of {@code (investment, all)}. */
+	@Query(value = FEED_COUNTS, nativeQuery = true)
+	List<Object[]> countFeed(String stage, String status, @Nullable String pattern, @Nullable String kind,
+			@Nullable String direction, String prefilter, String irrelevant);
 
 }

@@ -13,6 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import pl.szczurradar.api.agents.assessor.AssessmentResult;
 import pl.szczurradar.api.agents.assessor.ContractFixtures;
+import pl.szczurradar.api.agents.assessor.Prefilter;
 import pl.szczurradar.api.agents.assessor.Provenance;
 import pl.szczurradar.api.agents.assessor.contract.AssessmentOutputV2;
 import pl.szczurradar.api.agents.assessor.contract.ItemType;
@@ -96,31 +97,30 @@ public final class PostSeeds {
 		return post.getId();
 	}
 
-	/** An {@code ok} attempt of {@code postId} at {@code assessedAt}, with {@link ContractFixtures#validOutput()}. */
+	/**
+	 * An {@code ok} attempt of {@code postId} at {@code assessedAt} as a model answers it: {@link
+	 * ContractFixtures#validOutput()} — an investment post with targets — with the model's provenance (the shape
+	 * the SPA gets for most posts).
+	 */
 	public Assessment ok(UUID postId, String assessedAt) {
 		return ok(postId, assessedAt, ContractFixtures.validOutput());
 	}
 
-	/** An {@code ok} attempt of {@code postId} at {@code assessedAt}, with {@code output}. */
-	public Assessment ok(UUID postId, String assessedAt, AssessmentOutputV2 output) {
-		return assessments.saveAndFlush(new Assessment(postId, runId, ContractFixtures.validInput(),
-				new AssessmentResult(AssessmentResult.Status.OK, output, null, List.of(),
-						Provenance.prefilter("V2", Instant.parse(assessedAt)), null)));
-	}
-
-	/**
-	 * An {@code ok} attempt of {@code postId} at {@code assessedAt} as a model answers it: {@link
-	 * ContractFixtures#validOutput()} with the model's provenance (the shape the SPA gets for most posts).
-	 */
-	public Assessment okByModel(UUID postId, String assessedAt) {
-		return okByModel(postId, assessedAt, ContractFixtures.validOutput());
-	}
-
 	/** An {@code ok} attempt of {@code postId} at {@code assessedAt} as a model answers it, with {@code output}. */
-	public Assessment okByModel(UUID postId, String assessedAt, AssessmentOutputV2 output) {
+	public Assessment ok(UUID postId, String assessedAt, AssessmentOutputV2 output) {
 		return assessments.saveAndFlush(new Assessment(postId, runId, ContractFixtures.validInput(),
 				new AssessmentResult(AssessmentResult.Status.OK, output, null, List.of(), modelProvenance(assessedAt),
 						"{}")));
+	}
+
+	/**
+	 * An {@code ok} attempt of {@code postId} at {@code assessedAt} as the no-content prefilter decides it, without
+	 * a model call: {@link Prefilter#noContentOutput()} with the prefilter's provenance.
+	 */
+	public Assessment prefiltered(UUID postId, String assessedAt) {
+		return assessments.saveAndFlush(new Assessment(postId, runId, ContractFixtures.validInput(),
+				new AssessmentResult(AssessmentResult.Status.OK, Prefilter.noContentOutput(), null, List.of(),
+						Provenance.prefilter("V2", Instant.parse(assessedAt)), null)));
 	}
 
 	/** A failed attempt of {@code postId} at {@code assessedAt}, with {@code failureClass}. */
@@ -132,7 +132,7 @@ public final class PostSeeds {
 						"{}")));
 	}
 
-	/** The provenance of a model's answer at {@code assessedAt}, shared by {@link #okByModel} and {@link #failed}. */
+	/** The provenance of a model's answer at {@code assessedAt}, shared by {@link #ok} and {@link #failed}. */
 	private static Provenance modelProvenance(String assessedAt) {
 		return new Provenance(Provenance.Source.MODEL, Provider.GEMINI, "gemini-3.1-flash-lite", null,
 				ServiceTier.DEFAULT, false, null, null, "p1", "V2", Instant.parse(assessedAt), null, null, null, 1_000, 1);

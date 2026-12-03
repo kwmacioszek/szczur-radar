@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { FEED_PAGE_SIZE, type Page, type PostFilter, type PostItem, fetchPosts } from '../api/posts'
+import { FEED_PAGE_SIZE, type PostFilter, type PostPage, fetchPosts } from '../api/posts'
 import AppButton from '../components/AppButton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
@@ -35,7 +35,7 @@ const chips = useTemplateRef<InstanceType<typeof FilterChips>>('chips')
  * list and the pager are all read from it, never from the address, so they always belong to the same
  * answer.
  */
-const shown = ref<{ page: number; filter: PostFilter; result: Page<PostItem> } | null>(null)
+const shown = ref<{ page: number; filter: PostFilter; result: PostPage } | null>(null)
 
 /**
  * How a load replaces what is on screen:
@@ -137,7 +137,7 @@ async function load(target: number, conditions: PostFilter, kind: LoadKind, afte
   // A retry keeps its error until the answer; any other load replaces it.
   if (kind !== 'retry') failed.value = false
   try {
-    const result = await fetchPosts(target, FEED_PAGE_SIZE, conditions)
+    const result = await fetchPosts(target, FEED_PAGE_SIZE, conditions, 'investment')
     if (id !== latestLoad) return
     shown.value = { page: target, filter: conditions, result }
     failed.value = false
