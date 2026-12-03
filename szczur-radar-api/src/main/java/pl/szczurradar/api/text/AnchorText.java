@@ -1,5 +1,6 @@
 package pl.szczurradar.api.text;
 
+import java.text.Normalizer;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -16,7 +17,8 @@ import java.util.regex.Pattern;
  */
 public final class AnchorText {
 
-	private static final Pattern LEADING_HASHES = Pattern.compile("^#+");
+	/** Leading {@code #} with any §10 white space between them ({@code # #gielda}), taken off together. */
+	private static final Pattern LEADING_HASHES = Pattern.compile("^[#" + Whitespace.regexClass() + "]+");
 
 	private static final Pattern SUBREDDIT_PREFIX = Pattern.compile("^/?r/");
 
@@ -24,13 +26,16 @@ public final class AnchorText {
 	}
 
 	/**
-	 * {@code text} normalized as FR-011a compares anchors: white space of contract-v2.md §10 normalized
-	 * ({@link Whitespace#normalize}), lower case in {@link Locale#ROOT}, every leading {@code #} taken off, white
-	 * space normalized again (so {@code # gielda} is {@code gielda}). Nothing else changes: no diacritics folded, no
+	 * {@code text} normalized as FR-011a compares anchors: Unicode NFC first, as {@link LanguageEvidence} does (a
+	 * decomposed {@code Ś}, {@code S} + U+0301, is the composed one), white space of contract-v2.md §10 normalized
+	 * ({@link Whitespace#normalize}), lower case in {@link Locale#ROOT}, every leading {@code #} taken off, also with
+	 * white space between them, white space normalized again (so {@code # gielda} and {@code # #gielda} are
+	 * {@code gielda}). Nothing else changes: no diacritics folded, no
 	 * punctuation taken off, no {@code r/} taken off ({@code r/stocks} stays {@code r/stocks}).
 	 */
 	public static String normalize(String text) {
-		String lower = Whitespace.normalize(text).toLowerCase(Locale.ROOT);
+		String composed = Normalizer.normalize(text, Normalizer.Form.NFC);
+		String lower = Whitespace.normalize(composed).toLowerCase(Locale.ROOT);
 		return Whitespace.normalize(LEADING_HASHES.matcher(lower).replaceFirst(""));
 	}
 

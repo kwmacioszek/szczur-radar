@@ -28,6 +28,9 @@ class AnchorTextTest {
 				Arguments.of("Gielda", "gielda", true),
 				Arguments.of("##gielda", "gielda", true),
 				Arguments.of("# gielda", "gielda", true),
+				Arguments.of("# #gielda", "gielda", true),
+				// A decomposed anchor (NFD: S + U+0301, z + U+0307) names a composed channel: NFC first.
+				Arguments.of("#S\u0301niez\u0307ka", "\u015bnie\u017cka", true),
 				// No-break spaces (U+00A0) at both ends: the white space of contract-v2.md §10.
 				Arguments.of(" gielda ", "gielda", true),
 				// I and i in Locale.ROOT, not in a Turkish one (dotless ı).
@@ -57,7 +60,11 @@ class AnchorTextTest {
 		assertThat(AnchorText.normalize("/r/Stocks")).isEqualTo("/r/stocks");
 		assertThat(AnchorText.normalize(" ## Gielda  Warszawska ")).isEqualTo("gielda warszawska");
 		assertThat(AnchorText.normalize("CD#Projekt")).as("only leading hashes").isEqualTo("cd#projekt");
+		assertThat(AnchorText.normalize("# #gielda")).as("idempotent: hashes with white space between them")
+				.isEqualTo(AnchorText.normalize("#gielda")).isEqualTo("gielda");
 		assertThat(AnchorText.normalize("Giełda")).as("no diacritics folded").isEqualTo("giełda");
+		assertThat(AnchorText.normalize("S\u0301niez\u0307ka")).as("NFC: decomposed is composed")
+				.isEqualTo(AnchorText.normalize("\u015anie\u017cka")).isEqualTo("\u015bnie\u017cka");
 		assertThat(AnchorText.normalize("###")).isEmpty();
 	}
 
