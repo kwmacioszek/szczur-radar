@@ -38,7 +38,7 @@ import NotificationMenu from '../components/NotificationMenu.vue'
 import PagerNav from '../components/PagerNav.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PostInspector from '../components/PostInspector.vue'
-import PostPanelBar from '../components/PostPanelBar.vue'
+import PostPanelBar, { type PostPosition, type StepDirection } from '../components/PostPanelBar.vue'
 import PostRow from '../components/PostRow.vue'
 import SidePanel from '../components/SidePanel.vue'
 import StanceText from '../components/StanceText.vue'
@@ -690,21 +690,55 @@ const titleQuote: PostItem = {
  * title, the prefilter's result (nothing to highlight: no box), a quote from the title with a target named twice, a
  * target without claims, general claims. Each gets its own heading id. The box "Podświetl fragmenty, na których oparto
  * ocenę" is the app's one choice: unchecking it in one sample turns the highlight off in all of them.
+ * Each bar shows one state of the steps through the list: the middle of the list, its first post ("Poprzedni post" off),
+ * its last one ("Następny post" off), no place (a post off the page on screen: no count, both off), a step loading the
+ * next page (busy, both off) and a step whose previous page failed.
  */
-const panelSamples: { id: string; title: string; post: PostItem }[] = [
-  { id: 'title', title: 'Z tytułem', post: posts[1]! },
-  { id: 'untitled', title: 'Bez tytułu (wpis): tytuł z typu i autora, zastrzeżenia', post: posts[0]! },
-  { id: 'prefilter', title: 'Prefiltr: nic do podświetlenia, bez pola wyboru', post: posts[2]! },
-  { id: 'title-quote', title: 'Cytat z tytułu i cel nazwany dwa razy', post: titleQuote },
+const panelSamples: {
+  id: string
+  title: string
+  post: PostItem
+  position: PostPosition | null
+  stepping?: StepDirection
+  stepError?: StepDirection
+}[] = [
+  {
+    id: 'title',
+    title: 'Z tytułem; pasek: środek listy',
+    post: posts[1]!,
+    position: { number: 4, total: 128, hasPrevious: true, hasNext: true },
+  },
+  {
+    id: 'untitled',
+    title: 'Bez tytułu (wpis): tytuł z typu i autora, zastrzeżenia; pasek: pierwszy post listy',
+    post: posts[0]!,
+    position: { number: 1, total: 128, hasPrevious: false, hasNext: true },
+  },
+  {
+    id: 'prefilter',
+    title: 'Prefiltr: nic do podświetlenia, bez pola wyboru; pasek: ostatni post listy',
+    post: posts[2]!,
+    position: { number: 128, total: 128, hasPrevious: true, hasNext: false },
+  },
+  {
+    id: 'title-quote',
+    title: 'Cytat z tytułu i cel nazwany dwa razy; pasek: post spoza strony listy, bez licznika',
+    post: titleQuote,
+    position: null,
+  },
   {
     id: 'mentioned',
-    title: 'Cel bez twierdzeń, modyfikatory i cel nieokreślony',
+    title: 'Cel bez twierdzeń, modyfikatory i cel nieokreślony; pasek: krok wczytuje następną stronę',
     post: { ...posts[4]!, id: 'mentioned', assessment: mentionedTarget!.assessment },
+    position: { number: 50, total: 128, hasPrevious: true, hasNext: true },
+    stepping: 'next',
   },
   {
     id: 'general',
-    title: 'Tezy ogólne i teza o dwóch celach',
+    title: 'Tezy ogólne i teza o dwóch celach; pasek: błąd wczytania poprzedniej strony',
     post: { ...posts[0]!, id: 'general', assessment: generalClaims!.assessment },
+    position: { number: 51, total: 128, hasPrevious: true, hasNext: true },
+    stepError: 'previous',
   },
 ]
 /** The admin panel's parts: the first is current and has the count of failed posts, the second none (0 hides it). */
@@ -1205,7 +1239,14 @@ const chosenPosts = ref<string[]>(['semis'])
         <li v-for="sample in panelSamples" :key="sample.id" class="variant">
           <p class="sample-title">{{ sample.title }}</p>
           <SidePanel inline :labelledby="`panel-${sample.id}`">
-            <template #bar><PostPanelBar :post="sample.post" /></template>
+            <template #bar>
+              <PostPanelBar
+                :post="sample.post"
+                :position="sample.position"
+                :stepping="sample.stepping"
+                :step-error="sample.stepError"
+              />
+            </template>
             <PostInspector :post="sample.post" :heading-id="`panel-${sample.id}`" />
           </SidePanel>
         </li>

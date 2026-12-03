@@ -507,21 +507,21 @@ Nie dotyczy: bez zmian API, bazy i kontraktu. Web i API wdrażają się niezale�
 
 #### Automated
 
-- [x] 2.1 Vitest i typy
-- [x] 2.2 Kontrakt stylu
-- [x] 2.3 E2E
-- [x] 2.4 Zrzuty i dostępność
-- [x] 2.5 Brak v-html na treści użytkownika
-- [x] 2.6 Kopie projektu w aplikacji zgodne
+- [x] 2.1 Vitest i typy — dfca89d
+- [x] 2.2 Kontrakt stylu — dfca89d
+- [x] 2.3 E2E — dfca89d
+- [x] 2.4 Zrzuty i dostępność — dfca89d
+- [x] 2.5 Brak v-html na treści użytkownika — dfca89d
+- [x] 2.6 Kopie projektu w aplikacji zgodne — dfca89d
 
 ### Phase 3: Poprzedni i następny post
 
 #### Automated
 
-- [ ] 3.1 Vitest i typy
-- [ ] 3.2 E2E
-- [ ] 3.3 Zrzuty i dostępność
-- [ ] 3.4 Kopie projektu w aplikacji zgodne
+- [x] 3.1 Vitest i typy
+- [x] 3.2 E2E
+- [x] 3.3 Zrzuty i dostępność
+- [x] 3.4 Kopie projektu w aplikacji zgodne
 - [ ] 3.5 CI PR zielone
 - [ ] 3.6 Galeria zrzutów opublikowana, link w opisie PR i w issue #185
 

@@ -238,12 +238,15 @@ export const VIEWS: readonly View[] = [
     path: `/posts/${POST_0}`,
     modes: { AUTH: 'user' },
     // The post of the list's first row: the panel over the list with the row selected. The list under it is loaded too,
-    // and the panel has the focus on its title.
+    // so the bar has the post's place in it ("Poprzedni post" off on the first post), and the panel has the focus on its
+    // title.
     ready: async (page) => {
       const dialog = page.getByRole('dialog', { name: 'Wpis użytkownika uzytkownik0', exact: true })
       await expect(dialog.getByRole('heading', { level: 2, name: 'Wpis użytkownika uzytkownik0', exact: true })).toBeFocused()
       await expect(dialog.getByRole('heading', { level: 3, name: 'Ocena', exact: true })).toBeVisible()
       await expect(dialog.getByRole('heading', { level: 4, name: 'CDR', exact: true })).toBeVisible()
+      await expect(dialog.getByText('1 z 120', { exact: true })).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Poprzedni post', exact: true })).toBeDisabled()
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(POSTS_PAGE)
       await expect(postRows(main).first()).toHaveAttribute('aria-current', 'true')

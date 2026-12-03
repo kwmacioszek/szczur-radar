@@ -7,6 +7,10 @@
 // Closing (its button, Escape, the scrim) goes back in history when the entry before is the same list, so the list
 // stays where it was, and otherwise replaces the address with the list's; the browser's "back" closes it as well. As it
 // goes it tells FeedView which post it showed (`closed`), and FeedView puts the focus back on that post's row.
+// The bar steps to the previous and the next post of the list (`step`): FeedView knows the post's place in the list
+// (`position`), changes the address, loads the neighbouring page when the step crosses one (`stepping`) and says when that
+// failed (`stepError`). After a step the focus stays on the pressed button (on the post's title once that button is off,
+// at an end of the list) and a status region, empty until the first step, says "Post N z M: title".
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/client'
@@ -15,24 +19,34 @@ import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
 import LoadingState from '../components/LoadingState.vue'
 import PostInspector from '../components/PostInspector.vue'
-import PostPanelBar from '../components/PostPanelBar.vue'
+import PostPanelBar, { type PostPosition, type StepDirection } from '../components/PostPanelBar.vue'
 import SidePanel from '../components/SidePanel.vue'
+import { postTitle } from '../labels'
 
 const props = withDefaults(
   defineProps<{
     /** The rows of the list's page on screen; empty while the list loads or after its error. */
     items?: PostItem[]
+    /** The post's place in the list on screen; null when it is not on that page (or with no list: the route alone). */
+    position?: PostPosition | null
+    /** The step whose neighbouring page of the list is loading. */
+    stepping?: StepDirection | null
+    /** The step whose neighbouring page of the list failed to load; the panel stays on its post. */
+    stepError?: StepDirection | null
   }>(),
-  { items: () => [] },
+  { items: () => [], position: null, stepping: null, stepError: null },
 )
 const emit = defineEmits<{
   /** The panel of this post is gone (closed, or the address left it): the list takes the focus back. */
   closed: [id: string]
+  /** The bar asks for the previous or the next post of the list. */
+  step: [direction: StepDirection]
 }>()
 
 const route = useRoute()
 const router = useRouter()
 const panel = useTemplateRef<InstanceType<typeof SidePanel>>('panel')
+const bar = useTemplateRef<InstanceType<typeof PostPanelBar>>('bar')
 const errorState = useTemplateRef<InstanceType<typeof ErrorState>>('error-state')
 
 const id = useId()
@@ -55,15 +69,26 @@ let latestLoad = 0
 /** The id of the post this panel opened last: the address has already left it when the panel goes. */
 let openedId: string | null = null
 
+/** The step asked for by the bar whose post has not come yet: the next opening comes from it. */
+let pendingStep: StepDirection | null = null
+/** What the status region says: empty until a step, then the place and title of the post it came to. */
+const announcement = ref('')
+
 /** The id in the address; null while the router leaves this route. */
 const postId = computed(() => (route.name === 'post' && typeof route.params.id === 'string' ? route.params.id : null))
 
 /** The dialog is named by the post's title, or by the heading of the state shown instead. */
 const labelledby = computed(() => headingIds[state.value])
 
-/** A row of the page on screen at once; any other post from the API. */
+/**
+ * A row of the page on screen at once; any other post from the API. A post a step came to (always a row) keeps the focus
+ * on the pressed button, or puts it on the title when that button is now off, and is announced.
+ */
 function open(postToOpen: string): void {
   openedId = postToOpen
+  const stepped = pendingStep
+  pendingStep = null
+  announcement.value = ''
   const row = props.items.find((item) => item.id === postToOpen)
   if (!row) {
     void load(postToOpen)
@@ -74,9 +99,32 @@ function open(postToOpen: string): void {
   state.value = 'loaded'
   retrying.value = false
   void nextTick(() => {
-    if (current === latestLoad) panel.value?.focus()
+    if (current !== latestLoad) return
+    if (stepped === null) {
+      panel.value?.focus()
+      return
+    }
+    if (!bar.value?.focusStep(stepped)) panel.value?.focus()
+    if (props.position) announcement.value = `Post ${props.position.number} z ${props.position.total}: ${postTitle(row)}`
   })
 }
+
+/** The bar's step: FeedView changes the address, and the post it comes to opens as a step's. */
+function step(direction: StepDirection): void {
+  pendingStep = direction
+  emit('step', direction)
+}
+
+// A step whose page failed: the panel stays on its post, and the focus goes back to the pressed button (it was busy, so
+// off, and lost the focus).
+watch(
+  () => props.stepError,
+  (direction) => {
+    if (direction === null) return
+    pendingStep = null
+    void nextTick(() => bar.value?.focusStep(direction))
+  },
+)
 
 /**
  * `retry`: from the error's own button, whose error stays until the answer. The busy button loses the focus, so after
@@ -154,8 +202,19 @@ onBeforeUnmount(() => {
 <template>
   <SidePanel ref="panel" :labelledby="labelledby" @close="close">
     <template #bar>
-      <PostPanelBar :post="state === 'loaded' ? post : null" @close="close" />
+      <PostPanelBar
+        ref="bar"
+        :post="state === 'loaded' ? post : null"
+        :position="position"
+        :stepping="stepping"
+        :step-error="stepError"
+        @close="close"
+        @previous="step('previous')"
+        @next="step('next')"
+      />
     </template>
+    <!-- In the dialog from its opening and empty, so only a step is announced (an opening names the dialog itself). -->
+    <p class="visually-hidden" role="status">{{ announcement }}</p>
     <div class="post-panel" :aria-busy="state === 'loading' || retrying ? 'true' : undefined">
       <template v-if="state === 'loading'">
         <h2 :id="headingIds.loading" class="visually-hidden" tabindex="-1">Wczytywanie posta</h2>
