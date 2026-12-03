@@ -297,6 +297,23 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/*
+ * A quote in a post's text ("Cytat w treści"): the place its assessment rests on. Its background reaches past the
+ * letters by a shadow, not by padding, and its line is an inner shadow, not a border: turning the highlight on and off
+ * never moves the text. The text keeps its own colour (--text-h and --text on --highlight are pairs of contrastPairs).
+ */
+mark {
+  border-radius: var(--radius-sm);
+  background: var(--highlight);
+  color: inherit;
+  box-shadow:
+    -0.15em 0 0 var(--highlight),
+    0.15em 0 0 var(--highlight),
+    inset 0 -2px 0 var(--warning);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
 /* Links: the accent, always underlined; pointing at one thickens the line. */
 a {
   color: var(--accent);

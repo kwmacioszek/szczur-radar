@@ -498,21 +498,21 @@ Nie dotyczy: bez zmian API, bazy i kontraktu. Web i API wdrażają się niezale�
 
 #### Automated
 
-- [x] 1.1 Testy modułu i zbioru przechodzą
-- [x] 1.2 Cały Vitest i typy
-- [x] 1.3 Każdy cytat z post.json, posts-page.json i 120 postów atrapy jest znaleziony
-- [x] 1.4 WHITE_SPACE ma jedną definicję w src
+- [x] 1.1 Testy modułu i zbioru przechodzą — 8a34545
+- [x] 1.2 Cały Vitest i typy — 8a34545
+- [x] 1.3 Każdy cytat z post.json, posts-page.json i 120 postów atrapy jest znaleziony — 8a34545
+- [x] 1.4 WHITE_SPACE ma jedną definicję w src — 8a34545
 
 ### Phase 2: Podświetlenie w panelu
 
 #### Automated
 
-- [ ] 2.1 Vitest i typy
-- [ ] 2.2 Kontrakt stylu
-- [ ] 2.3 E2E
-- [ ] 2.4 Zrzuty i dostępność
-- [ ] 2.5 Brak v-html na treści użytkownika
-- [ ] 2.6 Kopie projektu w aplikacji zgodne
+- [x] 2.1 Vitest i typy
+- [x] 2.2 Kontrakt stylu
+- [x] 2.3 E2E
+- [x] 2.4 Zrzuty i dostępność
+- [x] 2.5 Brak v-html na treści użytkownika
+- [x] 2.6 Kopie projektu w aplikacji zgodne
 
 ### Phase 3: Poprzedni i następny post
 

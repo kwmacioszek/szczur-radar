@@ -16,6 +16,7 @@ import type {
   Flag,
   PostFilter,
   PostItem,
+  QuoteField,
   Stance,
   Target,
   TargetKind,
@@ -500,9 +501,9 @@ const targetStances: { id: string; title: string; items: { target: string; kind?
 /** The name of a target that does not fit its box: the name is cut short, the stance stays. */
 const longTarget = 'Powszechny Zakład Ubezpieczeń Spółka Akcyjna'
 
-/** A quote from the post's body. */
-function quote(text: string): Claim['evidence'] {
-  return { document: 'item', field: 'body', quote: text }
+/** A quote from the post's body, or from its title. */
+function quote(text: string, field: QuoteField = 'body'): Claim['evidence'] {
+  return { document: 'item', field, quote: text }
 }
 
 function assessed(output: AssessmentOutput): NonNullable<PostItem['assessment']> {
@@ -635,13 +636,66 @@ const [generalClaims, mentionedTarget] = [
 ]
 
 /**
+ * A link whose title is quoted by a claim, and whose target is named twice in its text: the title is highlighted, and of
+ * the target's two places only the one inside its claim's quote is (quoteRanges.ts), so the first "KGHM" stays plain.
+ */
+const titleQuote: PostItem = {
+  ...posts[1]!,
+  id: 'title-quote',
+  title: 'KGHM tnie dywidendę, akcjonariusze rozczarowani',
+  body: 'KGHM znowu rozczarował rynek. Zarząd tłumaczy to cenami miedzi, ale moim zdaniem KGHM po prostu przepłaca za projekty w Chile.',
+  assessment: assessed({
+    relevance: 'investment_related',
+    modifiers: [],
+    targets: [
+      {
+        id: 't1',
+        kind: 'company',
+        anchor: quote('KGHM'),
+        stance: { direction: 'bearish', assertiveness: 'unhedged', claim_ids: ['c1', 'c2'] },
+        reference: 'explicit',
+      },
+      {
+        id: 't2',
+        kind: 'asset',
+        anchor: quote('miedzi'),
+        stance: { direction: 'not_expressed', assertiveness: null, claim_ids: [] },
+        reference: 'explicit',
+      },
+    ],
+    claims: [
+      {
+        id: 'c1',
+        kind: 'factual_claim',
+        attribution: 'author',
+        target_ids: ['t1'],
+        evidence: quote('KGHM tnie dywidendę', 'title'),
+        statement: 'KGHM obniża dywidendę.',
+      },
+      {
+        id: 'c2',
+        kind: 'opinion',
+        attribution: 'author',
+        target_ids: ['t1'],
+        evidence: quote('moim zdaniem KGHM po prostu przepłaca za projekty w Chile'),
+        statement: 'KGHM przepłaca za projekty w Chile.',
+      },
+    ],
+    flags: [],
+  }),
+}
+
+/**
  * The panel of a post (PostInspector in SidePanel's frame, in place: no dialog, no layers) in its variants: a title, no
- * title, the prefilter's result, a target without claims, general claims. Each gets its own heading id.
+ * title, the prefilter's result (nothing to highlight: no box), a quote from the title with a target named twice, a
+ * target without claims, general claims. Each gets its own heading id. The box "Podświetl fragmenty, na których oparto
+ * ocenę" is the app's one choice: unchecking it in one sample turns the highlight off in all of them.
  */
 const panelSamples: { id: string; title: string; post: PostItem }[] = [
   { id: 'title', title: 'Z tytułem', post: posts[1]! },
   { id: 'untitled', title: 'Bez tytułu (wpis): tytuł z typu i autora, zastrzeżenia', post: posts[0]! },
-  { id: 'prefilter', title: 'Prefiltr', post: posts[2]! },
+  { id: 'prefilter', title: 'Prefiltr: nic do podświetlenia, bez pola wyboru', post: posts[2]! },
+  { id: 'title-quote', title: 'Cytat z tytułu i cel nazwany dwa razy', post: titleQuote },
   {
     id: 'mentioned',
     title: 'Cel bez twierdzeń, modyfikatory i cel nieokreślony',

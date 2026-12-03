@@ -3,7 +3,7 @@
 // "back" close it, the focus back on the row and the list's address with its filter and page; Tab stays inside;
 // "Surowe dane" shows the source's JSON; a post off the page and an unknown id are read by the panel itself.
 // The dialog is moved out of the app to the body, so it is found in the page, not in `main`.
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
 // dev/mock-api.js: feed post n is 00000000-0000-4000-8000-0004 followed by n as 8 digits; post 0 (variant 0, a Wykop
@@ -14,6 +14,30 @@ const POST_0_NAME = 'Wpis użytkownika uzytkownik0'
 // post 101, the Orlen link.
 const BULLISH_PAGE_1 = '/posts?page=1&direction=bullish'
 const ORLEN_TITLE = 'Orlen ogłasza buyback za 4 mld zł'
+
+// The highlight (S-53, ui-design.md "Cytat w treści"): post 0 quotes its text, post 1 (a link without a body) and post 5
+// (the Orlen link) quote their whole title, post 4 is the prefilter's (no target, no claim: nothing to highlight).
+const HIGHLIGHT = 'Podświetl fragmenty, na których oparto ocenę'
+const POST_0_BODY =
+  'CDR po wynikach -8% na otwarciu, ktoś jeszcze trzyma? Ja dobieram, bo wycena po spadku wygląda rozsądnie, a guidance na Q4 nie zmieniło się mimo opóźnienia premiery. Zobaczymy, czy rynek to doceni przed świętami, bo historycznie grudzień był dla nich mocny, a sentyment na forum jest teraz fatalny.'
+const POST_0_MARKS = [
+  'CDR',
+  'Ja dobieram',
+  'wycena po spadku wygląda rozsądnie',
+  'guidance na Q4 nie zmieniło się mimo opóźnienia premiery',
+  'rynek',
+]
+const KNF_TITLE = 'KNF ostrzega przed nowym schematem piramidy finansowej'
+
+/** The texts of the `mark` elements in `scope`, in order: a `mark` has no role a locator could find it by. */
+function markedTexts(scope: Locator): Promise<(string | null)[]> {
+  return scope.evaluate((element) => Array.from(element.getElementsByTagName('mark'), (mark) => mark.textContent))
+}
+
+/** The row of feed post n on the first page of the list (the rows are posts 0–49, newest first). */
+function row(page: Page, n: number) {
+  return page.getByRole('main').getByRole('listitem').getByRole('link').nth(n)
+}
 
 /** The dialog of the post named `name`. */
 function postDialog(page: Page, name: string) {
@@ -168,6 +192,83 @@ test.describe('błąd surowych danych', () => {
     await expect(alert.getByRole('button', { name: 'Spróbuj ponownie', exact: true })).toBeVisible()
     await expect(dialog.getByRole('heading', { level: 4, name: 'CDR', exact: true })).toBeVisible()
   })
+})
+
+test('panel posta podświetla w treści fragmenty, na których oparto ocenę, a cytat z tytułu w nagłówku', async ({ page }) => {
+  await page.goto('/posts')
+  await row(page, 0).click()
+  const dialog = postDialog(page, POST_0_NAME)
+  await expect(dialog.getByRole('checkbox', { name: HIGHLIGHT, exact: true })).toBeChecked()
+  await expect.poll(() => markedTexts(dialog)).toEqual(POST_0_MARKS)
+  // The title made of the type and the author is not the post's text: nothing in it is marked.
+  expect(await markedTexts(dialog.getByRole('heading', { level: 2, name: POST_0_NAME, exact: true }))).toEqual([])
+  await dialog.getByRole('button', { name: 'Zamknij post', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await row(page, 5).click()
+
+  const heading = postDialog(page, ORLEN_TITLE).getByRole('heading', { level: 2, name: ORLEN_TITLE, exact: true })
+  await expect(heading).toBeVisible()
+  await expect.poll(() => markedTexts(heading)).toEqual([ORLEN_TITLE])
+})
+
+test('post bez treści z cytatem z tytułu ma podświetlenie tylko w nagłówku panelu', async ({ page }) => {
+  await page.goto('/posts')
+  await row(page, 1).click()
+
+  const dialog = postDialog(page, KNF_TITLE)
+  const heading = dialog.getByRole('heading', { level: 2, name: KNF_TITLE, exact: true })
+  await expect(heading).toBeFocused()
+  await expect.poll(() => markedTexts(heading)).toEqual([KNF_TITLE])
+  expect(await markedTexts(dialog)).toEqual([KNF_TITLE])
+  await expect(dialog.getByRole('checkbox', { name: HIGHLIGHT, exact: true })).toBeChecked()
+})
+
+test('odznaczenie podświetlenia zostawia ten sam tekst w tych samych liniach, bez żadnego mark, aż do odświeżenia', async ({ page }) => {
+  await page.goto('/posts')
+  await row(page, 0).click()
+  const dialog = postDialog(page, POST_0_NAME)
+  const box = dialog.getByRole('checkbox', { name: HIGHLIGHT, exact: true })
+  const body = dialog.getByText(POST_0_BODY, { exact: true })
+  await expect.poll(() => markedTexts(dialog)).toEqual(POST_0_MARKS)
+  // Its size, not its place: the panel slides in, and the box scrolls into view when clicked. Whole pixels: while the
+  // panel slides, its translation leaves fractions of a pixel in the measures.
+  const size = async () => {
+    const found = await body.boundingBox()
+    return found && { width: Math.round(found.width), height: Math.round(found.height) }
+  }
+  const before = await size()
+
+  await box.uncheck()
+
+  await expect(box).not.toBeChecked()
+  await expect.poll(() => markedTexts(dialog)).toEqual([])
+  await expect(body).toBeVisible()
+  // The same lines: nothing the highlight adds takes room.
+  expect(await size()).toEqual(before)
+
+  // The choice is the app's: closed and another post opened, it stays off.
+  await dialog.getByRole('button', { name: 'Zamknij post', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await row(page, 5).click()
+  const orlen = postDialog(page, ORLEN_TITLE)
+  await expect(orlen.getByRole('checkbox', { name: HIGHLIGHT, exact: true })).not.toBeChecked()
+  expect(await markedTexts(orlen)).toEqual([])
+
+  // A reload starts with the highlight on again.
+  await page.reload()
+  await expect(postDialog(page, ORLEN_TITLE).getByRole('checkbox', { name: HIGHLIGHT, exact: true })).toBeChecked()
+  await expect.poll(() => markedTexts(postDialog(page, ORLEN_TITLE))).not.toEqual([])
+})
+
+test('post odsiany bez celów i tez nie ma pola podświetlenia ani podświetlonych fragmentów', async ({ page }) => {
+  await page.goto('/posts')
+  await row(page, 4).click()
+
+  const dialog = postDialog(page, 'Wpis użytkownika uzytkownik4')
+  await expect(dialog.getByRole('heading', { level: 3, name: 'Ocena', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+  expect(await markedTexts(dialog)).toEqual([])
 })
 
 test('link do posta spoza strony listy otwiera panel, który sam wczytuje post', async ({ page }) => {
