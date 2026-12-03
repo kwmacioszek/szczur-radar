@@ -38,10 +38,11 @@ import {
   TARGET_KINDS,
 } from '../api/posts'
 import type { QualityStatus } from '../api/quality'
-import { MAX_QUERY_LENGTH, WHITE_SPACE } from '../feedFilter'
+import { MAX_QUERY_LENGTH } from '../feedFilter'
 import { CHANNEL_PREFIXES, ITEM_TYPE_WORDS, labels } from '../labels'
 import { MAX_RANGE_DAYS } from '../missingDays'
 import { attentionReasons, runTone, sourceTone, stepTone } from '../runs'
+import { WHITE_SPACE } from '../whitespace'
 import rules from './rules.json'
 
 // rules.json is every rule the SPA copies from the API, and SpaRulesTest (Java) compares it with the server. Here it
