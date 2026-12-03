@@ -3,7 +3,7 @@ project: "Szczur Radar"
 version: 6
 status: draft # draft | active | locked
 created: 2026-09-27
-updated: 2026-12-02
+updated: 2026-12-03
 prd_version: 4
 main_goal: quality
 top_blocker: capacity # 19 pozycji, jeden recenzent i osoba mergująca; fundament UI dotyka wspólnych plików (tokeny, komponenty, router), więc pierwsze fale są sekwencyjne; darmowe runnery GitHuba muszą zmieścić testy w przeglądarce i zrzuty
@@ -134,7 +134,7 @@ Na Wykopie (#gielda) i Reddicie codziennie pojawiają się setki postów o inwes
 | S-57 | target-catalog                | użytkownik widzi katalog celów z liczbą postów i udziałem stanowisk i przechodzi do postów wybranego celu | S-52          | FR-037, FR-038, FR-011a (doprecyzowanie v4) | proposed |
 | S-58 | target-card-stance-shares     | użytkownik otwiera kartę celu w panelu na ekranie katalogu: proporcje stanowisk autorów i wypowiedzi o tym celu | S-57          | FR-038 | proposed |
 | S-59 | daily-overview                | użytkownik widzi po zalogowaniu przegląd dnia: pięć liczb dnia, trzy najczęściej omawiane cele i tabelę celów dnia | S-55, S-58    | FR-039 | proposed |
-| S-60 | channel-as-target-quality     | operator widzi udział celów równych kanałowi posta per źródło (noc i część „Jakość ocen”) i dostaje sygnał po przekroczeniu progu | S-50          | FR-033 (doprecyzowanie v4) | proposed |
+| S-60 | channel-as-target-quality     | operator widzi udział celów równych kanałowi posta per źródło (noc i część „Jakość ocen”) i dostaje sygnał po przekroczeniu progu | S-50          | FR-033 (doprecyzowanie v4) | in-progress |
 
 ## Streams
 
@@ -425,7 +425,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Unknowns:**
   - Jakie progi i jaki mianownik? Na nagraniach z promptem v2.5 model produkcyjny ma 0 takich celów na 674, tańsze modele 6 (audyt, sekcja 4); na produkcji nikt tego nie mierzył. — Owner: user (`/10x-plan`). Block: no.
 - **Risk:** reguła kontraktu `contract-v2.md` §6.4 jest dziś przestrzegana, ale strzeże jej tylko prompt; miara chroni widoki po celu przy zmianie modelu i dopisuje trzecią linię do podsumowania nocy (`NightSummary`, strefa „watch” mapy projektu).
-- **Status:** proposed
+- **Status:** in-progress
 
 ## Backlog Handoff
 
