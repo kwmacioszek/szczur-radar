@@ -2,7 +2,7 @@ import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/t
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, viewDepthKey } from 'vue-router'
 import { fetchMe } from '../api/auth'
-import { type PostItem, type PostPage, fetchPosts } from '../api/posts'
+import { type PostItem, type PostPage, type PostScope, type ScopeCounts, fetchPosts } from '../api/posts'
 import { resetSession } from '../auth/session'
 import { createAppRouter } from '../router'
 import FeedView from './FeedView.vue'
@@ -78,6 +78,11 @@ function post(id: string, overrides: Partial<PostItem> = {}): PostItem {
 /** A response of `total` posts with the given items, in the default scope with `total` in both scopes. */
 function answer(items: PostItem[], total: number, page = 0): PostPage {
   return { items, page, size: 50, total, scope: 'investment', scopeCounts: { investment: total, all: total } }
+}
+
+/** A response in `scope` whose two scopes count `counts`; `total` is the count of `scope`. */
+function scoped(items: PostItem[], counts: ScopeCounts, scope: PostScope = 'investment', page = 0): PostPage {
+  return { items, page, size: 50, total: counts[scope], scope, scopeCounts: counts }
 }
 
 function never<T>(): Promise<T> {
@@ -266,7 +271,7 @@ describe('FeedView', () => {
     expect(window.scrollTo).not.toHaveBeenCalled()
     expect(document.activeElement).not.toBe(wrapper.find('h1').element)
     // The count belongs to the list that stays.
-    expect(wrapper.find('[role="status"]').text()).toBe('Ocenione posty: 120')
+    expect(wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
   })
 
   it('makes the newer page’s button busy on a way back through history', async () => {
@@ -670,7 +675,7 @@ describe('FeedView', () => {
       vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1')], 120)).mockResolvedValueOnce(answer([post('1')], 3))
       const { wrapper, router } = await mountFeed()
       const status = wrapper.find('[role="status"]')
-      expect(status.text()).toBe('Ocenione posty: 120')
+      expect(status.text()).toBe('Posty inwestycyjne: 120')
 
       await router.push('/posts?q=xtb')
       await flushPromises()
@@ -710,7 +715,7 @@ describe('FeedView', () => {
 
       expect(router.currentRoute.value.fullPath).toBe('/posts')
       expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
-      expect(wrapper.find('[role="status"]').text()).toBe('Ocenione posty: 120')
+      expect(wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
       expect(field(wrapper, 'input[type="search"]').value).toBe('')
       // The button is gone with the empty result: the focus goes to the start of the list.
       expect(document.activeElement).toBe(wrapper.find('h1').element)
@@ -822,7 +827,7 @@ describe('FeedView', () => {
 
         expect(router.currentRoute.value.fullPath).toBe('/posts')
         expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
-        expect(wrapper.find('[role="status"]').text()).toBe('Ocenione posty: 120')
+        expect(wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
         expect(chips(wrapper).exists()).toBe(false)
       })
 
@@ -841,7 +846,7 @@ describe('FeedView', () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 120))
       const { wrapper } = await mountFeed('/posts?kind=xyz')
       expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
-      expect(wrapper.find('[role="status"]').text()).toBe('Ocenione posty: 120')
+      expect(wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
     })
 
     it('ignores the answer of an earlier filter that arrives after the latest one', async () => {
@@ -872,6 +877,222 @@ describe('FeedView', () => {
       await router.push('/posts?q=xtb&utm_source=link')
       await flushPromises()
       expect(fetchPosts).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('scope', () => {
+    const COUNTS: ScopeCounts = { investment: 128, all: 165 }
+
+    function scopeGroup(wrapper: VueWrapper) {
+      return wrapper.find('[role="group"][aria-label="Zakres postów"]')
+    }
+
+    function option(wrapper: VueWrapper, start: string) {
+      const found = scopeGroup(wrapper).findAll('button').find((candidate) => candidate.text().startsWith(start))
+      if (!found) throw new Error(`no option "${start}"`)
+      return found
+    }
+
+    it('stands by the heading and sends the scope of the address', async () => {
+      vi.mocked(fetchPosts).mockResolvedValue(scoped([post('1')], COUNTS, 'all'))
+      const { wrapper } = await mountFeed('/posts?scope=all')
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+      expect(wrapper.find('.page-head').find('[role="group"]').attributes('aria-label')).toBe('Zakres postów')
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne 128')
+      expect(option(wrapper, 'Inwestycyjne').attributes('aria-pressed')).toBe('false')
+      expect(option(wrapper, 'Wszystkie').text()).toBe('Wszystkie 165')
+      expect(option(wrapper, 'Wszystkie').attributes('aria-pressed')).toBe('true')
+    })
+
+    it('takes an unknown scope in the address as the investment posts', async () => {
+      vi.mocked(fetchPosts).mockResolvedValue(scoped([post('1')], COUNTS))
+      const { wrapper } = await mountFeed('/posts?scope=xyz')
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+      expect(option(wrapper, 'Inwestycyjne').attributes('aria-pressed')).toBe('true')
+    })
+
+    it('changes the scope in the address from the first page, keeps the filter and gives the focus to the heading', async () => {
+      vi.mocked(fetchPosts)
+        .mockResolvedValueOnce(scoped([post('51')], COUNTS, 'investment', 1))
+        .mockResolvedValueOnce(scoped([post('1')], COUNTS, 'all'))
+      const { wrapper, router } = await mountFeed('/posts?q=xtb&page=1', document.body)
+
+      await option(wrapper, 'Wszystkie').trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ q: 'xtb', scope: 'all' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'xtb' }, 'all')
+      expect(option(wrapper, 'Wszystkie').attributes('aria-pressed')).toBe('true')
+      expect(document.activeElement).toBe(wrapper.find('h1').element)
+      expect(window.scrollTo).not.toHaveBeenCalled()
+
+      await option(wrapper, 'Inwestycyjne').trigger('click')
+      await flushPromises()
+
+      // The default scope has no key in the address.
+      expect(router.currentRoute.value.query).toEqual({ q: 'xtb' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'xtb' }, 'investment')
+    })
+
+    it('loads the list again when only the scope of the address changes, by "back" and "forward" too', async () => {
+      vi.mocked(fetchPosts).mockImplementation(async (_page, _size, _filter, scope) => scoped([post('1')], COUNTS, scope))
+      const { wrapper, router } = await mountFeed('/posts', document.body)
+
+      await router.push('/posts?scope=all')
+      await flushPromises()
+      expect(fetchPosts).toHaveBeenCalledTimes(2)
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+      expect(document.activeElement).toBe(wrapper.find('h1').element)
+
+      router.back()
+      await flushPromises()
+      expect(fetchPosts).toHaveBeenCalledTimes(3)
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+      expect(option(wrapper, 'Inwestycyjne').attributes('aria-pressed')).toBe('true')
+
+      router.forward()
+      await flushPromises()
+      expect(fetchPosts).toHaveBeenCalledTimes(4)
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+    })
+
+    it('keeps its counts while another scope loads, and has none while a new filter loads', async () => {
+      vi.mocked(fetchPosts).mockResolvedValueOnce(scoped([post('1')], COUNTS)).mockReturnValue(never())
+      const { wrapper, router } = await mountFeed()
+
+      await option(wrapper, 'Wszystkie').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('.posts .loading-state').exists()).toBe(true)
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne 128')
+      expect(option(wrapper, 'Wszystkie').text()).toBe('Wszystkie 165')
+      expect(option(wrapper, 'Wszystkie').attributes('aria-pressed')).toBe('true')
+      expect(option(wrapper, 'Inwestycyjne').attributes('disabled')).toBeUndefined()
+
+      await router.push('/posts?q=xtb&scope=all')
+      await flushPromises()
+
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne')
+      expect(option(wrapper, 'Wszystkie').text()).toBe('Wszystkie')
+      expect(option(wrapper, 'Inwestycyjne').attributes('disabled')).toBeDefined()
+      expect(option(wrapper, 'Wszystkie').attributes('disabled')).toBeDefined()
+    })
+
+    it('keeps its counts while another page loads', async () => {
+      vi.mocked(fetchPosts).mockResolvedValueOnce(scoped([post('1')], COUNTS)).mockReturnValue(never())
+      const { wrapper } = await mountFeed()
+
+      await button(wrapper, 'Starsze').trigger('click')
+      await flushPromises()
+
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne 128')
+    })
+
+    it('is disabled without counts on the first entry and after an error with no list', async () => {
+      vi.mocked(fetchPosts).mockReturnValue(never())
+      const { wrapper } = await mountFeed()
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne')
+      expect(option(wrapper, 'Inwestycyjne').attributes('disabled')).toBeDefined()
+      expect(option(wrapper, 'Wszystkie').attributes('disabled')).toBeDefined()
+      wrapper.unmount()
+
+      vi.mocked(fetchPosts).mockRejectedValue(new TypeError('Failed to fetch'))
+      const failed = await mountFeed()
+      expect(option(failed.wrapper, 'Wszystkie').text()).toBe('Wszystkie')
+      expect(option(failed.wrapper, 'Wszystkie').attributes('disabled')).toBeDefined()
+    })
+
+    it('stays in the address when paging, filtering, taking a marker off or clearing the filter, and in the row links', async () => {
+      vi.mocked(fetchPosts).mockImplementation(async (page, _size, _filter, scope) =>
+        scoped([post('1')], { investment: 120, all: 120 }, scope, page),
+      )
+      const { wrapper, router } = await mountFeed('/posts?q=orlen&direction=bullish&scope=all', document.body)
+      expect(wrapper.find('ol > li a').attributes('href')).toBe('/posts/1?q=orlen&direction=bullish&scope=all')
+
+      await button(wrapper, 'Starsze').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({ q: 'orlen', direction: 'bullish', scope: 'all', page: '1' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { q: 'orlen', direction: 'bullish' }, 'all')
+
+      await wrapper.find('form input[type="search"]').setValue('kghm')
+      await wrapper.find('form button[type="submit"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({ q: 'kghm', direction: 'bullish', scope: 'all' })
+
+      const chip = wrapper
+        .find('ul[aria-label="Włączone filtry"]')
+        .findAll('button')
+        .find((candidate) => candidate.attributes('aria-label') === 'Usuń filtr: Stanowisko: wzrostowo')!
+      await chip.trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({ q: 'kghm', scope: 'all' })
+
+      await wrapper.find('ul[aria-label="Włączone filtry"]').findAll('button').at(-1)!.trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({ scope: 'all' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+      // The scope is no filter: no marker, no count in "Filtry".
+      expect(wrapper.find('ul[aria-label="Włączone filtry"]').exists()).toBe(false)
+      expect(wrapper.find('form button[aria-expanded]').text()).toBe('Filtry')
+    })
+
+    it('keeps the scope when the form clears the filter', async () => {
+      vi.mocked(fetchPosts).mockImplementation(async (page, _size, _filter, scope) =>
+        scoped([post('1')], { investment: 3, all: 3 }, scope, page),
+      )
+      const { wrapper, router } = await mountFeed('/posts?q=xtb&scope=all', document.body)
+
+      await wrapper.findAll('form button').find((candidate) => candidate.text() === 'Wyczyść filtry')!.trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe('/posts?scope=all')
+    })
+
+    it('offers all the posts when no post is an investment one, and gives the focus to the heading once they are there', async () => {
+      vi.mocked(fetchPosts)
+        .mockResolvedValueOnce(scoped([], { investment: 0, all: 12 }))
+        .mockResolvedValueOnce(scoped([post('1')], { investment: 0, all: 12 }, 'all'))
+      const { wrapper, router } = await mountFeed('/posts', document.body)
+      const empty = wrapper.find('.posts .state')
+      expect(empty.find('h2').text()).toBe('Brak postów inwestycyjnych')
+      expect(empty.find('.state-text').text()).toBe('Pozostałe posty są w zakresie „Wszystkie”.')
+      expect(wrapper.text()).not.toContain('Brak ocenionych postów')
+      expect(wrapper.find('[role="status"]').text()).toBe('')
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne 0')
+
+      await button(wrapper, 'Pokaż wszystkie').trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ scope: 'all' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+      expect(wrapper.find('ol > li').text()).toContain('Wpis 1 o XTB')
+      expect(document.activeElement).toBe(wrapper.find('h1').element)
+    })
+
+    it('says that there are no posts yet when neither scope has one', async () => {
+      vi.mocked(fetchPosts).mockResolvedValue(scoped([], { investment: 0, all: 0 }))
+      const { wrapper } = await mountFeed()
+      expect(wrapper.find('.posts .state h2').text()).toBe('Brak ocenionych postów')
+      expect(wrapper.text()).not.toContain('Pokaż wszystkie')
+    })
+
+    it('says how many posts the scope has, or how many match the filter, for a screen reader', async () => {
+      vi.mocked(fetchPosts)
+        .mockResolvedValueOnce(scoped([post('1')], COUNTS))
+        .mockResolvedValueOnce(scoped([post('1')], COUNTS, 'all'))
+        .mockResolvedValueOnce(scoped([post('1')], { investment: 3, all: 3 }, 'all'))
+      const { wrapper, router } = await mountFeed()
+      const status = wrapper.find('[role="status"]')
+      expect(status.text()).toBe('Posty inwestycyjne: 128')
+      expect(status.classes()).toContain('visually-hidden')
+
+      await router.push('/posts?scope=all')
+      await flushPromises()
+      expect(status.text()).toBe('Wszystkie posty: 165')
+
+      await router.push('/posts?q=xtb&scope=all')
+      await flushPromises()
+      expect(status.text()).toBe('Pasujące do filtra: 3')
     })
   })
 })

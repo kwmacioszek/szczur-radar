@@ -42,6 +42,15 @@ export const POSTS_SHOWN_ROWS = 6
 // not investment related (e2e/feed.spec.ts).
 const ORLEN_BULLISH_POSTS = 24
 
+// The scope "Wszystkie" on the same page: post 4 (the 5th row) is the prefilter's and post 7 (the 8th) the first not
+// investment related one, so its screenshot ends at the 9th row with both kinds in it.
+const POSTS_ALL_SHOWN_ROWS = 8
+
+/** An option of the scope switch by the list's heading, named by its label and count ("Inwestycyjne 128"). */
+function feedScopeOption(main: Locator, name: string): Locator {
+  return main.getByRole('group', { name: 'Zakres postów', exact: true }).getByRole('button', { name, exact: true })
+}
+
 /** The rows of the list of posts: each row is one link in an item of its day's list. */
 export function postRows(main: Locator): Locator {
   return main.getByRole('listitem').getByRole('link')
@@ -167,10 +176,28 @@ export const VIEWS: readonly View[] = [
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(POSTS_PAGE)
-      await expect(main.getByRole('status')).toHaveText('Ocenione posty: 128')
+      await expect(feedScopeOption(main, 'Inwestycyjne 128')).toHaveAttribute('aria-pressed', 'true')
+      await expect(feedScopeOption(main, 'Wszystkie 165')).toBeVisible()
       await freshnessLoaded(page)
     },
     clipToRow: POSTS_SHOWN_ROWS,
+  },
+  {
+    name: 'view-posts-all',
+    risk: 'lista wszystkich postów z nieinwestycyjnymi i odsianymi nie zmienia wyglądu i nie łamie dostępności',
+    path: '/posts?scope=all',
+    modes: { AUTH: 'user' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(postRows(main)).toHaveCount(POSTS_PAGE)
+      await expect(feedScopeOption(main, 'Wszystkie 165')).toHaveAttribute('aria-pressed', 'true')
+      await expect(feedScopeOption(main, 'Inwestycyjne 128')).toBeVisible()
+      // Both kinds left out of the default scope are in the screenshot's rows.
+      await expect(postRows(main).nth(4)).toContainText('za mało treści')
+      await expect(postRows(main).nth(7)).toContainText('nie inwestycyjny')
+      await freshnessLoaded(page)
+    },
+    clipToRow: POSTS_ALL_SHOWN_ROWS,
   },
   {
     name: 'view-posts-loading',
@@ -181,6 +208,9 @@ export const VIEWS: readonly View[] = [
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(main.getByText('Wczytywanie…', { exact: true })).toBeVisible()
+      // The switch has no counts until the list is there.
+      await expect(feedScopeOption(main, 'Inwestycyjne')).toBeDisabled()
+      await expect(feedScopeOption(main, 'Wszystkie')).toBeDisabled()
       await freshnessLoaded(page)
     },
   },
@@ -192,7 +222,7 @@ export const VIEWS: readonly View[] = [
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(main.getByRole('heading', { level: 2, name: 'Brak postów dla tych filtrów', exact: true })).toBeVisible()
-      await expect(main.getByRole('status')).toHaveText('Żaden post nie pasuje do filtra.')
+      await expect(feedScopeOption(main, 'Inwestycyjne 0')).toBeEnabled()
       await expect(filterChips(main).getByRole('button', { name: 'Usuń filtr: Cel: zzz', exact: true })).toBeVisible()
       await freshnessLoaded(page)
     },
@@ -207,7 +237,7 @@ export const VIEWS: readonly View[] = [
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
-      await expect(main.getByRole('status')).toHaveText(`Pasujące do filtra: ${ORLEN_BULLISH_POSTS}`)
+      await expect(feedScopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeEnabled()
       await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveCount(2)
       await freshnessLoaded(page)
       await waitForFonts(page)

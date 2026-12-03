@@ -82,6 +82,27 @@ test('Esc zamyka panel, oddaje fokus wierszowi i wraca do listy z tym samym filt
   await expect(row).toBeFocused()
 })
 
+test('zamknięcie posta otwartego przy zakresie „Wszystkie” wraca na listę z tym samym zakresem i stroną', async ({ page }) => {
+  await page.goto('/posts?scope=all&page=1')
+  const main = page.getByRole('main')
+  await expect(main.getByText('Strona 2 z 4', { exact: true })).toBeVisible()
+  const row = firstRow(page)
+  await row.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  // Post 50, the first of the second page of every post.
+  await expect(page).toHaveURL(`${postPath(50)}?scope=all&page=1`)
+
+  await dialog.getByRole('button', { name: 'Zamknij post', exact: true }).click()
+
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL('/posts?scope=all&page=1')
+  await expect(row).toBeFocused()
+  await expect(main.getByText('Strona 2 z 4', { exact: true })).toBeVisible()
+  await expect(main.getByRole('group', { name: 'Zakres postów', exact: true })
+    .getByRole('button', { name: 'Wszystkie 165', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('otwarcie i zamknięcie panelu nie przewija listy na górę', async ({ page }) => {
   await page.goto('/posts')
   const row = page.getByRole('main').getByRole('listitem').nth(30).getByRole('link')

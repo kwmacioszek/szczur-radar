@@ -91,7 +91,8 @@ test.describe('lista postów', () => {
   test('lista mieszcząca się na jednej stronie nie ma stronicowania', async ({ page }) => {
     await page.goto('/posts?q=orlen')
     const main = page.getByRole('main')
-    await expect(main.getByRole('status')).toHaveText(`Pasujące do filtra: ${ORLEN_POSTS}`)
+    await expect(main.getByRole('group', { name: 'Zakres postów', exact: true })
+      .getByRole('button', { name: `Inwestycyjne ${ORLEN_POSTS}`, exact: true })).toBeVisible()
     await expect(main.getByRole('listitem').getByRole('link')).toHaveCount(ORLEN_POSTS)
 
     await expect(main.getByRole('navigation', { name: 'Strony', exact: true })).toHaveCount(0)

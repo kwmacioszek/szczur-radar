@@ -583,22 +583,22 @@ Brak migracji schematu i danych. Zmienia się domyślna odpowiedź `GET /api/pos
 
 #### Automated
 
-- [x] 2.1 Testy jednostkowe przechodzą, w tym `ScopeSwitch.test.ts` i `styleContract.test.ts` z `ScopeSwitch.vue` na liście `CLEANED`: `cd szczur-radar-web && npm test`
-- [x] 2.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [x] 2.3 Testy wizualne i axe przechodzą z nową sekcją katalogu i dwoma stanami: `cd szczur-radar-web && npm run visual:docker`
-- [x] 2.4 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app`
+- [x] 2.1 Testy jednostkowe przechodzą, w tym `ScopeSwitch.test.ts` i `styleContract.test.ts` z `ScopeSwitch.vue` na liście `CLEANED`: `cd szczur-radar-web && npm test` — 5bee288
+- [x] 2.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build` — 5bee288
+- [x] 2.3 Testy wizualne i axe przechodzą z nową sekcją katalogu i dwoma stanami: `cd szczur-radar-web && npm run visual:docker` — 5bee288
+- [x] 2.4 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app` — 5bee288
 
 ### Phase 3: Zakres na ekranie postów
 
 #### Automated
 
-- [ ] 3.1 Testy jednostkowe przechodzą: `cd szczur-radar-web && npm test`
-- [ ] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [ ] 3.3 Testy E2E przechodzą, w tym nowe przepływy zakresu: `cd szczur-radar-web && npm run e2e`
-- [ ] 3.4 Testy wizualne i axe przechodzą z nowym `view-posts-all`, bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker`
-- [ ] 3.5 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app`
-- [ ] 3.6 Przy 320 px `/posts?scope=all` nie przewija się w poziomie (test E2E)
-- [ ] 3.7 Każdy nowy test E2E jest czerwony na swoim złamaniu (`evidence/e2e-breaks.md`)
+- [x] 3.1 Testy jednostkowe przechodzą: `cd szczur-radar-web && npm test`
+- [x] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
+- [x] 3.3 Testy E2E przechodzą, w tym nowe przepływy zakresu: `cd szczur-radar-web && npm run e2e`
+- [x] 3.4 Testy wizualne i axe przechodzą z nowym `view-posts-all`, bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker`
+- [x] 3.5 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app`
+- [x] 3.6 Przy 320 px `/posts?scope=all` nie przewija się w poziomie (test E2E)
+- [x] 3.7 Każdy nowy test E2E jest czerwony na swoim złamaniu (`evidence/e2e-breaks.md`)
 
 ### Phase 4: Domknięcie i weryfikacja
 

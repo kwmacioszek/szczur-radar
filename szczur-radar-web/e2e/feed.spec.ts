@@ -19,6 +19,14 @@ function filterPanel(main: Locator): Locator {
   return filterForm(main).getByRole('group', { name: 'Filtry', exact: true })
 }
 
+/**
+ * An option of the scope switch by the heading, named by its label and count ("Inwestycyjne 128"): the counts of the
+ * list on screen (the status line under the filter is only for a screen reader).
+ */
+function scopeOption(main: Locator, name: string): Locator {
+  return main.getByRole('group', { name: 'Zakres postów', exact: true }).getByRole('button', { name, exact: true })
+}
+
 /** The markers of the applied filter over the list; "Wyczyść filtry" is also in the panel and the empty result. */
 function filterChips(main: Locator): Locator {
   return main.getByRole('list', { name: 'Włączone filtry', exact: true })
@@ -27,7 +35,7 @@ function filterChips(main: Locator): Locator {
 test('filtr po celu i stanowisku trafia do adresu i zawęża listę', async ({ page }) => {
   await page.goto('/posts')
   const main = page.getByRole('main')
-  await expect(main.getByRole('status')).toHaveText('Ocenione posty: 128')
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toHaveAttribute('aria-pressed', 'true')
   await expect(filterChips(main)).toHaveCount(0)
 
   const toggle = filterForm(main).getByRole('button', { name: 'Filtry', exact: true })
@@ -46,7 +54,9 @@ test('filtr po celu i stanowisku trafia do adresu i zawęża listę', async ({ p
     'Cel: orlen',
     'Stanowisko: wzrostowo',
   ])
-  await expect(main.getByRole('status')).toHaveText(`Pasujące do filtra: ${ORLEN_BULLISH_POSTS}`)
+  // The counts of both scopes narrowed by the filter: a target's condition leaves out no post of the default scope.
+  await expect(scopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeVisible()
+  await expect(scopeOption(main, `Wszystkie ${ORLEN_BULLISH_POSTS}`)).toBeVisible()
   // Each row is one link in an item of its day's list.
   const rows = main.getByRole('listitem').getByRole('link')
   await expect(rows).toHaveCount(ORLEN_BULLISH_POSTS)
@@ -64,7 +74,7 @@ test('znacznik zdejmuje tylko swój filtr z adresu i z listy znaczników', async
   await expect(page).toHaveURL('/posts?q=orlen&direction=bullish')
   await expect(chips).toHaveText(['Cel: orlen', 'Stanowisko: wzrostowo'])
   await expect(filterForm(main).getByRole('button', { name: 'Filtry: 2', exact: true })).toBeVisible()
-  await expect(main.getByRole('status')).toHaveText(`Pasujące do filtra: ${ORLEN_BULLISH_POSTS}`)
+  await expect(scopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeVisible()
   // The focus stays in the row: on the marker that followed the removed one.
   await expect(filterChips(main).getByRole('button', { name: 'Usuń filtr: Stanowisko: wzrostowo', exact: true }))
     .toBeFocused()
@@ -96,7 +106,7 @@ test('stary adres listy z filtrem prowadzi na /posts z tym samym filtrem', async
   const main = page.getByRole('main')
 
   await expect(page).toHaveURL('/posts?q=orlen&direction=bullish')
-  await expect(main.getByRole('status')).toHaveText(`Pasujące do filtra: ${ORLEN_BULLISH_POSTS}`)
+  await expect(scopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeVisible()
   await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
     'Cel: orlen',
     'Stanowisko: wzrostowo',
@@ -137,12 +147,23 @@ test.describe('na najwęższym ekranie', () => {
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   })
+
+  test('lista wszystkich postów przy 320 px nie przewija się w poziomie', async ({ page }) => {
+    await page.goto('/posts?scope=all')
+    const main = page.getByRole('main')
+    await expect(main.getByRole('listitem').getByRole('link')).toHaveCount(50)
+    await expect(scopeOption(main, 'Wszystkie 165')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('banner').getByText('Dane:', { exact: true })).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  })
 })
 
 test('filtr bez wyników pozwala wrócić do pełnej listy', async ({ page }) => {
   await page.goto('/posts?q=zzz&direction=bullish')
   const main = page.getByRole('main')
-  await expect(main.getByRole('status')).toHaveText('Żaden post nie pasuje do filtra.')
+  await expect(scopeOption(main, 'Inwestycyjne 0')).toBeVisible()
   const empty = main.getByRole('region', { name: 'Brak postów dla tych filtrów', exact: true })
   await expect(empty.getByRole('heading', { level: 2, name: 'Brak postów dla tych filtrów', exact: true })).toBeVisible()
   // The markers stand over the empty result.
@@ -154,7 +175,7 @@ test('filtr bez wyników pozwala wrócić do pełnej listy', async ({ page }) =>
   // "Wyczyść filtry" is also in the markers and the panel: this is the empty result's.
   await empty.getByRole('button', { name: 'Wyczyść filtry', exact: true }).click()
 
-  await expect(main.getByRole('status')).toHaveText('Ocenione posty: 128')
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
   await expect(page).toHaveURL('/posts')
   await expect(filterChips(main)).toHaveCount(0)
   await expect(main.getByRole('listitem').getByRole('link')).toHaveCount(50)
@@ -163,11 +184,11 @@ test('filtr bez wyników pozwala wrócić do pełnej listy', async ({ page }) =>
 test('„Wyczyść filtry” w znacznikach wraca do pełnej listy', async ({ page }) => {
   await page.goto('/posts?q=zzz')
   const main = page.getByRole('main')
-  await expect(main.getByRole('status')).toHaveText('Żaden post nie pasuje do filtra.')
+  await expect(scopeOption(main, 'Inwestycyjne 0')).toBeVisible()
 
   await filterChips(main).getByRole('button', { name: 'Wyczyść filtry', exact: true }).click()
 
-  await expect(main.getByRole('status')).toHaveText('Ocenione posty: 128')
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
   await expect(page).toHaveURL('/posts')
   await expect(filterChips(main)).toHaveCount(0)
   await expect(filterForm(main).getByRole('button', { name: 'Filtry', exact: true })).toBeFocused()
