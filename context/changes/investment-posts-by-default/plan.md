@@ -566,14 +566,14 @@ Brak migracji schematu i danych. Zmienia się domyślna odpowiedź `GET /api/pos
 
 #### Automated
 
-- [x] 1.1 Backend przechodzi w całości, w tym `PostsApiIT`, `PostRepositoryIT`, `PrEnvScenariosIT`, `SpaRulesTest`, `ContractRoutesIT` i `ContractVariantsTest`: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 1.2 Testy mutacyjne rdzenia przechodzą bez nowych wpisów w `AcceptedMutants`: `cd szczur-radar-api && ./mvnw -B -Pmutation test`
-- [x] 1.3 Testy jednostkowe SPA przechodzą, w tym `shapes.test.ts`, `rules.test.ts`, `mockApi.test.ts` i `responseTypes.test.ts`: `cd szczur-radar-web && npm test`
-- [x] 1.4 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [x] 1.5 Testy E2E przechodzą na nowych danych atrapy: `cd szczur-radar-web && npm run e2e`
-- [x] 1.6 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker`
-- [x] 1.7 Pomiar kosztu jest zapisany w `evidence/feed-scope-cost.md` z liczbami dla 20 tys. i 100 tys. postów
-- [x] 1.8 Nowy test domyślnego zakresu jest czerwony na swoim złamaniu (`evidence/breaks.md`)
+- [x] 1.1 Backend przechodzi w całości, w tym `PostsApiIT`, `PostRepositoryIT`, `PrEnvScenariosIT`, `SpaRulesTest`, `ContractRoutesIT` i `ContractVariantsTest`: `cd szczur-radar-api && ./mvnw -B verify` — 59193ca
+- [x] 1.2 Testy mutacyjne rdzenia przechodzą bez nowych wpisów w `AcceptedMutants`: `cd szczur-radar-api && ./mvnw -B -Pmutation test` — 59193ca
+- [x] 1.3 Testy jednostkowe SPA przechodzą, w tym `shapes.test.ts`, `rules.test.ts`, `mockApi.test.ts` i `responseTypes.test.ts`: `cd szczur-radar-web && npm test` — 59193ca
+- [x] 1.4 Typy i build przechodzą: `cd szczur-radar-web && npm run build` — 59193ca
+- [x] 1.5 Testy E2E przechodzą na nowych danych atrapy: `cd szczur-radar-web && npm run e2e` — 59193ca
+- [x] 1.6 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker` — 59193ca
+- [x] 1.7 Pomiar kosztu jest zapisany w `evidence/feed-scope-cost.md` z liczbami dla 20 tys. i 100 tys. postów — 59193ca
+- [x] 1.8 Nowy test domyślnego zakresu jest czerwony na swoim złamaniu (`evidence/breaks.md`) — 59193ca
 
 #### Manual
 
@@ -583,10 +583,10 @@ Brak migracji schematu i danych. Zmienia się domyślna odpowiedź `GET /api/pos
 
 #### Automated
 
-- [ ] 2.1 Testy jednostkowe przechodzą, w tym `ScopeSwitch.test.ts` i `styleContract.test.ts` z `ScopeSwitch.vue` na liście `CLEANED`: `cd szczur-radar-web && npm test`
-- [ ] 2.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [ ] 2.3 Testy wizualne i axe przechodzą z nową sekcją katalogu i dwoma stanami: `cd szczur-radar-web && npm run visual:docker`
-- [ ] 2.4 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app`
+- [x] 2.1 Testy jednostkowe przechodzą, w tym `ScopeSwitch.test.ts` i `styleContract.test.ts` z `ScopeSwitch.vue` na liście `CLEANED`: `cd szczur-radar-web && npm test`
+- [x] 2.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
+- [x] 2.3 Testy wizualne i axe przechodzą z nową sekcją katalogu i dwoma stanami: `cd szczur-radar-web && npm run visual:docker`
+- [x] 2.4 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app`
 
 ### Phase 3: Zakres na ekranie postów
 

@@ -482,6 +482,16 @@ function adminPartLink(name: string): (region: Locator) => Locator {
 }
 
 /**
+ * The option not chosen in the default switch of „Przełącznik zakresu”: the section's groups share their option names,
+ * so the group is found by its own name.
+ */
+function scopeOption(region: Locator): Locator {
+  return region
+    .getByRole('group', { name: 'Zakres postów', exact: true })
+    .getByRole('button', { name: 'Wszystkie 165', exact: true })
+}
+
+/**
  * A cell of a run's row in the runs table of „Tabela”, in its second column, which is in the frame at 375 px: the
  * pointer over it is over the row, and the frame does not scroll sideways to bring it into view.
  */
@@ -492,8 +502,8 @@ function runRowCell(region: Locator): Locator {
 }
 
 // The catalogue gives each control of a state its own accessible name within its region (no `nth`): the primary and the
-// plain button, the icon-only one, the link, the e-mail and search fields, the theme toggle and (below) the bar's link,
-// the admin panel's parts and a cell of a table's row.
+// plain button, the icon-only one, the link, the e-mail and search fields, the theme toggle and (below) the scope
+// switch's option, the bar's link, the admin panel's parts and a cell of a table's row.
 export const STATES: readonly State[] = [
   {
     name: 'state-przycisk-primary-hover',
@@ -587,6 +597,20 @@ export const STATES: readonly State[] = [
     control: (region) => region.getByRole('button', { name: 'Ciemny motyw', exact: true }),
     state: 'focus',
     pressedByTheme: true,
+  },
+  {
+    name: 'state-przelacznik-hover',
+    risk: 'hover niewybranej opcji przełącznika zakresu nie zmienia wyglądu',
+    region: 'Przełącznik zakresu',
+    control: scopeOption,
+    state: 'hover',
+  },
+  {
+    name: 'state-przelacznik-focus',
+    risk: 'pierścień fokusu niewybranej opcji przełącznika zakresu nie zmienia wyglądu',
+    region: 'Przełącznik zakresu',
+    control: scopeOption,
+    state: 'focus',
   },
   {
     name: 'state-filtry-przycisk-hover',

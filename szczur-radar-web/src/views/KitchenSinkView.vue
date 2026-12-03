@@ -16,6 +16,8 @@ import type {
   Flag,
   PostFilter,
   PostItem,
+  PostScope,
+  ScopeCounts,
   Stance,
   Target,
   TargetKind,
@@ -39,6 +41,7 @@ import PageHeader from '../components/PageHeader.vue'
 import PostInspector from '../components/PostInspector.vue'
 import PostPanelBar from '../components/PostPanelBar.vue'
 import PostRow from '../components/PostRow.vue'
+import ScopeSwitch from '../components/ScopeSwitch.vue'
 import SidePanel from '../components/SidePanel.vue'
 import StanceText from '../components/StanceText.vue'
 import StatusBadge, { type BadgeTone } from '../components/StatusBadge.vue'
@@ -772,6 +775,21 @@ const failedRows: {
 ]
 
 const chosenPosts = ref<string[]>(['semis'])
+
+/**
+ * The scope switch in the states of the design's sheet, each group under its own name so a locator finds it: the default
+ * scope, the other one chosen, loading (no counts: disabled, no numbers), counts of 0 and another group name.
+ */
+const scopeSamples: { title: string; label: string; scope: PostScope; counts: ScopeCounts | null }[] = [
+  { title: 'Domyślny: „Inwestycyjne”', label: 'Zakres postów', scope: 'investment', counts: { investment: 128, all: 165 } },
+  { title: 'Wybrane „Wszystkie”', label: 'Zakres postów, wszystkie', scope: 'all', counts: { investment: 128, all: 165 } },
+  { title: 'Ładowanie: bez liczb, wyłączony', label: 'Zakres postów, ładowanie', scope: 'investment', counts: null },
+  { title: 'Pusty dzień: liczby 0', label: 'Zakres postów, pusty dzień', scope: 'investment', counts: { investment: 0, all: 0 } },
+  { title: 'Inna nazwa grupy: na karcie celu', label: 'Zakres postów o celu', scope: 'investment', counts: { investment: 23, all: 31 } },
+]
+
+/** The chosen scope of each sample, by its group name: the catalogue's switches work. */
+const scopes = reactive<Record<string, PostScope>>(Object.fromEntries(scopeSamples.map((sample) => [sample.label, sample.scope])))
 </script>
 
 <template>
@@ -929,6 +947,17 @@ const chosenPosts = ref<string[]>(['semis'])
         <AppIcon name="i-search" />
         <input type="search" aria-label="Szukaj w postach" placeholder="Szukaj w tytule i treści" />
       </div>
+    </section>
+
+    <section aria-labelledby="scope-title">
+      <h2 id="scope-title">Przełącznik zakresu</h2>
+      <p>Dwie opcje z liczbą postów; przełącza cały widok. Każdy wariant ma własną nazwę grupy.</p>
+      <ul class="samples">
+        <li v-for="sample in scopeSamples" :key="sample.label" class="variant">
+          <p class="sample-title">{{ sample.title }}</p>
+          <ScopeSwitch v-model="scopes[sample.label]" :counts="sample.counts" :label="sample.label" />
+        </li>
+      </ul>
     </section>
 
     <section aria-labelledby="messages-title">
