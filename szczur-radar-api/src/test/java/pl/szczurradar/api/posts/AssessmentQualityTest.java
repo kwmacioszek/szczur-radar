@@ -299,6 +299,148 @@ class AssessmentQualityTest {
 		assertThat(closed).hasValue(2);
 	}
 
+	@Test
+	void fewerThanFiveHundredTargetsAreNotChecked() {
+		assertThat(AssessmentQuality.channels(wykopTargets(499, 499))).containsExactly(
+				new SourceChannel(Source.WYKOP, 499, 499, 1, QualityStatus.NOT_ENOUGH_DATA));
+		assertThat(AssessmentQuality.channels(wykopTargets(500, 0))).containsExactly(
+				new SourceChannel(Source.WYKOP, 500, 0, 1, QualityStatus.OK));
+	}
+
+	@Test
+	void aShareOfTargetsEqualToTheThresholdIsStillOkAndOneTargetMoreIsAbove() {
+		// Wykop's threshold is 1 %: 5 of 500 is 1.0 %, 6 of 500 is 1.2 %.
+		assertThat(AssessmentQuality.channels(wykopTargets(500, 5))).containsExactly(
+				new SourceChannel(Source.WYKOP, 500, 5, 1, QualityStatus.OK));
+		assertThat(AssessmentQuality.channels(wykopTargets(500, 6))).containsExactly(
+				new SourceChannel(Source.WYKOP, 500, 6, 1, QualityStatus.ABOVE_THRESHOLD));
+	}
+
+	@Test
+	void theTargetsAreCountedPerSourceInSourceOrderEachAgainstItsSourcesThreshold() {
+		// Reddit first in the stream; its 10 of 500 (2.0 %) are at its own 2 %, above Wykop's 1 %.
+		Stream<PostTarget> targets = Stream.concat(
+				IntStream.range(0, 500)
+					.mapToObj(i -> new PostTarget(Source.REDDIT, "stocks", i < 10 ? "r/stocks" : "NVDA")),
+				wykopTargets(500, 6));
+
+		assertThat(AssessmentQuality.channels(targets)).containsExactly(
+				new SourceChannel(Source.WYKOP, 500, 6, 1, QualityStatus.ABOVE_THRESHOLD),
+				new SourceChannel(Source.REDDIT, 500, 10, 2, QualityStatus.OK));
+	}
+
+	@Test
+	void onlyAnAnchorNamingItsPostsChannelIsAViolation() {
+		List<SourceChannel> sources = AssessmentQuality.channels(Stream.of(
+				new PostTarget(Source.REDDIT, "stocks", "r/stocks"),
+				new PostTarget(Source.REDDIT, "ValueInvesting", "value investing"),
+				// The post's channel decides, not another subreddit of its source.
+				new PostTarget(Source.REDDIT, "investing", "stocks"),
+				new PostTarget(Source.WYKOP, "gielda", "#Gielda"),
+				new PostTarget(Source.WYKOP, "gielda", "giełda"),
+				new PostTarget(Source.WYKOP, "gielda", "gieldowe"),
+				new PostTarget(Source.WYKOP, "gielda", "CD Projekt")));
+
+		assertThat(sources).containsExactly(
+				new SourceChannel(Source.WYKOP, 4, 1, 1, QualityStatus.NOT_ENOUGH_DATA),
+				new SourceChannel(Source.REDDIT, 3, 1, 2, QualityStatus.NOT_ENOUGH_DATA));
+		assertThat(AssessmentQuality.channels(Stream.empty())).isEmpty();
+	}
+
+	@Test
+	void okYesterdayAndAboveTodayCrossesTheChannelThreshold() {
+		assertThat(AssessmentQuality.channelCrossed(List.of(wykopChannel(QualityStatus.ABOVE_THRESHOLD)),
+				List.of(wykopChannel(QualityStatus.OK))))
+			.containsExactly(new ChannelCrossing(wykopChannel(QualityStatus.ABOVE_THRESHOLD),
+					wykopChannel(QualityStatus.OK)));
+	}
+
+	@Test
+	void tooFewTargetsOrNoneYesterdayAndAboveTodayCrossesTheChannelThreshold() {
+		assertThat(AssessmentQuality.channelCrossed(List.of(wykopChannel(QualityStatus.ABOVE_THRESHOLD)),
+				List.of(wykopChannel(QualityStatus.NOT_ENOUGH_DATA))))
+			.containsExactly(new ChannelCrossing(wykopChannel(QualityStatus.ABOVE_THRESHOLD),
+					wykopChannel(QualityStatus.NOT_ENOUGH_DATA)));
+		assertThat(AssessmentQuality.channelCrossed(List.of(wykopChannel(QualityStatus.ABOVE_THRESHOLD)),
+				List.of()))
+			.containsExactly(new ChannelCrossing(wykopChannel(QualityStatus.ABOVE_THRESHOLD), null));
+	}
+
+	@Test
+	void aboveTheChannelThresholdTwoDaysInARowDoesNotCrossAgain() {
+		assertThat(AssessmentQuality.channelCrossed(List.of(wykopChannel(QualityStatus.ABOVE_THRESHOLD)),
+				List.of(wykopChannel(QualityStatus.ABOVE_THRESHOLD)))).isEmpty();
+		assertThat(AssessmentQuality.channelCrossed(List.of(wykopChannel(QualityStatus.OK)), List.of())).isEmpty();
+		assertThat(AssessmentQuality.channelCrossed(List.of(wykopChannel(QualityStatus.NOT_ENOUGH_DATA)),
+				List.of())).isEmpty();
+	}
+
+	@Test
+	void theChannelWindowHasTheDaysOfTheQualityWindowAndTheSameNightBefore() {
+		AssessmentRepository repository = mock(AssessmentRepository.class);
+		when(repository.findModelTargets(any(), any())).thenAnswer(invocation -> Stream.empty());
+		AssessmentQuality quality = new AssessmentQuality(repository);
+
+		// 25 October 2026 has 25 hours in Warsaw (CEST → CET at 03:00).
+		assertThat(quality.channelWindow(LocalDate.of(2026, 10, 25), WARSAW)).isEqualTo(
+				new ChannelWindow(LocalDate.of(2026, 10, 19), LocalDate.of(2026, 10, 25), List.of()));
+		verify(repository).findModelTargets(Instant.parse("2026-10-18T22:00:00Z"),
+				Instant.parse("2026-10-25T23:00:00Z"));
+
+		// 01:45 in Warsaw on 8 November: the night before is cut at 01:45 on the 7th, not at its end.
+		assertThat(quality.channelCrossed(quality.channelWindow(LocalDate.of(2026, 11, 8), WARSAW),
+				Instant.parse("2026-11-08T00:45:00Z"), WARSAW)).isEmpty();
+		verify(repository).findModelTargets(Instant.parse("2026-11-01T23:00:00Z"),
+				Instant.parse("2026-11-08T23:00:00Z"));
+		verify(repository).findModelTargets(Instant.parse("2026-10-31T23:00:00Z"),
+				Instant.parse("2026-11-07T00:45:00Z"));
+		// More than a day after the night started: the night before still ends at the night's start.
+		quality.channelCrossed(quality.channelWindow(LocalDate.of(2026, 11, 8), WARSAW),
+				Instant.parse("2026-11-08T23:30:00Z"), WARSAW);
+		verify(repository).findModelTargets(Instant.parse("2026-10-31T23:00:00Z"),
+				Instant.parse("2026-11-07T23:00:00Z"));
+	}
+
+	@Test
+	void aSourceAboveTheChannelThresholdTonightAndOkInTheNightBeforeReadFromTheRepositoryCrosses() {
+		AssessmentRepository repository = mock(AssessmentRepository.class);
+		// The night before: 5 of Wykop's 500 targets name its channel, exactly its 1 %.
+		when(repository.findModelTargets(any(), any())).thenAnswer(invocation -> wykopTargets(500, 5));
+		AssessmentQuality quality = new AssessmentQuality(repository);
+		ChannelWindow tonight = new ChannelWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+				List.of(wykopChannel(QualityStatus.ABOVE_THRESHOLD)));
+
+		assertThat(quality.channelCrossed(tonight, Instant.parse("2026-11-08T00:45:00Z"), WARSAW))
+			.containsExactly(new ChannelCrossing(wykopChannel(QualityStatus.ABOVE_THRESHOLD),
+					new SourceChannel(Source.WYKOP, 500, 5, 1, QualityStatus.OK)));
+	}
+
+	@Test
+	void theTargetsAreCountedAsTheyAreReadAndTheirStreamIsClosed() {
+		AssessmentRepository repository = mock(AssessmentRepository.class);
+		AtomicInteger closed = new AtomicInteger();
+		when(repository.findModelTargets(any(), any()))
+			.thenAnswer(invocation -> wykopTargets(500, 6).onClose(closed::incrementAndGet));
+		AssessmentQuality quality = new AssessmentQuality(repository);
+
+		ChannelWindow window = quality.channelWindow(LocalDate.of(2026, 11, 8), WARSAW);
+		quality.channelCrossed(window, Instant.parse("2026-11-08T00:45:00Z"), WARSAW);
+
+		assertThat(window.sources()).containsExactly(
+				new SourceChannel(Source.WYKOP, 500, 6, 1, QualityStatus.ABOVE_THRESHOLD));
+		assertThat(closed).hasValue(2);
+	}
+
+	/** {@code count} targets of Wykop's posts on {@code gielda}, {@code channel} of them naming it. */
+	private static Stream<PostTarget> wykopTargets(int count, int channel) {
+		return IntStream.range(0, count)
+			.mapToObj(i -> new PostTarget(Source.WYKOP, "gielda", i < channel ? "#gielda" : "CD Projekt"));
+	}
+
+	private static SourceChannel wykopChannel(QualityStatus status) {
+		return new SourceChannel(Source.WYKOP, 500, status == QualityStatus.ABOVE_THRESHOLD ? 10 : 1, 1, status);
+	}
+
 	/** {@code count} theses of Wykop's Polish posts, {@code english} of them in English. */
 	private static Stream<PostStatement> wykopTheses(int count, int english) {
 		return IntStream.range(0, count)
