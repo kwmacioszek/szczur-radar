@@ -501,18 +501,18 @@ Agent sprawdza CI, trasę, noc i część „Jakość ocen” w Railway PR env. 
 
 #### Automated
 
-- [x] 1.1 Testy jednostkowe i ITs zielone: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 1.2 PIT bez nowych żywych mutantów i bez nowych wpisów w `AcceptedMutants`: `cd szczur-radar-api && ./mvnw -B -Pmutation test`
-- [x] 1.3 `AnchorTextTest` przechodzi z tabelą przypadków (w tym `r/stocks` → true, `giełda` → false): `./mvnw -B -Dtest=AnchorTextTest test`
+- [x] 1.1 Testy jednostkowe i ITs zielone: `cd szczur-radar-api && ./mvnw -B verify` — 343e5b3
+- [x] 1.2 PIT bez nowych żywych mutantów i bez nowych wpisów w `AcceptedMutants`: `cd szczur-radar-api && ./mvnw -B -Pmutation test` — 343e5b3
+- [x] 1.3 `AnchorTextTest` przechodzi z tabelą przypadków (w tym `r/stocks` → true, `giełda` → false): `./mvnw -B -Dtest=AnchorTextTest test` — 343e5b3
 
 ### Phase 2: Noc i alarm
 
 #### Automated
 
-- [ ] 2.1 Testy API zielone: `cd szczur-radar-api && ./mvnw -B verify`
-- [ ] 2.2 PIT zielony: `cd szczur-radar-api && ./mvnw -B -Pmutation test`
-- [ ] 2.3 Test crona zielony, z linią `wykop channel 7d (` w logu: `tools/pipeline-trigger/test.sh`
-- [ ] 2.4 `grep -n "channel 7d" szczur-radar-api/src/main/java/pl/szczurradar/api/pipeline/CLAUDE.md REPOSITORY_GUIDELINES.md context/deployment/deploy-plan.md` znajduje opis w każdym z trzech plików, a `grep -n "channelTargetThresholdPercent" REPOSITORY_GUIDELINES.md szczur-radar-api/src/main/java/pl/szczurradar/api/sources/CLAUDE.md` znajduje próg w obu plikach
+- [x] 2.1 Testy API zielone: `cd szczur-radar-api && ./mvnw -B verify`
+- [x] 2.2 PIT zielony: `cd szczur-radar-api && ./mvnw -B -Pmutation test`
+- [x] 2.3 Test crona zielony, z linią `wykop channel 7d (` w logu: `tools/pipeline-trigger/test.sh`
+- [x] 2.4 `grep -n "channel 7d" szczur-radar-api/src/main/java/pl/szczurradar/api/pipeline/CLAUDE.md REPOSITORY_GUIDELINES.md context/deployment/deploy-plan.md` znajduje opis w każdym z trzech plików, a `grep -n "channelTargetThresholdPercent" REPOSITORY_GUIDELINES.md szczur-radar-api/src/main/java/pl/szczurradar/api/sources/CLAUDE.md` znajduje próg w obu plikach
 
 ### Phase 3: Część „Jakość ocen”
 

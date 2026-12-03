@@ -25,9 +25,11 @@ import pl.szczurradar.api.TestcontainersConfiguration;
 import pl.szczurradar.api.agents.assessor.validation.FailureClass;
 import pl.szczurradar.api.cli.MigrateCommand;
 import pl.szczurradar.api.pipeline.NightSummary.Night;
+import pl.szczurradar.api.posts.ChannelCrossing;
 import pl.szczurradar.api.posts.LanguageCrossing;
 import pl.szczurradar.api.posts.QualityCrossing;
 import pl.szczurradar.api.posts.QualityStatus;
+import pl.szczurradar.api.posts.SourceChannel;
 import pl.szczurradar.api.posts.SourceLanguage;
 import pl.szczurradar.api.posts.SourceQuality;
 import pl.szczurradar.api.sources.Source;
@@ -47,7 +49,8 @@ import pl.szczurradar.api.user.SystemAccount;
  *
  * The clock stands at 02:00 Warsaw on 8 November 2026: the quality window is 2–8 November, and the night
  * before is cut at 02:00 on the 7th (every attempt above is a model's, the failed ones {@code timeout}). None
- * of these attempts has a thesis, so the language lines (S-36) come only from the theses a scenario seeds.
+ * of these attempts has a thesis or a target, so the language lines (S-36) and the channel lines (S-60) come
+ * only from the theses and targets a scenario seeds.
  */
 @SpringBootTest(properties = MigrateCommand.ENABLE_FLYWAY)
 @Import({ TestcontainersConfiguration.class, NightSummaryIT.TestBeans.class })
@@ -179,6 +182,44 @@ class NightSummaryIT {
 				+ " (2026-11-02…2026-11-08), above its threshold 2% (the day before: 0.0% of 500 theses); /admin");
 	}
 
+	/**
+	 * On top of the class comment's rows (none with a target): on Wykop's {@code gielda}, 497 targets of other
+	 * names and 3 {@code Gielda} on the 3rd and an admin's attempt with 20 {@code #gielda} at 12:00 on the 7th
+	 * (after the previous night's summary), so Wykop goes above its threshold of 1% only tonight and crosses; on
+	 * Reddit's {@code stocks}, 30 {@code r/stocks} of 600 targets on the 3rd keep it above its 2% both nights, no
+	 * crossing. The channel lines come after every language line (none here: the attempts have no thesis).
+	 */
+	@Test
+	void theChannelLinesAndTheSourceThatCrossedItsChannelThresholdTonight() {
+		UUID wykop = post("wykop", "gielda", "assessed", 1, nights.firstNight);
+		UUID reddit = post("reddit", "stocks", "assessed", 1, nights.firstNight);
+		targets(wykop, nights.firstNight, "PKN Orlen", "2026-11-03T10:00:00Z", 497);
+		targets(wykop, nights.firstNight, "Gielda", "2026-11-03T10:00:00Z", 3);
+		targets(wykop, nights.firstNight, "#gielda", "2026-11-07T11:00:00Z", 20);
+		targets(reddit, nights.firstNight, "NVDA", "2026-11-03T10:00:00Z", 570);
+		targets(reddit, nights.firstNight, "r/stocks", "2026-11-03T10:00:00Z", 30);
+
+		Night night = summary.of(List.of(nights.range, nights.retry)).orElseThrow();
+
+		List<String> lines = night.text().lines().toList();
+		assertThat(lines.subList(3, lines.size())).containsExactly(
+				"wykop quality 7d (2026-11-02…2026-11-08): 9 attempts, fewer than 100, threshold not checked",
+				"reddit quality 7d (2026-11-02…2026-11-08): 4 attempts, fewer than 100, threshold not checked",
+				"wykop channel 7d (2026-11-02…2026-11-08): channel as target 4.4% of 520 targets; threshold 1%;"
+						+ " ABOVE THRESHOLD",
+				"reddit channel 7d (2026-11-02…2026-11-08): channel as target 5.0% of 600 targets; threshold 2%;"
+						+ " ABOVE THRESHOLD",
+				"Dead in admin runs since the previous night: reddit 1", "/admin");
+		assertThat(night.crossed()).as("the failed attempts' measure crossed nothing").isEmpty();
+		assertThat(night.languageCrossed()).as("nor the language's").isEmpty();
+		// The night before (1–7 November, cut at 02:00 on the 7th): the 500 targets of the 3rd, 3 naming gielda.
+		assertThat(night.channelCrossed()).containsExactly(new ChannelCrossing(
+				new SourceChannel(Source.WYKOP, 520, 23, 1, QualityStatus.ABOVE_THRESHOLD),
+				new SourceChannel(Source.WYKOP, 500, 3, 1, QualityStatus.OK)));
+		assertThat(night.qualityAlert()).contains("wykop: channel as target 4.4% of 520 targets in 7 days"
+				+ " (2026-11-02…2026-11-08), above its threshold 1% (the day before: 0.6% of 500 targets); /admin");
+	}
+
 	@Test
 	void anUnknownRunIsNoNightAndARepeatedIdCountsOnce() {
 		assertThat(summary.of(List.of(nights.range, UUID.randomUUID()))).isEmpty();
@@ -253,12 +294,17 @@ class NightSummaryIT {
 
 	/** A post of {@code source} in {@code stage} with {@code attempts} failed attempts, first stored by {@code firstRun}. */
 	private UUID post(String source, String stage, int attempts, UUID firstRun) {
+		return post(source, "c", stage, attempts, firstRun);
+	}
+
+	/** {@link #post(String, String, int, UUID)} on {@code channel}. */
+	private UUID post(String source, String channel, String stage, int attempts, UUID firstRun) {
 		return jdbc.queryForObject("WITH raw AS (INSERT INTO raw_payloads (source, content_encoding, media_type,"
 				+ " payload, sha256) VALUES (?, 'gzip', 'application/json', '\\x00', " + HASH + ") RETURNING id)"
 				+ " INSERT INTO posts (source, item_type, source_item_id, channel, language, published_at, raw_payload_id,"
 				+ " content_hash, stage, assessment_attempts, first_run_id)"
-				+ " SELECT ?, 'post', ?, 'c', ?, now(), raw.id, " + HASH + ", ?, ?, ? FROM raw RETURNING id", UUID.class,
-				source, source, UUID.randomUUID().toString(), Source.fromValue(source).language().value(), stage,
+				+ " SELECT ?, 'post', ?, ?, ?, now(), raw.id, " + HASH + ", ?, ?, ? FROM raw RETURNING id", UUID.class,
+				source, source, UUID.randomUUID().toString(), channel, Source.fromValue(source).language().value(), stage,
 				attempts, firstRun);
 	}
 
@@ -297,6 +343,20 @@ class NightSummaryIT {
 				+ " jsonb_agg(jsonb_build_object('id', 'c' || n, 'statement', CAST(? AS TEXT))))"
 				+ " FROM generate_series(1, ?) n), '[]', 'model', false, 'V2', CAST(? AS TIMESTAMPTZ), 0, 1)", post, run,
 				statement, count, assessedAt);
+	}
+
+	/**
+	 * One {@code ok} model attempt of {@code post} in {@code run} at {@code assessedAt} with {@code count} targets,
+	 * each anchored on {@code quote}.
+	 */
+	private void targets(UUID post, UUID run, String quote, String assessedAt, int count) {
+		jdbc.update("INSERT INTO assessments (post_id, run_id, status, input, input_hash, output, violations,"
+				+ " result_source, flex_fallback, contract_version, assessed_at, duration_ms, attempts)"
+				+ " VALUES (?, ?, 'ok', '{}', " + HASH + ", (SELECT jsonb_build_object('targets',"
+				+ " jsonb_agg(jsonb_build_object('id', 't' || n, 'anchor', jsonb_build_object('document', 'post',"
+				+ " 'field', 'title', 'quote', CAST(? AS TEXT)))))"
+				+ " FROM generate_series(1, ?) n), '[]', 'model', false, 'V2', CAST(? AS TIMESTAMPTZ), 0, 1)", post, run,
+				quote, count, assessedAt);
 	}
 
 	/** 02:00 in Warsaw on 8 November 2026. */
