@@ -1,7 +1,7 @@
 ---
 change_id: reader-quote-highlighting
 title: S-53 — podświetlone cytaty w panelu posta i przejście do sąsiednich postów
-status: implementing
+status: implemented
 created: 2026-12-02
 updated: 2026-12-03
 archived_at: null

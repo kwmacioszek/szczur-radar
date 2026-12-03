@@ -518,12 +518,12 @@ Nie dotyczy: bez zmian API, bazy i kontraktu. Web i API wdrażają się niezale�
 
 #### Automated
 
-- [x] 3.1 Vitest i typy
-- [x] 3.2 E2E
-- [x] 3.3 Zrzuty i dostępność
-- [x] 3.4 Kopie projektu w aplikacji zgodne
-- [ ] 3.5 CI PR zielone
-- [ ] 3.6 Galeria zrzutów opublikowana, link w opisie PR i w issue #185
+- [x] 3.1 Vitest i typy — a05dc81
+- [x] 3.2 E2E — a05dc81
+- [x] 3.3 Zrzuty i dostępność — a05dc81
+- [x] 3.4 Kopie projektu w aplikacji zgodne — a05dc81
+- [x] 3.5 CI PR zielone — a05dc81
+- [x] 3.6 Galeria zrzutów opublikowana, link w opisie PR i w issue #185 — a05dc81
 
 #### Manual
 
