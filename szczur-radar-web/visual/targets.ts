@@ -333,6 +333,7 @@ export const VIEWS: readonly View[] = [
       await expect(quality.getByRole('heading', { level: 3 })).toHaveText(['Wykop', 'Reddit'])
       await expect(quality.getByRole('img', { name: /^Nieudane próby oceny: / })).toHaveCount(2)
       await expect(quality.getByRole('img', { name: /^Tezy w innym języku niż post: / })).toHaveCount(2)
+      await expect(quality.getByRole('img', { name: /^Kanał jako cel: / })).toHaveCount(2)
       await adminPartsLoaded(page)
       await expect(main.getByText('Wczytywanie…', { exact: true })).toHaveCount(0)
       await bellLoaded(page)

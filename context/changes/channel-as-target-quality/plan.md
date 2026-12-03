@@ -509,20 +509,20 @@ Agent sprawdza CI, trasę, noc i część „Jakość ocen” w Railway PR env. 
 
 #### Automated
 
-- [x] 2.1 Testy API zielone: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 2.2 PIT zielony: `cd szczur-radar-api && ./mvnw -B -Pmutation test`
-- [x] 2.3 Test crona zielony, z linią `wykop channel 7d (` w logu: `tools/pipeline-trigger/test.sh`
-- [x] 2.4 `grep -n "channel 7d" szczur-radar-api/src/main/java/pl/szczurradar/api/pipeline/CLAUDE.md REPOSITORY_GUIDELINES.md context/deployment/deploy-plan.md` znajduje opis w każdym z trzech plików, a `grep -n "channelTargetThresholdPercent" REPOSITORY_GUIDELINES.md szczur-radar-api/src/main/java/pl/szczurradar/api/sources/CLAUDE.md` znajduje próg w obu plikach
+- [x] 2.1 Testy API zielone: `cd szczur-radar-api && ./mvnw -B verify` — 2f58a26
+- [x] 2.2 PIT zielony: `cd szczur-radar-api && ./mvnw -B -Pmutation test` — 2f58a26
+- [x] 2.3 Test crona zielony, z linią `wykop channel 7d (` w logu: `tools/pipeline-trigger/test.sh` — 2f58a26
+- [x] 2.4 `grep -n "channel 7d" szczur-radar-api/src/main/java/pl/szczurradar/api/pipeline/CLAUDE.md REPOSITORY_GUIDELINES.md context/deployment/deploy-plan.md` znajduje opis w każdym z trzech plików, a `grep -n "channelTargetThresholdPercent" REPOSITORY_GUIDELINES.md szczur-radar-api/src/main/java/pl/szczurradar/api/sources/CLAUDE.md` znajduje próg w obu plikach — 2f58a26
 
 ### Phase 3: Część „Jakość ocen”
 
 #### Automated
 
-- [ ] 3.1 Testy API zielone (kontrakt, warianty, trasy): `cd szczur-radar-api && ./mvnw -B verify`
-- [ ] 3.2 Vitest zielony (`shapes.test.ts`, `mockApi.test.ts`, `rules.test.ts`, `AdminQualityView.test.ts`): `cd szczur-radar-web && npm test`
-- [ ] 3.3 Typecheck i build: `cd szczur-radar-web && npm run build`
-- [ ] 3.4 E2E zielone: `cd szczur-radar-web && npm run e2e`
-- [ ] 3.5 Zrzuty i axe zielone po aktualizacji bazowych: `cd szczur-radar-web && npm run visual:docker`
+- [x] 3.1 Testy API zielone (kontrakt, warianty, trasy): `cd szczur-radar-api && ./mvnw -B verify`
+- [x] 3.2 Vitest zielony (`shapes.test.ts`, `mockApi.test.ts`, `rules.test.ts`, `AdminQualityView.test.ts`): `cd szczur-radar-web && npm test`
+- [x] 3.3 Typecheck i build: `cd szczur-radar-web && npm run build`
+- [x] 3.4 E2E zielone: `cd szczur-radar-web && npm run e2e`
+- [x] 3.5 Zrzuty i axe zielone po aktualizacji bazowych: `cd szczur-radar-web && npm run visual:docker`
 
 ### Phase 4: Weryfikacja w PR env
 

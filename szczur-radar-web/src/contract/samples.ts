@@ -902,7 +902,9 @@ export const sampleRestoreResult: RestoreResult = {
 /**
  * The quality window (GET /api/admin/assessment-quality) of 6–12 March 2025: failed attempts — Wykop at 5.0 %, its
  * threshold exactly (`ok`), Reddit at 33.3 % against 25 % (`above_threshold`); theses in another language — Wykop at
- * 2.0 % of 500, its threshold exactly (`ok`), Reddit at 30.1 % of 501 against 30 % (`above_threshold`).
+ * 2.0 % of 500, its threshold exactly (`ok`), Reddit at 30.1 % of 501 against 30 % (`above_threshold`); targets naming
+ * the channel — Wykop at 1.0 % of 500, its threshold exactly (`ok`), Reddit at 10.2 % of 501 against 2 %
+ * (`above_threshold`).
  */
 export const sampleAssessmentQuality: QualityWindow = {
   from: '2025-03-06',
@@ -910,6 +912,7 @@ export const sampleAssessmentQuality: QualityWindow = {
   windowDays: 7,
   minAttempts: 100,
   minTheses: 500,
+  minTargets: 500,
   sources: [
     {
       source: 'wykop',
@@ -922,6 +925,7 @@ export const sampleAssessmentQuality: QualityWindow = {
       thresholdPercent: 5,
       status: 'ok',
       language: { theses: 500, otherLanguage: 10, thresholdPercent: 2, status: 'ok' },
+      channel: { targets: 500, channelTargets: 5, thresholdPercent: 1, status: 'ok' },
     },
     {
       source: 'reddit',
@@ -935,13 +939,14 @@ export const sampleAssessmentQuality: QualityWindow = {
       thresholdPercent: 25,
       status: 'above_threshold',
       language: { theses: 501, otherLanguage: 151, thresholdPercent: 30, status: 'above_threshold' },
+      channel: { targets: 501, channelTargets: 51, thresholdPercent: 2, status: 'above_threshold' },
     },
   ],
 }
 
 /**
- * The same window with fewer than 100 attempts and 500 theses per source: the thresholds are not checked; Wykop has
- * no failed attempt and 46 theses, Reddit no thesis at all.
+ * The same window with fewer than 100 attempts, 500 theses and 500 targets per source: the thresholds are not
+ * checked; Wykop has no failed attempt, 46 theses and 46 targets, Reddit no thesis or target at all.
  */
 export const sampleAssessmentQualityFewAttempts: QualityWindow = {
   from: '2025-03-06',
@@ -949,6 +954,7 @@ export const sampleAssessmentQualityFewAttempts: QualityWindow = {
   windowDays: 7,
   minAttempts: 100,
   minTheses: 500,
+  minTargets: 500,
   sources: [
     {
       source: 'wykop',
@@ -958,6 +964,7 @@ export const sampleAssessmentQualityFewAttempts: QualityWindow = {
       thresholdPercent: 5,
       status: 'not_enough_data',
       language: { theses: 46, otherLanguage: 1, thresholdPercent: 2, status: 'not_enough_data' },
+      channel: { targets: 46, channelTargets: 1, thresholdPercent: 1, status: 'not_enough_data' },
     },
     {
       source: 'reddit',
@@ -967,6 +974,7 @@ export const sampleAssessmentQualityFewAttempts: QualityWindow = {
       thresholdPercent: 25,
       status: 'not_enough_data',
       language: { theses: 0, otherLanguage: 0, thresholdPercent: 30, status: 'not_enough_data' },
+      channel: { targets: 0, channelTargets: 0, thresholdPercent: 2, status: 'not_enough_data' },
     },
   ],
 }
@@ -978,6 +986,7 @@ export const sampleAssessmentQualityLanguageUnavailable: QualityWindow = {
   windowDays: 7,
   minAttempts: 100,
   minTheses: 500,
+  minTargets: 500,
   sources: [
     {
       source: 'wykop',
@@ -987,6 +996,7 @@ export const sampleAssessmentQualityLanguageUnavailable: QualityWindow = {
       thresholdPercent: 5,
       status: 'ok',
       language: null,
+      channel: { targets: 120, channelTargets: 0, thresholdPercent: 1, status: 'not_enough_data' },
     },
     {
       source: 'reddit',
@@ -996,6 +1006,39 @@ export const sampleAssessmentQualityLanguageUnavailable: QualityWindow = {
       thresholdPercent: 25,
       status: 'not_enough_data',
       language: null,
+      channel: { targets: 0, channelTargets: 0, thresholdPercent: 2, status: 'not_enough_data' },
+    },
+  ],
+}
+
+/** The same window when the API could not read the targets: no channel measure, the other two as usual. */
+export const sampleAssessmentQualityChannelUnavailable: QualityWindow = {
+  from: '2025-03-06',
+  to: '2025-03-12',
+  windowDays: 7,
+  minAttempts: 100,
+  minTheses: 500,
+  minTargets: 500,
+  sources: [
+    {
+      source: 'wykop',
+      attempts: 123,
+      failed: 3,
+      classes: [{ failureClass: 'schema_violation', count: 3 }],
+      thresholdPercent: 5,
+      status: 'ok',
+      language: { theses: 600, otherLanguage: 0, thresholdPercent: 2, status: 'ok' },
+      channel: null,
+    },
+    {
+      source: 'reddit',
+      attempts: 2,
+      failed: 0,
+      classes: [],
+      thresholdPercent: 25,
+      status: 'not_enough_data',
+      language: { theses: 0, otherLanguage: 0, thresholdPercent: 30, status: 'not_enough_data' },
+      channel: null,
     },
   ],
 }
@@ -1019,4 +1062,5 @@ export const SAMPLES: Record<string, unknown> = {
   'assessment-quality.json': sampleAssessmentQuality,
   'assessment-quality-few-attempts.json': sampleAssessmentQualityFewAttempts,
   'assessment-quality-language-unavailable.json': sampleAssessmentQualityLanguageUnavailable,
+  'assessment-quality-channel-unavailable.json': sampleAssessmentQualityChannelUnavailable,
 }

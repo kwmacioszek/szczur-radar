@@ -97,7 +97,8 @@ final class ContractRegistry {
 		shapes.put("POST /api/admin/posts/restore", List.of(new Shape("restore-result.json", RESTORE_RESULT)));
 		shapes.put("GET /api/admin/assessment-quality", List.of(new Shape("assessment-quality.json", QUALITY),
 				new Shape("assessment-quality-few-attempts.json", QUALITY),
-				new Shape("assessment-quality-language-unavailable.json", QUALITY)));
+				new Shape("assessment-quality-language-unavailable.json", QUALITY),
+				new Shape("assessment-quality-channel-unavailable.json", QUALITY)));
 		return Map.copyOf(shapes);
 	}
 

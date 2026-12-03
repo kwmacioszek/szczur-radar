@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// The part "Jakość ocen" of the admin panel (/admin/quality): both quality measures per source over the last days, a
+// The part "Jakość ocen" of the admin panel (/admin/quality): the three quality measures per source over the last days, a
 // card per source (ui-design/prototypes/screens/admin-quality.html). It is read on every entry into the part, so a run
 // that ended meanwhile counts.
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import {
+  type ChannelShare,
   type LanguageShare,
   type QualityStatus,
   type QualityWindow,
@@ -84,9 +85,17 @@ const threshold = new Intl.NumberFormat('pl-PL', { style: 'percent', maximumFrac
  */
 const BAR_SCALE = 1.5
 
-/** One measure of a source against its threshold, as its card shows it. */
-interface Measure {
+/** The measures of a card, in its order; each one's class on the card is `quality-<kind>`. */
+type MeasureKind = 'failed' | 'language' | 'channel'
+
+/** A measure the API could not count (its `language` or `channel` is null): only its name and the sentence. */
+interface Uncounted {
+  kind: MeasureKind
   name: string
+}
+
+/** One measure of a source against its threshold, as its card shows it. */
+interface Measure extends Uncounted {
   /** The share, e.g. `6,1%`; null without anything to count (shown as a dash). */
   value: string | null
   /** E.g. `191 z 3134 prób · próg 5%`. */
@@ -96,16 +105,17 @@ interface Measure {
   fill: number
 }
 
-function measure(name: string, part: number, whole: number, nouns: [string, string], thresholdPercent: number, status: QualityStatus): Measure {
+function measure(kind: MeasureKind, name: string, part: number, whole: number, nouns: [string, string], thresholdPercent: number, status: QualityStatus): Measure {
   const limit = `próg ${threshold.format(thresholdPercent / 100)}`
   if (whole === 0) {
-    return { name, value: null, counts: `0 ${nouns[1]} · ${limit}`, status, fill: 0 }
+    return { kind, name, value: null, counts: `0 ${nouns[1]} · ${limit}`, status, fill: 0 }
   }
   const percent = (part / whole) * 100
   const scale = thresholdPercent * BAR_SCALE
   const fill = scale > 0 ? Math.min(100, (percent / scale) * 100) : percent > 0 ? 100 : 0
   const noun = plural(whole, nouns[0], nouns[1], nouns[1])
   return {
+    kind,
     name,
     value: share.format(part / whole),
     counts: `${formatCount(part)} z ${formatCount(whole)} ${noun} · ${limit}`,
@@ -116,13 +126,31 @@ function measure(name: string, part: number, whole: number, nouns: [string, stri
 
 const FAILED_MEASURE = 'Nieudane próby oceny'
 const LANGUAGE_MEASURE = 'Tezy w innym języku niż post'
+const CHANNEL_MEASURE = 'Kanał jako cel'
 
 function failedMeasure(row: SourceQuality): Measure {
-  return measure(FAILED_MEASURE, row.failed, row.attempts, ['próby', 'prób'], row.thresholdPercent, row.status)
+  return measure('failed', FAILED_MEASURE, row.failed, row.attempts, ['próby', 'prób'], row.thresholdPercent, row.status)
 }
 
 function languageMeasure(language: LanguageShare): Measure {
-  return measure(LANGUAGE_MEASURE, language.otherLanguage, language.theses, ['tezy', 'tez'], language.thresholdPercent, language.status)
+  return measure('language', LANGUAGE_MEASURE, language.otherLanguage, language.theses, ['tezy', 'tez'], language.thresholdPercent, language.status)
+}
+
+function channelMeasure(channel: ChannelShare): Measure {
+  return measure('channel', CHANNEL_MEASURE, channel.channelTargets, channel.targets, ['celu', 'celów'], channel.thresholdPercent, channel.status)
+}
+
+/** A card's three measures in order; one the API could not count is named with its sentence instead. */
+function sourceMeasures(row: SourceQuality): (Measure | Uncounted)[] {
+  return [
+    failedMeasure(row),
+    row.language ? languageMeasure(row.language) : { kind: 'language', name: LANGUAGE_MEASURE },
+    row.channel ? channelMeasure(row.channel) : { kind: 'channel', name: CHANNEL_MEASURE },
+  ]
+}
+
+function counted(shown: Measure | Uncounted): shown is Measure {
+  return 'status' in shown
 }
 
 /** The measure in words, the name of its bar: e.g. `Nieudane próby oceny: 6,1%, 191 z 3134 prób · próg 5%`. */
@@ -142,9 +170,10 @@ function classesText(row: SourceQuality): string {
   return row.classes.map((item) => `${label('failureClass', item.failureClass)} ${share.format(item.count / row.attempts)}`).join(' · ')
 }
 
-/** Either measure above its threshold puts the source above it; else the state of its failed attempts. */
+/** Any measure above its threshold puts the source above it; else the state of its failed attempts. */
 function sourceStatus(row: SourceQuality): QualityStatus {
-  return row.status === 'above_threshold' || row.language?.status === 'above_threshold' ? 'above_threshold' : row.status
+  const above = [row.status, row.language?.status, row.channel?.status].includes('above_threshold')
+  return above ? 'above_threshold' : row.status
 }
 
 onMounted(async () => {
@@ -203,35 +232,37 @@ onMounted(async () => {
                 </StatusBadge>
               </div>
               <div class="measures">
-                <div
-                  v-for="shown in [failedMeasure(row), ...(row.language ? [languageMeasure(row.language)] : [])]"
-                  :key="shown.name"
-                  class="measure"
-                  :class="[measureClass(shown.status), shown.name === FAILED_MEASURE ? 'quality-failed' : 'quality-language']"
-                  :data-status="shown.status"
-                >
-                  <span class="measure-name">{{ shown.name }}</span>
-                  <span class="measure-value">{{ shown.value ?? '–' }}</span>
-                  <span class="measure-meta">
-                    <span class="measure-counts">{{ shown.counts }}</span>
-                    <StatusBadge :tone="qualityTone(shown.status)">{{ label('qualityStatus', shown.status) }}</StatusBadge>
-                  </span>
-                  <div class="meter" role="img" :aria-label="measureText(shown)">
-                    <span class="meter-fill" :style="{ width: `${shown.fill}%` }"></span>
-                    <span class="meter-limit"></span>
+                <template v-for="shown in sourceMeasures(row)" :key="shown.kind">
+                  <div
+                    v-if="counted(shown)"
+                    class="measure"
+                    :class="[measureClass(shown.status), `quality-${shown.kind}`]"
+                    :data-status="shown.status"
+                  >
+                    <span class="measure-name">{{ shown.name }}</span>
+                    <span class="measure-value">{{ shown.value ?? '–' }}</span>
+                    <span class="measure-meta">
+                      <span class="measure-counts">{{ shown.counts }}</span>
+                      <StatusBadge :tone="qualityTone(shown.status)">{{ label('qualityStatus', shown.status) }}</StatusBadge>
+                    </span>
+                    <div class="meter" role="img" :aria-label="measureText(shown)">
+                      <span class="meter-fill" :style="{ width: `${shown.fill}%` }"></span>
+                      <span class="meter-limit"></span>
+                    </div>
+                    <span v-if="shown.kind === 'failed' && row.classes.length" class="measure-note quality-classes">
+                      {{ classesText(row) }}
+                    </span>
                   </div>
-                  <span v-if="shown.name === FAILED_MEASURE && row.classes.length" class="measure-note quality-classes">
-                    {{ classesText(row) }}
-                  </span>
-                </div>
-                <p v-if="!row.language" class="measure quality-language">{{ LANGUAGE_MEASURE }}: nie udało się policzyć</p>
+                  <p v-else class="measure" :class="`quality-${shown.kind}`">{{ shown.name }}: nie udało się policzyć</p>
+                </template>
               </div>
             </section>
           </div>
           <p class="note quality-note">
             Próg jest sprawdzany od {{ formatCount(quality.minAttempts) }}
-            {{ plural(quality.minAttempts, 'próby', 'prób', 'prób') }} i od {{ formatCount(quality.minTheses) }}
-            {{ plural(quality.minTheses, 'tezy', 'tez', 'tez') }}. Kreska na pasku to próg.
+            {{ plural(quality.minAttempts, 'próby', 'prób', 'prób') }}, od {{ formatCount(quality.minTheses) }}
+            {{ plural(quality.minTheses, 'tezy', 'tez', 'tez') }} i od {{ formatCount(quality.minTargets) }}
+            {{ plural(quality.minTargets, 'celu', 'celów', 'celów') }}. Kreska na pasku to próg.
           </p>
         </template>
       </template>
