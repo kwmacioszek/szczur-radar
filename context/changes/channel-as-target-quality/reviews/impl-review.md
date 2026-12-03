@@ -6,7 +6,7 @@
 - **Reviewed phases**: 1, 2, 3, 4
 - **Date**: 2026-12-03
 - **Verdict**: APPROVED
-- **Findings**: 0 critical, 1 warning, 2 observations
+- **Findings**: 0 critical, 1 warning, 2 observations — wszystkie FIXED (triage 2026-12-03)
 
 ## Verdicts
 
@@ -58,7 +58,7 @@ Notatki:
   - Javadoc obiecuje „every leading `#` taken off”, a `namesChannel("# #gielda", "gielda")` zwraca `false`.
   - W praktyce to pomijalne: na produkcji takiej formy nie ma (`evidence/`). Ma to jednak znaczenie dla S-57, dla którego ta funkcja jest „the one definition” grupowania.
 - **Fix**: Zdejmować wiodące `#` razem z białymi znakami §10 (np. `^[#<klasa Whitespace>]+`, a potem `Whitespace.normalize`). Dodać `# #gielda` → true do tabeli `AnchorTextTest`.
-- **Decision**: FIXED: `LEADING_HASHES` = `^[#<Whitespace.regexClass()>]+`, wiersz tabeli i asercja idempotencji w `AnchorTextTest` (24 testy zielone)
+- **Decision**: FIXED: `LEADING_HASHES` = `^[#<Whitespace.regexClass()>]+`, wiersz tabeli i asercja idempotencji w `AnchorTextTest` (24 testy zielone) — commit 3aa1838
 
 ### F3 — `AnchorText` bez NFC, w przeciwieństwie do `LanguageEvidence`
 
@@ -80,4 +80,4 @@ Notatki:
   - Tradeoff: Rozszerza normalizację FR-011a poza zapis w PRD; trzeba by dopisać doprecyzowanie w PRD i ponownie przejść CI.
   - Confidence: MED — prosta zmiana, ale dotyka definicji przypiętej w PRD.
   - Blind spot: S-57 może chcieć grupować w SQL, gdzie NFC w Javie nie pomoże.
-- **Decision**: PENDING
+- **Decision**: FIXED via Fix B — commit 3aa1838: `normalize` zaczyna od `Normalizer.normalize(text, NFC)` (javadoc odsyła do `LanguageEvidence`); `AnchorTextTest` ma wiersz NFD `#Śnieżka` → true i asercję NFD = NFC (25 testów zielonych). FR-011a (`prd.md:140`) nie wspomina NFC — zmienia się tylko kanoniczna postać tego samego tekstu.
