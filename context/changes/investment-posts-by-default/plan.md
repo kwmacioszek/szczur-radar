@@ -604,10 +604,10 @@ Brak migracji schematu i danych. Zmienia się domyślna odpowiedź `GET /api/pos
 
 #### Automated
 
-- [ ] 4.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify`
-- [ ] 4.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker`
-- [ ] 4.3 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke`: `gh pr checks`
-- [ ] 4.4 W PR env zakres działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`)
+- [x] 4.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify` — b38dbc2
+- [x] 4.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker` — b38dbc2
+- [x] 4.3 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke`: `gh pr checks` — b38dbc2
+- [x] 4.4 W PR env zakres działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`) — b38dbc2
 
 #### Manual
 
