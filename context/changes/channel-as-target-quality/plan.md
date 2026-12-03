@@ -528,10 +528,10 @@ Agent sprawdza CI, trasę, noc i część „Jakość ocen” w Railway PR env. 
 
 #### Automated
 
-- [x] 4.1 CI PR-a zielone: `gh pr checks <PR> --watch` kończy się bez czerwonego joba
-- [x] 4.2 `GET /api/admin/assessment-quality` w PR env zwraca 200 z `minTargets == 500` i `channel` przy każdym źródle (`curl … | jq -e '.minTargets == 500 and (.sources | all(.channel != null))'`), a bez sesji 401
-- [x] 4.3 Log crona w PR env (`railway logs -s pipeline-trigger -e szczur-radar-pr-<N>`) ma linie `summary: … channel 7d …` po liniach `language 7d`, a testowy temat ntfy ma wiadomość `Szczur Radar NIGHT_SUMMARY` z tymi liniami
-- [x] 4.4 Zrzut części „Jakość ocen (7 dni)” w PR env przez `playwright-cli` z ciasteczkiem jednorazowego admina zapisany w `evidence/pr-env/`; zmienne testowe (`NTFY_URL`, `TRIGGER_IN_ANY_ENVIRONMENT`, harmonogram) usunięte z PR env
+- [x] 4.1 CI PR-a zielone: `gh pr checks <PR> --watch` kończy się bez czerwonego joba — d4ae6ad
+- [x] 4.2 `GET /api/admin/assessment-quality` w PR env zwraca 200 z `minTargets == 500` i `channel` przy każdym źródle (`curl … | jq -e '.minTargets == 500 and (.sources | all(.channel != null))'`), a bez sesji 401 — d4ae6ad
+- [x] 4.3 Log crona w PR env (`railway logs -s pipeline-trigger -e szczur-radar-pr-<N>`) ma linie `summary: … channel 7d …` po liniach `language 7d`, a testowy temat ntfy ma wiadomość `Szczur Radar NIGHT_SUMMARY` z tymi liniami — d4ae6ad
+- [x] 4.4 Zrzut części „Jakość ocen (7 dni)” w PR env przez `playwright-cli` z ciasteczkiem jednorazowego admina zapisany w `evidence/pr-env/`; zmienne testowe (`NTFY_URL`, `TRIGGER_IN_ANY_ENVIRONMENT`, harmonogram) usunięte z PR env — d4ae6ad
 
 #### Manual
 
