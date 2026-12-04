@@ -204,14 +204,15 @@ before and after the `ok` one) and runs `EXPLAIN (ANALYZE, BUFFERS)` of the repo
 (`PostRepository.FEED_PAGE`, `FEED_COUNTS`, with the values `findAssessedPage` binds written in as literals) next to
 the feed's default path before S-52, without and with a `q` filter. The medians of 5 runs after 2 warm-up runs, the
 plans in short, the Postgres version and the commit go to
-`context/changes/investment-posts-by-default/evidence/feed-scope-cost.md` (`-Dcost.out=<path>` writes elsewhere).
+`target/feed-scope-cost.md` (`-Dcost.out=<path>` writes elsewhere). The S-52 evidence is
+`context/archive/2026-12-02-investment-posts-by-default/evidence/feed-scope-cost.md`, archived and read-only: a new run never overwrites it.
 
 ```bash
 ./mvnw -Pmeasurement test -Dtest=FeedScopeCostProbe
 ```
 
 About 1–2 min. The threshold of the decision (the default request, page and counts, at 20 000 posts against
-300 ms) is the plan's, `context/changes/investment-posts-by-default/plan.md`.
+300 ms) is the plan's, `context/archive/2026-12-02-investment-posts-by-default/plan.md`.
 
 ## Recording, replay and report (plan phase 6)
 

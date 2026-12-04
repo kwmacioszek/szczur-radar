@@ -44,7 +44,8 @@ import pl.szczurradar.api.posts.PostStage;
  * </pre>
  *
  * Needs Docker, like the integration tests. Writes the result to {@code cost.out} (default
- * {@code ../context/changes/investment-posts-by-default/evidence/feed-scope-cost.md}).
+ * {@code target/feed-scope-cost.md}; the S-52 evidence is in
+ * {@code context/archive/2026-12-02-investment-posts-by-default/evidence/feed-scope-cost.md}, read-only).
  */
 @Tag("measurement")
 class FeedScopeCostProbe {
@@ -77,7 +78,7 @@ class FeedScopeCostProbe {
 	@Test
 	void measure() throws Exception {
 		Path out = Path.of(System.getProperty("cost.out",
-				"../context/changes/investment-posts-by-default/evidence/feed-scope-cost.md"));
+				"target/feed-scope-cost.md"));
 		StringBuilder report = new StringBuilder();
 		try (PostgreSQLContainer postgres = new PostgreSQLContainer(DockerImageName.parse("postgres:18"))) {
 			postgres.start();
