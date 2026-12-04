@@ -10,7 +10,7 @@ import type { User } from '../api/auth'
 import type { Freshness } from '../api/freshness'
 import type { NotificationList } from '../api/notifications'
 import type { MissingDays, Run, SourceState } from '../api/pipeline'
-import type { FailedPost, Page, PostItem, RestoreResult } from '../api/posts'
+import type { FailedPost, Page, PostItem, PostPage, RestoreResult } from '../api/posts'
 import type { QualityWindow } from '../api/quality'
 
 /** A range run of the daily cron that ended partial: one source failed, elements were skipped, a post died. */
@@ -327,10 +327,11 @@ export const sampleStartedRuns: Run[] = [
 ]
 
 /**
- * A page of the feed (GET /api/posts?page=0&size=10), newest first: a model's assessment with a modifier and a flag,
- * a comment without a title, an author or an address, and a Reddit link without a body that the prefilter assessed.
+ * A page of the feed in the scope all (GET /api/posts?page=0&size=10&scope=all), newest first: a model's assessment
+ * with a modifier and a flag, a comment without a title, an author or an address, a post the model found not
+ * investment related, and a Reddit link without a body that the prefilter assessed.
  */
-export const samplePostsPage: Page<PostItem> = {
+export const samplePostsPage: PostPage = {
   items: [
     {
       id: '<uuid>',
@@ -490,6 +491,28 @@ export const samplePostsPage: Page<PostItem> = {
     },
     {
       id: '<uuid>',
+      source: 'wykop',
+      channel: 'gielda',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: null,
+      body: 'Dzień dobry, kawa i wykresy na dziś.',
+      author: 'uzytkownik3',
+      webUrl: 'https://wykop.pl/wpis/12346',
+      assessment: {
+        output: {
+          relevance: 'not_investment_related',
+          modifiers: [],
+          targets: [],
+          claims: [],
+          flags: [],
+        },
+        resultSource: 'model',
+        assessedAt: '<instant>',
+      },
+    },
+    {
+      id: '<uuid>',
       source: 'reddit',
       channel: 'stocks',
       itemType: 'link',
@@ -513,7 +536,12 @@ export const samplePostsPage: Page<PostItem> = {
   ],
   page: 0,
   size: 10,
-  total: 3,
+  total: 4,
+  scope: 'all',
+  scopeCounts: {
+    investment: 2,
+    all: 4,
+  },
 }
 
 /**

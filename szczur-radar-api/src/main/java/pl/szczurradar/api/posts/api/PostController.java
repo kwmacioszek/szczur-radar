@@ -12,7 +12,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
-import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -34,11 +33,14 @@ import pl.szczurradar.api.config.ErrorCode;
 import pl.szczurradar.api.config.PageLimits;
 import pl.szczurradar.api.posts.Assessment;
 import pl.szczurradar.api.posts.AssessmentRepository;
+import pl.szczurradar.api.posts.FeedPage;
 import pl.szczurradar.api.posts.Post;
 import pl.szczurradar.api.posts.PostFilter;
 import pl.szczurradar.api.posts.PostNotFoundException;
 import pl.szczurradar.api.posts.PostRepository;
+import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.PostStage;
+import pl.szczurradar.api.posts.ScopeCounts;
 import pl.szczurradar.api.raw.RawPayloadStore;
 import pl.szczurradar.api.sources.Source;
 
@@ -75,27 +77,31 @@ class PostController {
 	/**
 	 * {@code page} from 0 to {@link PageLimits#MAX_PAGE} (more is a 400 {@code invalid_request}, an offset the
 	 * database cannot take); {@code size} 1–100, default 50; ordered by {@code publishedAt} then id, newest
-	 * first. The filter (FR-011a; {@link PostRepository#findAssessedPage}) keeps the posts whose latest
-	 * {@code ok} assessment has one target meeting every given condition, and {@code total} counts them:
+	 * first. {@code scope} ({@link PostScope}, FR-007): {@code investment} — the default — leaves out the posts
+	 * whose latest {@code ok} assessment the prefilter made or found {@code not_investment_related};
+	 * {@code all} keeps every assessed post. The filter (FR-011a; {@link PostRepository#findAssessedPage})
+	 * keeps the posts whose latest {@code ok} assessment has one target meeting every given condition:
 	 * {@code q} — its {@code anchor.quote} contains the text, case-insensitively (white space at both ends
-	 * ignored; blank = no condition; at most 100 characters); {@code kind} — its kind; {@code direction} —
-	 * the direction of the author's stance on it. {@code kind} and {@code direction} take contract values
-	 * ({@code macro_topic}, {@code bullish}). An unknown value, a longer {@code q} or one with a NUL
-	 * character (which Postgres text cannot hold) is a 400 {@code invalid_request}. Without a condition the
-	 * feed is every assessed post.
+	 * ignored; blank = no condition; at most 100 characters); {@code kind} — its kind; {@code direction} — the
+	 * direction of the author's stance on it. {@code scope}, {@code kind} and {@code direction} take contract
+	 * values ({@code all}, {@code macro_topic}, {@code bullish}). An unknown value, a longer {@code q} or one
+	 * with a NUL character (which Postgres text cannot hold) is a 400 {@code invalid_request}. {@code total}
+	 * counts the posts of the scope applied after the filter, and {@code scopeCounts} those of both scopes
+	 * after the same filter.
 	 */
 	@GetMapping("/api/posts")
 	PostPage list(@RequestParam(defaultValue = "0") @Min(0) @Max(PageLimits.MAX_PAGE) int page,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(PageLimits.MAX_SIZE) int size,
 			@RequestParam(required = false) @Size(max = PostFilter.MAX_QUERY_LENGTH) @Pattern(regexp = "[^\\x00]*") @Nullable String q,
 			@RequestParam(required = false) @Nullable TargetKind kind,
-			@RequestParam(required = false) @Nullable Direction direction) {
-		Page<Post> found = posts.findAssessedPage(new PostFilter(q, kind, direction), page, size);
-		Map<UUID, Assessment> latestOk = assessments.findLatestOk(found.map(Post::getId).getContent())
+			@RequestParam(required = false) @Nullable Direction direction,
+			@RequestParam(defaultValue = "investment") PostScope scope) {
+		FeedPage found = posts.findAssessedPage(new PostFilter(q, kind, direction), scope, page, size);
+		Map<UUID, Assessment> latestOk = assessments.findLatestOk(found.posts().stream().map(Post::getId).toList())
 			.stream()
 			.collect(Collectors.toMap(Assessment::getPostId, Function.identity()));
-		return new PostPage(found.map(post -> PostItem.of(post, latestOk.get(post.getId()))).getContent(), page, size,
-				found.getTotalElements());
+		return new PostPage(found.posts().stream().map(post -> PostItem.of(post, latestOk.get(post.getId()))).toList(),
+				page, size, found.counts().of(scope), scope, found.counts());
 	}
 
 	/** One assessed post, as an item of the feed. */
@@ -129,8 +135,14 @@ class PostController {
 			.orElseThrow(() -> new PostNotFoundException(id));
 	}
 
-	/** A page of the feed. */
-	record PostPage(List<PostItem> items, int page, int size, long total) {
+	/**
+	 * A page of the feed.
+	 *
+	 * @param total the posts of {@code scope} after the filter: {@code scopeCounts} of {@code scope}
+	 * @param scope the scope applied
+	 * @param scopeCounts the posts of each scope after the same filter
+	 */
+	record PostPage(List<PostItem> items, int page, int size, long total, PostScope scope, ScopeCounts scopeCounts) {
 	}
 
 	/**

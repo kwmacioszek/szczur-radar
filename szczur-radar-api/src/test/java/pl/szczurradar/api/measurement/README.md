@@ -12,7 +12,8 @@ A run creates one `LlmClient` (`LlmClientFactory.create(...)`) and reuses it for
 client's HTTP pools and threads are not closed (`llm/CLAUDE.md`).
 
 Tests here are tagged `measurement`: the default `./mvnw test` / `verify` (and CI) skip them, and
-the `measurement` profile runs only them — no Spring context, no Docker:
+the `measurement` profile runs only them — no Spring context, and no Docker except `FeedScopeCostProbe`
+(below), which starts its own Postgres:
 
 ```bash
 ( source ~/.config/szczur-radar/<provider>.env && ./mvnw -Pmeasurement test -Dtest=<Class> )
@@ -193,6 +194,25 @@ Cost: about 7 requests per day (~6 pages of entries, 1 of links) and one `auth`,
 30 days. The run fails at the end when a request failed (everything is printed first). The aggregates
 and the conclusion (does the search return deleted elements, and in what shape; how often the paging
 is inconsistent) go into `context/changes/wykop-ingest-completeness/change.md` (`## Notes`).
+
+## Feed scope cost (`FeedScopeCostProbe`, S-52)
+
+Measures the cost of the feed's queries with a scope on synthetic data, no key and no model calls. It starts a
+Postgres 18 through Testcontainers (Docker, like the `*IT`), migrates it with Flyway, fills it with 20 000 and then
+100 000 posts (10 % prefiltered, 10 % `not_investment_related`, the rest with 1–5 targets, some with failed attempts
+before and after the `ok` one) and runs `EXPLAIN (ANALYZE, BUFFERS)` of the repository's own SQL
+(`PostRepository.FEED_PAGE`, `FEED_COUNTS`, with the values `findAssessedPage` binds written in as literals) next to
+the feed's default path before S-52, without and with a `q` filter. The medians of 5 runs after 2 warm-up runs, the
+plans in short, the Postgres version and the commit go to
+`target/feed-scope-cost.md` (`-Dcost.out=<path>` writes elsewhere). The S-52 evidence is
+`context/archive/2026-12-02-investment-posts-by-default/evidence/feed-scope-cost.md`, archived and read-only: a new run never overwrites it.
+
+```bash
+./mvnw -Pmeasurement test -Dtest=FeedScopeCostProbe
+```
+
+About 1–2 min. The threshold of the decision (the default request, page and counts, at 20 000 posts against
+300 ms) is the plan's, `context/archive/2026-12-02-investment-posts-by-default/plan.md`.
 
 ## Recording, replay and report (plan phase 6)
 

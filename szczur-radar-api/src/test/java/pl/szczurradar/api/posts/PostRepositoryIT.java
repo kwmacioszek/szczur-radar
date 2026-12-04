@@ -14,13 +14,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.Page;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import pl.szczurradar.api.TestcontainersConfiguration;
 import pl.szczurradar.api.agents.assessor.AssessmentResult;
 import pl.szczurradar.api.agents.assessor.ContractFixtures;
+import pl.szczurradar.api.agents.assessor.Prefilter;
 import pl.szczurradar.api.agents.assessor.Provenance;
 import pl.szczurradar.api.agents.assessor.contract.ItemType;
 import pl.szczurradar.api.agents.assessor.validation.FailureClass;
@@ -39,7 +39,7 @@ import pl.szczurradar.api.user.UserRepository;
 
 /**
  * The queries of {@link PostRepository} and {@link AssessmentRepository} on Postgres: dedup keys,
- * leftovers (without posts on hold), newest-first pages and the latest attempt with its tie rule; and the
+ * leftovers (without posts on hold), the feed's newest-first pages with both scopes' counts and the latest attempt with its tie rule; and the
  * conditional writes of {@link PostTransitions}: taking a post, putting a run's posts or orphans back, the
  * technical failures counted on a post, restoring a dead post. Each test rolls back.
  */
@@ -342,19 +342,30 @@ class PostRepositoryIT {
 	}
 
 	@Test
-	void aPageIsNewestFirstWithTiesByIdAndCountsTheTotal() {
+	void aFeedPageIsNewestFirstWithTiesByIdAndCountsBothScopes() {
+		Instant at = Instant.parse("2026-10-06T10:00:00Z");
 		UUID older = stage(post(ItemType.POST, "80201", "2026-10-01T08:00:00Z"), PostStage.ASSESSED, 0);
 		UUID tieA = stage(post(ItemType.POST, "80202", "2026-10-01T09:00:00Z"), PostStage.ASSESSED, 0);
 		UUID tieB = stage(post(ItemType.LINK, "80203", "2026-10-01T09:00:00Z"), PostStage.ASSESSED, 0);
+		UUID prefiltered = stage(post(ItemType.POST, "80205", "2026-10-01T10:00:00Z"), PostStage.ASSESSED, 0);
+		// Assessed, but without an ok assessment: in no scope.
+		stage(post(ItemType.POST, "80206", "2026-10-01T11:00:00Z"), PostStage.ASSESSED, 0);
 		post(ItemType.POST, "80204", "2026-10-01T12:00:00Z");
+		List.of(older, tieA, tieB).forEach(post -> assess(post, ok(at)));
+		assess(prefiltered, prefiltered(at));
 		List<UUID> ties = greater(tieA, tieB) == tieA ? List.of(tieA, tieB) : List.of(tieB, tieA);
+		PostFilter none = new PostFilter(null, null, null);
 
-		Page<Post> first = posts.findPage(List.of(PostStage.ASSESSED), 0, 2);
-		Page<Post> second = posts.findPage(List.of(PostStage.ASSESSED), 1, 2);
+		FeedPage first = posts.findAssessedPage(none, PostScope.INVESTMENT, 0, 2);
+		FeedPage second = posts.findAssessedPage(none, PostScope.INVESTMENT, 1, 2);
+		FeedPage all = posts.findAssessedPage(none, PostScope.ALL, 0, 2);
 
-		assertThat(first.getTotalElements()).isEqualTo(3);
-		assertThat(first.getContent()).extracting(Post::getId).containsExactlyElementsOf(ties);
-		assertThat(second.getContent()).extracting(Post::getId).containsExactly(older);
+		assertThat(first.counts()).isEqualTo(new ScopeCounts(3, 4));
+		assertThat(first.posts()).extracting(Post::getId).containsExactlyElementsOf(ties);
+		assertThat(second.posts()).extracting(Post::getId).containsExactly(older);
+		assertThat(second.counts()).isEqualTo(first.counts());
+		assertThat(all.posts()).extracting(Post::getId).containsExactly(prefiltered, ties.getFirst());
+		assertThat(all.counts()).isEqualTo(first.counts());
 	}
 
 	@Test
@@ -483,17 +494,27 @@ class PostRepositoryIT {
 		return saved;
 	}
 
+	/** A model's {@code ok} answer at {@code at}: an investment post with targets. */
 	private static AssessmentResult ok(Instant at) {
 		return new AssessmentResult(AssessmentResult.Status.OK, ContractFixtures.validOutput(), null, List.of(),
+				modelProvenance(at), "{}");
+	}
+
+	/** The no-content prefilter's {@code ok} decision at {@code at}, without a model call. */
+	private static AssessmentResult prefiltered(Instant at) {
+		return new AssessmentResult(AssessmentResult.Status.OK, Prefilter.noContentOutput(), null, List.of(),
 				Provenance.prefilter("V2", at), null);
 	}
 
 	private static AssessmentResult failed(Instant at) {
 		return new AssessmentResult(AssessmentResult.Status.FAILED, null, FailureClass.SCHEMA_VIOLATION,
 				List.of(new Violation(FailureClass.SCHEMA_VIOLATION, "schema:type", "$", "bad")),
-				new Provenance(Provenance.Source.MODEL, Provider.GEMINI, "gemini-3.1-flash-lite", null, ServiceTier.DEFAULT,
-						false, null, null, "p1", "V2", at, null, null, null, 1_000, 1),
-				"{}");
+				modelProvenance(at), "{}");
+	}
+
+	private static Provenance modelProvenance(Instant at) {
+		return new Provenance(Provenance.Source.MODEL, Provider.GEMINI, "gemini-3.1-flash-lite", null,
+				ServiceTier.DEFAULT, false, null, null, "p1", "V2", at, null, null, null, 1_000, 1);
 	}
 
 }

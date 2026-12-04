@@ -126,7 +126,7 @@ class PostsApiIT {
 		assertThat(result).bodyJson().extractingPath("$.total").isEqualTo(2);
 		assertThat(result).bodyJson().extractingPath("$.size").isEqualTo(50);
 		assertThat(result).bodyJson().extractingPath("$.items[0].itemType").isEqualTo("post");
-		assertThat(result).bodyJson().extractingPath("$.items[0].assessment.resultSource").isEqualTo("prefilter");
+		assertThat(result).bodyJson().extractingPath("$.items[0].assessment.resultSource").isEqualTo("model");
 		assertThat(result).bodyJson().extractingPath("$.items[0].assessment.assessedAt").isEqualTo("2026-10-02T09:00:00Z");
 		assertThat(result).bodyJson().extractingPath("$.items[0].assessment.output.relevance").isNotNull();
 	}
@@ -256,7 +256,7 @@ class PostsApiIT {
 	@Test
 	void postDetailMatchesTheSharedContract() {
 		UUID post = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
-		seeds.okByModel(post, "2026-10-02T08:00:00Z");
+		seeds.ok(post, "2026-10-02T08:00:00Z");
 		namePost(post);
 
 		MvcTestResult result = mvc.get().uri("/api/posts/" + post).with(asUser()).exchange();
@@ -266,25 +266,30 @@ class PostsApiIT {
 	}
 
 	/**
-	 * A full page of the feed: a model's assessment with a modifier and a flag; a comment without a title, an
-	 * author or an address; a link post without a body that the prefilter assessed.
+	 * A full page of the feed in the scope {@code all}: a model's assessment with a modifier and a flag; a comment
+	 * without a title, an author or an address; a post the model found not investment related; a link post
+	 * without a body that the prefilter assessed. Every relevance and both result sources.
 	 */
 	@Test
 	void aFeedPageMatchesTheSharedContract() {
 		UUID assessed = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T11:00:00Z");
 		AssessmentOutputV2 valid = ContractFixtures.validOutput();
-		seeds.okByModel(assessed, "2026-10-02T08:00:00Z", new AssessmentOutputV2(Relevance.INVESTMENT_RELATED,
+		seeds.ok(assessed, "2026-10-02T08:00:00Z", new AssessmentOutputV2(Relevance.INVESTMENT_RELATED,
 				List.of(Modifier.HUMOR), valid.targets(), valid.claims(), List.of(Flag.POSSIBLE_SARCASM)));
 		namePost(assessed);
 		UUID comment = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T10:00:00Z");
-		seeds.okByModel(comment, "2026-10-02T08:00:00Z");
+		seeds.ok(comment, "2026-10-02T08:00:00Z");
 		texts(comment, ItemType.COMMENT, null, ContractFixtures.BODY, null, null);
+		UUID irrelevant = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:30:00Z");
+		seeds.ok(irrelevant, "2026-10-02T08:00:00Z", notInvestment());
+		texts(irrelevant, ItemType.POST, null, "Dzień dobry, kawa i wykresy na dziś.", "uzytkownik3",
+				"https://wykop.pl/wpis/12346");
 		UUID link = seeds.redditPost("stocks", PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
-		seeds.ok(link, "2026-10-02T08:00:00Z", Prefilter.noContentOutput());
+		seeds.prefiltered(link, "2026-10-02T08:00:00Z");
 		texts(link, ItemType.LINK, "\uD83D\uDE80\uD83D\uDE80", null, "uzytkownik2",
 				"https://www.reddit.com/r/stocks/comments/abc123/");
 
-		MvcTestResult result = mvc.get().uri("/api/posts?page=0&size=10").with(asUser()).exchange();
+		MvcTestResult result = mvc.get().uri("/api/posts?page=0&size=10&scope=all").with(asUser()).exchange();
 
 		assertThat(result).hasStatusOk();
 		ContractFiles.assertMatches(body(result), "posts-page.json");
@@ -567,14 +572,141 @@ class PostsApiIT {
 		UUID stored = seeds.post(PostStage.STORED, 0, "2026-10-01T11:00:00Z");
 		UUID failed = seeds.post(PostStage.FAILED, 1, "2026-10-01T12:00:00Z");
 		List.of(match, stored, failed).forEach(post -> seeds.ok(post, "2026-10-02T08:00:00Z"));
-		seeds.ok(noContent, "2026-10-02T08:00:00Z", Prefilter.noContentOutput());
+		seeds.prefiltered(noContent, "2026-10-02T08:00:00Z");
 
 		for (String[] filter : List.of(new String[] { "q", "xtb" }, new String[] { "kind", "company" },
 				new String[] { "direction", "bullish" }, new String[] { "direction", "not_expressed" })) {
 			assertFeed(feed(filter), 1, match);
 		}
-		// White space only is no filter: the feed as without one.
-		assertFeed(feed("q", " "), 2, noContent, match);
+		// White space only is no filter: the feed as without one, where the prefilter's post is out of the default
+		// scope and in the scope all.
+		assertFeed(feed("q", " "), 1, match);
+		assertFeed(feed("q", " ", "scope", "all"), 2, noContent, match);
+	}
+
+	/**
+	 * FR-007: without a scope the feed leaves out the posts whose latest {@code ok} assessment is the
+	 * prefilter's or the model's {@code not_investment_related}, and counts both scopes.
+	 */
+	@Test
+	void theDefaultScopeLeavesOutPostsNotInvestmentRelatedAndThoseThePrefilterDecided() {
+		UUID investment = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T08:00:00Z");
+		UUID irrelevant = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		UUID prefiltered = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T10:00:00Z");
+		UUID newest = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T11:00:00Z");
+		List.of(investment, newest).forEach(post -> seeds.ok(post, "2026-10-02T08:00:00Z"));
+		seeds.ok(irrelevant, "2026-10-02T08:00:00Z", notInvestment());
+		seeds.prefiltered(prefiltered, "2026-10-02T08:00:00Z");
+
+		MvcTestResult result = feed();
+
+		assertFeed(result, 2, newest, investment);
+		assertScope(result, "investment", 2, 4);
+		assertThat(result).bodyJson().extractingPath("$.items[*].assessment.resultSource").asArray()
+			.containsOnly("model");
+	}
+
+	@Test
+	void theScopeAllIsEveryAssessedPostNewestFirst() {
+		UUID investment = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T08:00:00Z");
+		UUID irrelevant = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		UUID prefiltered = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T10:00:00Z");
+		seeds.post(PostStage.FAILED, 1, "2026-10-01T11:00:00Z");
+		seeds.ok(investment, "2026-10-02T08:00:00Z");
+		seeds.ok(irrelevant, "2026-10-02T08:00:00Z", notInvestment());
+		seeds.prefiltered(prefiltered, "2026-10-02T08:00:00Z");
+
+		MvcTestResult all = feed("scope", "all");
+
+		assertFeed(all, 3, prefiltered, irrelevant, investment);
+		assertScope(all, "all", 1, 3);
+		// Explicitly the default: the same as without the parameter.
+		assertFeed(feed("scope", "investment"), 1, investment);
+		assertScope(feed("scope", "investment"), "investment", 1, 3);
+	}
+
+	/** FR-007 hides only the two kinds: the model's {@code unclear} is an investment post's scope. */
+	@Test
+	void aModelsUnclearAssessmentIsInTheInvestmentScope() {
+		UUID unclear = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		// The prefilter's output, but from the model: only the prefilter's provenance hides it.
+		seeds.ok(unclear, "2026-10-02T08:00:00Z", Prefilter.noContentOutput());
+
+		MvcTestResult result = feed();
+
+		assertFeed(result, 1, unclear);
+		assertScope(result, "investment", 1, 1);
+		assertThat(result).bodyJson().extractingPath("$.items[0].assessment.output.relevance").isEqualTo("unclear");
+	}
+
+	/** The scope is decided by the latest {@code ok} assessment, never by a later attempt of another status. */
+	@Test
+	void theScopeLooksOnlyAtTheLatestOkAssessment() {
+		UUID failedLater = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T08:00:00Z");
+		seeds.ok(failedLater, "2026-10-02T08:00:00Z");
+		seeds.failed(failedLater, "2026-10-02T09:00:00Z", FailureClass.SCHEMA_VIOLATION);
+		UUID irrelevantLater = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		seeds.ok(irrelevantLater, "2026-10-02T08:00:00Z");
+		seeds.ok(irrelevantLater, "2026-10-02T09:00:00Z", notInvestment());
+		UUID prefilteredBefore = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T10:00:00Z");
+		seeds.prefiltered(prefilteredBefore, "2026-10-02T08:00:00Z");
+		seeds.ok(prefilteredBefore, "2026-10-02T09:00:00Z");
+
+		MvcTestResult result = feed();
+
+		assertFeed(result, 2, prefilteredBefore, failedLater);
+		assertScope(result, "investment", 2, 3);
+	}
+
+	/**
+	 * The filter applies to both counts. Today's filter always asks for a target, which the hidden posts never have,
+	 * so both are equal; a search in the text (S-56) will make them differ.
+	 */
+	@Test
+	void theFilterCountsBothScopesAlike() {
+		UUID xtb = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T08:00:00Z");
+		UUID orlen = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		seeds.ok(xtb, "2026-10-02T08:00:00Z");
+		seeds.ok(orlen, "2026-10-02T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, "Orlen", Direction.BEARISH, Assertiveness.UNHEDGED)));
+		seeds.ok(seeds.post(PostStage.ASSESSED, 0, "2026-10-01T10:00:00Z"), "2026-10-02T08:00:00Z", notInvestment());
+		seeds.prefiltered(seeds.post(PostStage.ASSESSED, 0, "2026-10-01T11:00:00Z"), "2026-10-02T08:00:00Z");
+
+		assertScope(feed(), "investment", 2, 4);
+		for (String scope : List.of("investment", "all")) {
+			MvcTestResult byText = feed("q", "xtb", "scope", scope);
+			assertFeed(byText, 1, xtb);
+			assertScope(byText, scope, 1, 1);
+			MvcTestResult byKind = feed("kind", "company", "scope", scope);
+			assertFeed(byKind, 2, orlen, xtb);
+			assertScope(byKind, scope, 2, 2);
+			MvcTestResult byDirection = feed("direction", "bearish", "scope", scope);
+			assertFeed(byDirection, 1, orlen);
+			assertScope(byDirection, scope, 1, 1);
+		}
+	}
+
+	@Test
+	void aPagePastTheEndKeepsTheCountsOfBothScopes() {
+		UUID investment = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T08:00:00Z");
+		seeds.ok(investment, "2026-10-02T08:00:00Z");
+		seeds.prefiltered(seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z"), "2026-10-02T08:00:00Z");
+
+		for (String scope : List.of("investment", "all")) {
+			MvcTestResult past = feed("page", "3", "size", "2", "scope", scope);
+			assertThat(past).bodyJson().extractingPath("$.items").asArray().isEmpty();
+			assertScope(past, scope, 1, 2);
+		}
+	}
+
+	@Test
+	void anUnknownScopeIsAnInvalidRequest() {
+		for (String scope : List.of("zzz", "ALL", "Investment")) {
+			assertThat(feed("scope", scope)).as(scope)
+				.hasStatus(HttpStatus.BAD_REQUEST)
+				.bodyJson()
+				.isStrictlyEqualTo("{\"detail\":\"invalid_request\"}");
+		}
 	}
 
 	@Test
@@ -809,6 +941,25 @@ class PostsApiIT {
 		assertThat(result).bodyJson().extractingPath("$.items[*].id").asArray()
 			.containsExactly(Arrays.stream(ids).map(UUID::toString).toArray());
 		assertThat(result).bodyJson().extractingPath("$.total").isEqualTo(total);
+	}
+
+	/**
+	 * Asserts the scope applied, both counts, and that {@code total} is the count of the scope applied.
+	 */
+	private static void assertScope(MvcTestResult result, String scope, int investment, int all) {
+		assertThat(result).hasStatusOk();
+		assertThat(result).bodyJson().extractingPath("$.scope").isEqualTo(scope);
+		assertThat(result).bodyJson().extractingPath("$.scopeCounts.investment").isEqualTo(investment);
+		assertThat(result).bodyJson().extractingPath("$.scopeCounts.all").isEqualTo(all);
+		assertThat(result).bodyJson().extractingPath("$.total").isEqualTo("all".equals(scope) ? all : investment);
+	}
+
+	/**
+	 * A model's answer for a post that is not about investing: no targets or claims, as
+	 * {@code IrrelevantHasNoContentRule} (D15) requires.
+	 */
+	private static AssessmentOutputV2 notInvestment() {
+		return new AssessmentOutputV2(Relevance.NOT_INVESTMENT_RELATED, List.of(), List.of(), List.of(), List.of());
 	}
 
 	private static AssessmentOutputV2 output(Target... targets) {

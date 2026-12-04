@@ -32,13 +32,24 @@ export const DEV_SERVER_URL = `http://localhost:${DEV_PORT}`
 const RUN_3 = '00000000-0000-4000-8000-000100000003'
 const POST_0 = '00000000-0000-4000-8000-000400000000'
 
-// The list's first page, one day (2026-10-12): post n is variant n % 6 (e2e/feed.spec.ts), so the first 6 rows show
-// every variant and the 7th is where the list's screenshot ends.
+// The list's first page, one day (2026-10-12): post n is variant n % 6 (e2e/feed.spec.ts), and the default scope leaves
+// out the prefilter's variant 4 and the posts not investment related (n % 16 === 7), so the first 6 rows (posts 0–3, 5
+// and 6) show every investment variant and the 7th is where the list's screenshot ends.
 const POSTS_PAGE = 50
 export const POSTS_SHOWN_ROWS = 6
 
-// dev/mock-api.js: of the 120 posts, the 20 of variant 5 have the target "Orlen", bullish (e2e/feed.spec.ts).
-const ORLEN_BULLISH_POSTS = 20
+// dev/mock-api.js: of the 165 posts, 24 of variant 5 have the target "Orlen", bullish: 27, less the 3 that are instead
+// not investment related (e2e/feed.spec.ts).
+const ORLEN_BULLISH_POSTS = 24
+
+// The scope "Wszystkie" on the same page: post 4 (the 5th row) is the prefilter's and post 7 (the 8th) the first not
+// investment related one, so its screenshot ends at the 9th row with both kinds in it.
+const POSTS_ALL_SHOWN_ROWS = 8
+
+/** An option of the scope switch by the list's heading, named by its label and count ("Inwestycyjne 128"). */
+function feedScopeOption(main: Locator, name: string): Locator {
+  return main.getByRole('group', { name: 'Zakres postów', exact: true }).getByRole('button', { name, exact: true })
+}
 
 /** The rows of the list of posts: each row is one link in an item of its day's list. */
 export function postRows(main: Locator): Locator {
@@ -165,10 +176,28 @@ export const VIEWS: readonly View[] = [
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(POSTS_PAGE)
-      await expect(main.getByRole('status')).toHaveText('Ocenione posty: 120')
+      await expect(feedScopeOption(main, 'Inwestycyjne 128')).toHaveAttribute('aria-pressed', 'true')
+      await expect(feedScopeOption(main, 'Wszystkie 165')).toBeVisible()
       await freshnessLoaded(page)
     },
     clipToRow: POSTS_SHOWN_ROWS,
+  },
+  {
+    name: 'view-posts-all',
+    risk: 'lista wszystkich postów z nieinwestycyjnymi i odsianymi nie zmienia wyglądu i nie łamie dostępności',
+    path: '/posts?scope=all',
+    modes: { AUTH: 'user' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(postRows(main)).toHaveCount(POSTS_PAGE)
+      await expect(feedScopeOption(main, 'Wszystkie 165')).toHaveAttribute('aria-pressed', 'true')
+      await expect(feedScopeOption(main, 'Inwestycyjne 128')).toBeVisible()
+      // Both kinds left out of the default scope are in the screenshot's rows.
+      await expect(postRows(main).nth(4)).toContainText('za mało treści')
+      await expect(postRows(main).nth(7)).toContainText('nie inwestycyjny')
+      await freshnessLoaded(page)
+    },
+    clipToRow: POSTS_ALL_SHOWN_ROWS,
   },
   {
     name: 'view-posts-loading',
@@ -179,6 +208,9 @@ export const VIEWS: readonly View[] = [
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(main.getByText('Wczytywanie…', { exact: true })).toBeVisible()
+      // The switch has no counts until the list is there.
+      await expect(feedScopeOption(main, 'Inwestycyjne')).toBeDisabled()
+      await expect(feedScopeOption(main, 'Wszystkie')).toBeDisabled()
       await freshnessLoaded(page)
     },
   },
@@ -190,7 +222,7 @@ export const VIEWS: readonly View[] = [
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(main.getByRole('heading', { level: 2, name: 'Brak postów dla tych filtrów', exact: true })).toBeVisible()
-      await expect(main.getByRole('status')).toHaveText('Żaden post nie pasuje do filtra.')
+      await expect(feedScopeOption(main, 'Inwestycyjne 0')).toBeEnabled()
       await expect(filterChips(main).getByRole('button', { name: 'Usuń filtr: Cel: zzz', exact: true })).toBeVisible()
       await freshnessLoaded(page)
     },
@@ -205,7 +237,7 @@ export const VIEWS: readonly View[] = [
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
-      await expect(main.getByRole('status')).toHaveText(`Pasujące do filtra: ${ORLEN_BULLISH_POSTS}`)
+      await expect(feedScopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeEnabled()
       await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveCount(2)
       await freshnessLoaded(page)
       await waitForFonts(page)
@@ -480,6 +512,16 @@ function adminPartLink(name: string): (region: Locator) => Locator {
 }
 
 /**
+ * The option not chosen in the default switch of „Przełącznik zakresu”: the section's groups share their option names,
+ * so the group is found by its own name.
+ */
+function scopeOption(region: Locator): Locator {
+  return region
+    .getByRole('group', { name: 'Zakres postów', exact: true })
+    .getByRole('button', { name: 'Wszystkie 165', exact: true })
+}
+
+/**
  * A cell of a run's row in the runs table of „Tabela”, in its second column, which is in the frame at 375 px: the
  * pointer over it is over the row, and the frame does not scroll sideways to bring it into view.
  */
@@ -490,8 +532,8 @@ function runRowCell(region: Locator): Locator {
 }
 
 // The catalogue gives each control of a state its own accessible name within its region (no `nth`): the primary and the
-// plain button, the icon-only one, the link, the e-mail and search fields, the theme toggle and (below) the bar's link,
-// the admin panel's parts and a cell of a table's row.
+// plain button, the icon-only one, the link, the e-mail and search fields, the theme toggle and (below) the scope
+// switch's option, the bar's link, the admin panel's parts and a cell of a table's row.
 export const STATES: readonly State[] = [
   {
     name: 'state-przycisk-primary-hover',
@@ -585,6 +627,20 @@ export const STATES: readonly State[] = [
     control: (region) => region.getByRole('button', { name: 'Ciemny motyw', exact: true }),
     state: 'focus',
     pressedByTheme: true,
+  },
+  {
+    name: 'state-przelacznik-hover',
+    risk: 'hover niewybranej opcji przełącznika zakresu nie zmienia wyglądu',
+    region: 'Przełącznik zakresu',
+    control: scopeOption,
+    state: 'hover',
+  },
+  {
+    name: 'state-przelacznik-focus',
+    risk: 'pierścień fokusu niewybranej opcji przełącznika zakresu nie zmienia wyglądu',
+    region: 'Przełącznik zakresu',
+    control: scopeOption,
+    state: 'focus',
   },
   {
     name: 'state-filtry-przycisk-hover',
