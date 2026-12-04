@@ -158,7 +158,10 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	 * The one rule of {@link PostScope#INVESTMENT} on a row of {@link #FEED}: its latest {@code ok} assessment
 	 * is not the prefilter's ({@code :prefilter}) and its relevance is not {@code :irrelevant}
 	 * ({@code not_investment_related}; {@code IS DISTINCT FROM}, so an output without one stays in). The page's
-	 * condition and the count's filter alike.
+	 * condition and the count's filter alike. Another query (the catalogue of targets, a target's card, the
+	 * day's overview) reuses it, never a copy: it needs the lateral {@code latest} of {@link #FEED}
+	 * ({@code output} and {@code result_source} of the latest {@code ok} assessment) and binds
+	 * {@code :prefilter} and {@code :irrelevant} as {@link #findAssessedPage} does.
 	 */
 	String INVESTMENT = "(latest.result_source <> CAST(:prefilter AS text)"
 			+ " AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST(:irrelevant AS text))";

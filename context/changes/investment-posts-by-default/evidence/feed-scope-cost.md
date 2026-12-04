@@ -336,3 +336,8 @@ Planning Time: 4.813 ms
 Execution Time: 10289.177 ms
 ```
 
+## Uwaga z przeglądu implementacji (F1, dopisane ręcznie)
+
+- Pomiar nie obejmuje dawnej ścieżki z filtrem (`findMatching` przez Spring Data). Ona też liczyła zliczanie, ale pomijała je, gdy strona 0 miała mniej wierszy niż `size`. Rzadkie i bezowocne `q` kosztowało więc wtedy samą stronę. Liczby z filtrem wyżej nie mówią, ile S-52 dodało do wyszukiwania.
+- Zapytania mierzono z wartościami wpisanymi jako literały, czyli planem pierwszych wykonań. Plan ogólny, którego API może używać po pięciu wykonaniach, sprawdza na produkcji krok 3a runbooka S-52 w `context/deployment/deploy-plan.md`.
+- Ten plik generuje `FeedScopeCostProbe`: ponowne uruchomienie pomiaru nadpisze tę sekcję.

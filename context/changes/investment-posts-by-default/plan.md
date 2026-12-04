@@ -577,7 +577,7 @@ Brak migracji schematu i danych. Zmienia się domyślna odpowiedź `GET /api/pos
 
 #### Manual
 
-- [ ] 1.9 Decyzja właściciela przy koszcie domyślnego żądania ponad 300 ms przy 20 tys. postów (poniżej progu: nie dotyczy, z liczbą z pomiaru)
+- [x] 1.9 Decyzja właściciela przy koszcie domyślnego żądania ponad 300 ms przy 20 tys. postów (poniżej progu: nie dotyczy, z liczbą z pomiaru) — nie dotyczy: 149,3 ms przy 20 tys. postów (`evidence/feed-scope-cost.md`)
 
 ### Phase 2: Komponent przełącznika zakresu
 

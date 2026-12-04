@@ -188,6 +188,9 @@ async function load(target: number, conditions: PostFilter, within: PostScope, k
     if (after === 'top') {
       window.scrollTo({ top: 0 })
       header.value?.focus()
+    } else if (after === 'heading') {
+      // The button that started this load is gone with the result it stood in.
+      header.value?.focus()
     } else if (after === 'retry') {
       errorState.value?.focus()
     }

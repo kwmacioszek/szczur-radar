@@ -2650,7 +2650,51 @@ The API and the web deploy apart, from the same commit:
    ```
 
    The default request's time is the page's `Execution Time` plus the counts'. **At or under 300 ms** nothing is to be done; the time grows with the posts, so repeat this step when the count of assessed posts has doubled. **Above 300 ms:** plan the projection of the roadmap's parked item "Wydajność filtra feedu przy dużej liczbie postów" (`context/foundation/roadmap.md`, `## Parked`: `latest_ok_assessment_id` on `posts` or a table `post_targets`) as a change of its own, with these numbers and the evidence above as its reason. Nothing to roll back here: the list still works, only slower.
-4. **Record and close.** Comment on issue #184: the merge commit, the deployment IDs, the result of step 2, the count of assessed posts, both `Execution Time`s and their sum against 300 ms (the numbers and the plans' top nodes, no post content). Close #184 only after this verification.
+3a. **A filter, and the plan the API settles on.** The API sends these queries with parameters, and after five executions the JDBC driver may let Postgres keep one generic plan, in which the `IS NULL` checks of an absent filter are no longer folded away; step 3 shows only the plan for literals. In a new read-only transaction, force the generic plan and run the same two queries prepared, without a filter and with a quote filter on a common target (`orlen`); run each `EXPLAIN` three times and take the last `Execution Time`:
+
+   ```sql
+   BEGIN READ ONLY;
+   SET LOCAL plan_cache_mode = force_generic_plan;
+
+   -- $1 pattern, $2 kind, $3 direction, $4 the investment scope
+   PREPARE feed_page(text, text, text, boolean) AS
+     SELECT p.* FROM posts p CROSS JOIN LATERAL (SELECT a.output, a.result_source FROM assessments a
+         WHERE a.post_id = p.id AND a.status = 'ok' ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest
+       WHERE p.stage = 'assessed' AND ((CAST($1 AS text) IS NULL AND CAST($2 AS text) IS NULL
+         AND CAST($3 AS text) IS NULL)
+         OR EXISTS (SELECT 1 FROM jsonb_array_elements(latest.output -> 'targets') t
+           WHERE (CAST($1 AS text) IS NULL
+             OR t -> 'anchor' ->> 'quote' ILIKE CAST($1 AS text) ESCAPE '!')
+           AND (CAST($2 AS text) IS NULL OR t ->> 'kind' = CAST($2 AS text))
+           AND (CAST($3 AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST($3 AS text))))
+       AND (NOT CAST($4 AS boolean) OR (latest.result_source <> CAST('prefilter' AS text)
+         AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST('not_investment_related' AS text)))
+       ORDER BY p.published_at DESC, p.id DESC LIMIT 50 OFFSET 0;
+
+   PREPARE feed_counts(text, text, text) AS
+     SELECT count(*) FILTER (WHERE (latest.result_source <> CAST('prefilter' AS text)
+         AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST('not_investment_related' AS text))), count(*)
+       FROM posts p CROSS JOIN LATERAL (SELECT a.output, a.result_source FROM assessments a
+         WHERE a.post_id = p.id AND a.status = 'ok' ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest
+       WHERE p.stage = 'assessed' AND ((CAST($1 AS text) IS NULL AND CAST($2 AS text) IS NULL
+         AND CAST($3 AS text) IS NULL)
+         OR EXISTS (SELECT 1 FROM jsonb_array_elements(latest.output -> 'targets') t
+           WHERE (CAST($1 AS text) IS NULL
+             OR t -> 'anchor' ->> 'quote' ILIKE CAST($1 AS text) ESCAPE '!')
+           AND (CAST($2 AS text) IS NULL OR t ->> 'kind' = CAST($2 AS text))
+           AND (CAST($3 AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST($3 AS text))));
+
+   EXPLAIN (ANALYZE, BUFFERS) EXECUTE feed_page(NULL, NULL, NULL, true);
+   EXPLAIN (ANALYZE, BUFFERS) EXECUTE feed_counts(NULL, NULL, NULL);
+   EXPLAIN (ANALYZE, BUFFERS) EXECUTE feed_page('%orlen%', NULL, NULL, true);
+   EXPLAIN (ANALYZE, BUFFERS) EXECUTE feed_counts('%orlen%', NULL, NULL);
+
+   DEALLOCATE ALL;
+   ROLLBACK;
+   ```
+
+   The pair without a filter counts against 300 ms as in step 3; take the slower of step 3 and this step. The pair with the filter has no threshold of its own: it is evidence for the projection item. Before S-52 a filtered request ran the same join, and skipped the count only when its first page was short; that old path was not measured (`feed-scope-cost.md`, the note at its end). If the filtered pair takes over 1 s, say so in issue #184 as a reason for the projection.
+4. **Record and close.** Comment on issue #184: the merge commit, the deployment IDs, the result of step 2, the count of assessed posts, both `Execution Time`s of step 3 and their sum against 300 ms, and the four `Execution Time`s of step 3a (the numbers and the plans' top nodes, no post content). Close #184 only after this verification.
 
 ### Rollback
 

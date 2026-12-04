@@ -1069,6 +1069,20 @@ describe('FeedView', () => {
       expect(document.activeElement).toBe(wrapper.find('h1').element)
     })
 
+    it('gives the focus to the heading, not the page, when all the posts fail to load after "Pokaż wszystkie"', async () => {
+      vi.mocked(fetchPosts)
+        .mockResolvedValueOnce(scoped([], { investment: 0, all: 12 }))
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      const { wrapper } = await mountFeed('/posts', document.body)
+
+      await button(wrapper, 'Pokaż wszystkie').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('.posts [role="alert"] h2').text()).toBe('Nie udało się wczytać postów')
+      expect(window.scrollTo).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(wrapper.find('h1').element)
+    })
+
     it('says that there are no posts yet when neither scope has one', async () => {
       vi.mocked(fetchPosts).mockResolvedValue(scoped([], { investment: 0, all: 0 }))
       const { wrapper } = await mountFeed()
