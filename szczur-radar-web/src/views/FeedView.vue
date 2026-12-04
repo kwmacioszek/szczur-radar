@@ -105,7 +105,7 @@ const position = computed<PostPosition | null>(() => {
  * page (`page`), which loads as any page change does (the list stays); once it is on screen the address moves to its
  * first post (`next`) or its last one (`previous`). Any other navigation meanwhile drops it.
  */
-let crossing: { direction: StepDirection; id: string; page: number } | null = null
+let crossing: { direction: StepDirection; id: string; page: number; filter: PostFilter } | null = null
 /** The step whose page is loading: both steps are off, the pressed one busy. */
 const stepping = ref<StepDirection | null>(null)
 /** A step whose page failed, with the address it put back; it goes as soon as the address changes. */
@@ -114,9 +114,9 @@ const stepError = computed(() =>
   stepFailure.value !== null && stepFailure.value.path === route.fullPath ? stepFailure.value.direction : null,
 )
 
-/** The address still is the one the crossing step went to. */
+/** The address still is the one the crossing step went to: its post, its page and its filter. */
 function crossingCurrent(step: NonNullable<typeof crossing>): boolean {
-  return openPostId.value === step.id && page.value === step.page
+  return openPostId.value === step.id && page.value === step.page && sameFilter(filter.value, step.filter)
 }
 
 /** The list's query (its filter, and any other key) with the given page of the list. */
@@ -142,20 +142,37 @@ function step(direction: StepDirection): void {
     return
   }
   const target = direction === 'next' ? shownPage + 1 : shownPage - 1
-  crossing = { direction, id: openPostId.value!, page: target }
+  crossing = { direction, id: openPostId.value!, page: target, filter: filter.value }
   stepping.value = direction
   void router.replace({ name: 'post', params: { id: crossing.id }, query: queryWithPage(target) })
 }
 
-/** The crossing step's page is on screen: the address moves to its first or last post. False when there was none. */
+/**
+ * The crossing step's page is on screen: the address moves to the post next to the one the step started from. Posts may
+ * have come or gone since the page on screen was read (the nightly run adds a day of the newest), so that post may be on
+ * the new page too; when it is not, the step goes to the page's first post (`next`) or its last one (`previous`). When
+ * there is none to go to the panel stays on its post. `stepping` ends only after the address has moved, so the panel
+ * tells a step that stayed (`stepping` back to null with the same post) from one that moved. False when there was none.
+ */
 function completeCrossing(): boolean {
   const step = crossing
   if (step === null || !crossingCurrent(step) || shown.value?.page !== step.page) return false
   crossing = null
-  stepping.value = null
   const items = shown.value.result.items
-  const target = step.direction === 'next' ? items[0] : items.at(-1)
-  if (target) void router.replace({ name: 'post', params: { id: target.id }, query: route.query })
+  const from = items.findIndex((item) => item.id === step.id)
+  const target =
+    from >= 0
+      ? items[step.direction === 'next' ? from + 1 : from - 1]
+      : step.direction === 'next'
+        ? items[0]
+        : items.at(-1)
+  if (!target) {
+    stepping.value = null
+    return true
+  }
+  void router.replace({ name: 'post', params: { id: target.id }, query: route.query }).finally(() => {
+    stepping.value = null
+  })
   return true
 }
 
@@ -170,7 +187,6 @@ async function failCrossing(): Promise<boolean> {
   const step = crossing
   if (step === null || !crossingCurrent(step) || !shown.value) return false
   crossing = null
-  stepping.value = null
   loading.value = null
   const back = router.resolve({ name: 'post', params: { id: step.id }, query: queryWithPage(shown.value.page) })
   stepFailure.value = { direction: step.direction, path: back.fullPath }
@@ -179,6 +195,8 @@ async function failCrossing(): Promise<boolean> {
     await router.replace(back)
   } finally {
     restoringStep = false
+    // With the address back, so the panel sees the step's end together with its error.
+    stepping.value = null
   }
   return true
 }

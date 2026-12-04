@@ -245,7 +245,7 @@ export const VIEWS: readonly View[] = [
       await expect(dialog.getByRole('heading', { level: 2, name: 'Wpis użytkownika uzytkownik0', exact: true })).toBeFocused()
       await expect(dialog.getByRole('heading', { level: 3, name: 'Ocena', exact: true })).toBeVisible()
       await expect(dialog.getByRole('heading', { level: 4, name: 'CDR', exact: true })).toBeVisible()
-      await expect(dialog.getByText('1 z 120', { exact: true })).toBeVisible()
+      await expect(dialog.getByText('Post 1 z 120', { exact: true })).toBeVisible()
       await expect(dialog.getByRole('button', { name: 'Poprzedni post', exact: true })).toBeDisabled()
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(POSTS_PAGE)

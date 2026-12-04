@@ -696,6 +696,35 @@ describe('FeedView', () => {
         expect(router.currentRoute.value.fullPath).toBe('/posts/2')
       })
 
+      it('steps from the post it started at when new posts pushed that post onto the next page', async () => {
+        // A post came between the two reads (the nightly run): post 2 is now the first of page 2, not the last of page 1.
+        vi.mocked(fetchPosts)
+          .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
+          .mockResolvedValueOnce({ items: [post('2'), post('51')], page: 1, size: 50, total: 121 })
+        const { wrapper, router } = await mountFeed('/posts/2')
+
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts/51?page=1')
+        expect(panel(wrapper).attributes('data-stepping')).toBe('')
+      })
+
+      it('ends the step on the post shown when the new page has no post after the one it started at', async () => {
+        // Many posts came between the two reads: post 2 is now the last of page 2, its next post a page further.
+        vi.mocked(fetchPosts)
+          .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
+          .mockResolvedValueOnce({ items: [post('0'), post('2')], page: 1, size: 50, total: 170 })
+        const { wrapper, router } = await mountFeed('/posts/2')
+
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts/2?page=1')
+        expect(panel(wrapper).attributes('data-stepping')).toBe('')
+        expect(panel(wrapper).attributes('data-position')).toBe('52 z 170, true, true')
+      })
+
       it('ignores a second step while a step crosses the page’s edge', async () => {
         const next = deferred<Page<PostItem>>()
         vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
@@ -734,6 +763,26 @@ describe('FeedView', () => {
         expect(panel(wrapper).exists()).toBe(false)
         expect(wrapper.find('ol > li').text()).toContain('Wpis 51 o XTB')
         expect(fetchPosts).toHaveBeenCalledTimes(2)
+      })
+
+      it('drops the step when the filter changes while its page loads, at the same post and page', async () => {
+        const next = deferred<Page<PostItem>>()
+        vi.mocked(fetchPosts)
+          .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
+          .mockReturnValueOnce(next.promise)
+          .mockResolvedValueOnce({ items: [post('2'), post('51')], page: 1, size: 50, total: 80 })
+        const { wrapper, router } = await mountFeed('/posts/2')
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        // The address edited by hand: the same post and page, another filter.
+        await router.replace('/posts/2?page=1&direction=bullish')
+        await flushPromises()
+        next.resolve({ items: [post('51'), post('52')], page: 1, size: 50, total: 120 })
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts/2?page=1&direction=bullish')
+        expect(panel(wrapper).attributes('data-stepping')).toBe('')
       })
 
       it('keeps the list and its page after a step’s page fails, sends one request and puts the address back', async () => {

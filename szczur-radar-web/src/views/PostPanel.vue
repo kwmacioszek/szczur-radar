@@ -71,6 +71,8 @@ let openedId: string | null = null
 
 /** The step asked for by the bar whose post has not come yet: the next opening comes from it. */
 let pendingStep: StepDirection | null = null
+/** A step's post that opened while its step was still under way (its buttons off): the focus waits for its end. */
+let arrivedStep: StepDirection | null = null
 /** What the status region says: empty until a step, then the place and title of the post it came to. */
 const announcement = ref('')
 
@@ -88,6 +90,7 @@ function open(postToOpen: string): void {
   openedId = postToOpen
   const stepped = pendingStep
   pendingStep = null
+  arrivedStep = null
   announcement.value = ''
   const row = props.items.find((item) => item.id === postToOpen)
   if (!row) {
@@ -104,9 +107,17 @@ function open(postToOpen: string): void {
       panel.value?.focus()
       return
     }
-    if (!bar.value?.focusStep(stepped)) panel.value?.focus()
-    if (props.position) announcement.value = `Post ${props.position.number} z ${props.position.total}: ${postTitle(row)}`
+    if (props.stepping !== null) arrivedStep = stepped
+    else settleStep(stepped)
   })
+}
+
+/** A step has ended on the post shown: the focus on the pressed button (the title once it is off), and the announcement. */
+function settleStep(direction: StepDirection): void {
+  if (!bar.value?.focusStep(direction)) panel.value?.focus()
+  if (props.position && post.value) {
+    announcement.value = `Post ${props.position.number} z ${props.position.total}: ${postTitle(post.value)}`
+  }
 }
 
 /** The bar's step: FeedView changes the address, and the post it comes to opens as a step's. */
@@ -115,14 +126,37 @@ function step(direction: StepDirection): void {
   emit('step', direction)
 }
 
+// The end of a step that crossed the page's edge (FeedView ends it once the address has moved): the post it came to
+// takes its focus now that the buttons are on again; a step that found no post to go to (the list moved under it) stays
+// on the post shown, and the pressed button gets its focus back, as after a failed step (its error is already there).
+watch(
+  () => props.stepping,
+  (now) => {
+    if (now !== null) return
+    const failed = props.stepError
+    if (failed !== null) {
+      pendingStep = null
+      void nextTick(() => bar.value?.focusStep(failed))
+    } else if (arrivedStep !== null) {
+      const direction = arrivedStep
+      arrivedStep = null
+      void nextTick(() => settleStep(direction))
+    } else if (pendingStep !== null && postId.value === openedId) {
+      const direction = pendingStep
+      pendingStep = null
+      void nextTick(() => settleStep(direction))
+    }
+  },
+)
+
 // A step whose page failed: the panel stays on its post, and the focus goes back to the pressed button (it was busy, so
-// off, and lost the focus).
+// off, and lost the focus) once the step has ended (above, when the error comes first).
 watch(
   () => props.stepError,
   (direction) => {
     if (direction === null) return
     pendingStep = null
-    void nextTick(() => bar.value?.focusStep(direction))
+    if (props.stepping === null) void nextTick(() => bar.value?.focusStep(direction))
   },
 )
 

@@ -66,7 +66,10 @@ defineExpose({ focusStep })
   </p>
   <!-- Alone in the bar (no post yet), the buttons still stand at its right end. -->
   <div class="steps">
-    <span v-if="position" class="position">{{ position.number }} z {{ position.total }}</span>
+    <!-- "Post" for a screen reader walking the bar: the count alone would be numbers without a subject. -->
+    <span v-if="position" class="position"
+      ><span class="visually-hidden">Post </span>{{ position.number }} z {{ position.total }}</span
+    >
     <AppButton
       ref="previous"
       icon="i-chevron-left"

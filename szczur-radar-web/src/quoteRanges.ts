@@ -55,8 +55,9 @@ function normalizeWithOrigin(field: string): Normalized {
 
 /**
  * The range of the match of `length` units at `at` of the normalized field. A normalized quote starts and ends with
- * a character that is not white space, so the range starts and ends with the same characters in the original; its
- * end takes the whole of a surrogate pair, whose two units have their own origins.
+ * a character that is not white space, so the range starts and ends with the same characters in the original. Each
+ * unit of a surrogate pair has its own origin, so a quote that holds the whole pair marks it whole; one that ends or
+ * starts inside a pair (a lone surrogate, which D6's `contains` accepts as well) splits it at the mark's edge.
  */
 function rangeAt(field: Normalized, at: number, length: number): Range {
   return [field.origin[at], field.origin[at + length - 1] + 1]
