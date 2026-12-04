@@ -611,5 +611,5 @@ Brak migracji schematu i danych. Zmienia się domyślna odpowiedź `GET /api/pos
 
 #### Manual
 
-- [ ] 4.5 Właściciel akceptuje wygląd przełącznika i listy w obu zakresach w galerii zrzutów obok prototypów `posts` i `posts-all`
-- [ ] 4.6 Właściciel akceptuje edycję `ui-design.md` (linia statusu tylko dla czytnika, pusty zakres „Brak postów inwestycyjnych”, wiersz S-52 w tabeli testów)
+- [x] 4.5 Właściciel akceptuje wygląd przełącznika i listy w obu zakresach w galerii zrzutów obok prototypów `posts` i `posts-all` — zaakceptowane 2026-12-04 (galeria: https://claude.ai/artifact/SovzfcuasS8Taki6NiQZds)
+- [x] 4.6 Właściciel akceptuje edycję `ui-design.md` (linia statusu tylko dla czytnika, pusty zakres „Brak postów inwestycyjnych”, wiersz S-52 w tabeli testów) — zaakceptowane 2026-12-04
