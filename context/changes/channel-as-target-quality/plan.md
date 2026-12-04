@@ -535,5 +535,5 @@ Agent sprawdza CI, trasę, noc i część „Jakość ocen” w Railway PR env. 
 
 #### Manual
 
-- [ ] 4.5 Właściciel akceptuje format linii `channel 7d` i części kanału w `ASSESSMENT_QUALITY` (wiadomość z PR env i przykład z `NightSummaryTest`)
-- [ ] 4.6 Właściciel akceptuje wygląd i słowa trzeciej miary „Kanał jako cel” na karcie źródła (zrzut z PR env i bazowe zrzuty F-06)
+- [x] 4.5 Właściciel akceptuje format linii `channel 7d` i części kanału w `ASSESSMENT_QUALITY` (wiadomość z PR env i przykład z `NightSummaryTest`) — zaakceptowane przez właściciela 2026-12-04
+- [x] 4.6 Właściciel akceptuje wygląd i słowa trzeciej miary „Kanał jako cel” na karcie źródła (zrzut z PR env i bazowe zrzuty F-06) — zaakceptowane przez właściciela 2026-12-04
