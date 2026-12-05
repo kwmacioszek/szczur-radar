@@ -47,10 +47,12 @@
  * /api/admin/assessment-quality of posts/api/AssessmentQualityController.java, the window D-6…D:
  *       'data'   failed attempts: Wykop ok (2.6 % of 3134 attempts against 5 %), Reddit above its threshold (27.4 % of
  *                598 against 25 %); theses in another language: Wykop ok (0.3 % of 3476 against 2 %), Reddit above its
- *                threshold (31.0 % of 2857 against 30 %); the default,
- *       'few'    Wykop as in 'data', Reddit with 46 attempts and 120 theses: fewer than minAttempts and minTheses, neither
- *                threshold checked,
+ *                threshold (31.0 % of 2857 against 30 %); targets naming the channel: Wykop ok (0.1 % of 4100 against
+ *                1 %), Reddit ok (0.5 % of 2400 against 2 %); the default,
+ *       'few'    Wykop as in 'data', Reddit with 46 attempts, 120 theses and 230 targets: fewer than minAttempts,
+ *                minTheses and minTargets, no threshold checked,
  *       'nolang' as 'data', but the theses could not be read: every source's language is null,
+ *       'nochannel' as 'data', but the targets could not be read: every source's channel is null,
  *       'none'   the window and no source (no attempt in it),
  *       'error'  500.
  * FAILED (the failed posts, /api/admin/posts/failed; MODE 'empty' gives no post whatever FAILED says, 'loading' and 'error'
@@ -166,7 +168,7 @@ async (page, modes = {}) => {
     ACTIVATION: ['valid', 'invalid', 'policy', 'checking', 'sending', 'error', 'unavailable'],
     FRESHNESS: ['date', 'apart', 'wykop', 'none', 'error'],
     MISSING: ['gaps', 'none', 'error'],
-    QUALITY: ['data', 'few', 'nolang', 'none', 'error'],
+    QUALITY: ['data', 'few', 'nolang', 'nochannel', 'none', 'error'],
     FAILED: ['data', 'many'],
   }
   // An unknown key or value throws before any route is registered, so a typo never runs the default in silence.
@@ -538,23 +540,27 @@ async (page, modes = {}) => {
     { failureClass: 'schema_violation', count: 10 }, { failureClass: 'invalid_reference', count: 4 },
     { failureClass: 'fabricated_evidence', count: 62 }, { failureClass: 'domain_invariant_violation', count: 6 },
   ], thresholdPercent: 5, status: 'ok',
-  language: { theses: 3476, otherLanguage: 11, thresholdPercent: 2, status: 'ok' } }
+  language: { theses: 3476, otherLanguage: 11, thresholdPercent: 2, status: 'ok' },
+  channel: { targets: 4100, channelTargets: 4, thresholdPercent: 1, status: 'ok' } }
   const REDDIT_QUALITY = { source: 'reddit', attempts: 598, failed: 164, classes: [
     { failureClass: 'provider_error', count: 3 }, { failureClass: 'schema_violation', count: 80 },
     { failureClass: 'fabricated_evidence', count: 72 }, { failureClass: 'domain_invariant_violation', count: 9 },
   ], thresholdPercent: 25, status: 'above_threshold',
-  language: { theses: 2857, otherLanguage: 886, thresholdPercent: 30, status: 'above_threshold' } }
+  language: { theses: 2857, otherLanguage: 886, thresholdPercent: 30, status: 'above_threshold' },
+  channel: { targets: 2400, channelTargets: 11, thresholdPercent: 2, status: 'ok' } }
   const QUALITY_SOURCES = {
     data: [WYKOP_QUALITY, REDDIT_QUALITY],
     few: [WYKOP_QUALITY, { source: 'reddit', attempts: 46, failed: 7, classes: [
       { failureClass: 'schema_violation', count: 4 }, { failureClass: 'fabricated_evidence', count: 3 },
     ], thresholdPercent: 25, status: 'not_enough_data',
-    language: { theses: 120, otherLanguage: 21, thresholdPercent: 30, status: 'not_enough_data' } }],
+    language: { theses: 120, otherLanguage: 21, thresholdPercent: 30, status: 'not_enough_data' },
+    channel: { targets: 230, channelTargets: 2, thresholdPercent: 2, status: 'not_enough_data' } }],
     nolang: [WYKOP_QUALITY, REDDIT_QUALITY].map((source) => ({ ...source, language: null })),
+    nochannel: [WYKOP_QUALITY, REDDIT_QUALITY].map((source) => ({ ...source, channel: null })),
     none: [],
   }
   const assessmentQuality = () => ({ from: dMinus(6), to: today, windowDays: 7, minAttempts: 100, minTheses: 500,
-    sources: QUALITY_SOURCES[QUALITY] })
+    minTargets: 500, sources: QUALITY_SOURCES[QUALITY] })
   // The sources of /api/freshness by FRESHNESS, in the API's order.
   const WYKOP_UPDATE = { source: 'wykop', lastUpdatedAt: '2026-10-13T03:12:00Z' }
   const FRESHNESS_SOURCES = {

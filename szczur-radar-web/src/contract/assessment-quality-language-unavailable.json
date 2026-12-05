@@ -4,6 +4,7 @@
   "windowDays": 7,
   "minAttempts": 100,
   "minTheses": 500,
+  "minTargets": 500,
   "sources": [
     {
       "source": "wykop",
@@ -17,7 +18,13 @@
       ],
       "thresholdPercent": 5,
       "status": "ok",
-      "language": null
+      "language": null,
+      "channel": {
+        "targets": 120,
+        "channelTargets": 0,
+        "thresholdPercent": 1,
+        "status": "not_enough_data"
+      }
     },
     {
       "source": "reddit",
@@ -26,7 +33,13 @@
       "classes": [],
       "thresholdPercent": 25,
       "status": "not_enough_data",
-      "language": null
+      "language": null,
+      "channel": {
+        "targets": 0,
+        "channelTargets": 0,
+        "thresholdPercent": 2,
+        "status": "not_enough_data"
+      }
     }
   ]
 }

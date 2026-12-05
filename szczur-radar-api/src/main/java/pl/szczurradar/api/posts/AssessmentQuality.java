@@ -21,10 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pl.szczurradar.api.agents.assessor.validation.FailureClass;
 import pl.szczurradar.api.sources.Source;
+import pl.szczurradar.api.text.AnchorText;
 import pl.szczurradar.api.text.LanguageEvidence;
 
 /**
- * The quality of the assessments per source (FR-033), two measures over the same window of {@value #WINDOW_DAYS}
+ * The quality of the assessments per source (FR-033), three measures over the same window of {@value #WINDOW_DAYS}
  * calendar days, each against its own threshold of the source. Read only; nothing here is stored.
  *
  * <ul>
@@ -36,18 +37,23 @@ import pl.szczurradar.api.text.LanguageEvidence;
  *       of successful attempts with a model call ({@link AssessmentRepository#findModelStatements}) with evidence
  *       of another language than their post's ({@link LanguageEvidence}; a thesis without evidence is no
  *       violation), against {@link Source#otherLanguageThresholdPercent()}. Its own read, so a failure of one
- *       measure leaves the other one.
+ *       measure leaves the others.
+ *   <li>Channel as target (S-60, {@link #channelWindow}, {@link #channelCrossed}): the share of targets of
+ *       successful attempts with a model call ({@link AssessmentRepository#findModelTargets}) whose anchor names
+ *       their post's channel ({@link AnchorText#namesChannel}: the channel's tags are never a target,
+ *       contract-v2.md §6.4), against {@link Source#channelTargetThresholdPercent()}. Its own read too.
  *   <li>The window of day {@code D}: the calendar days {@code [D−6, D]} in the caller's zone, as
  *       {@code [start of D−6, start of D+1)} — a day may have 23 or 25 hours. The zone comes from the
  *       caller ({@code pipeline/PipelineRunService.ZONE}): {@code posts/} imports nothing from
  *       {@code pipeline/}.
- *   <li>The rule ({@link #status}), one for both: below the measure's minimum ({@value #MIN_ATTEMPTS} attempts,
- *       {@value #MIN_THESES} theses) → {@link QualityStatus#NOT_ENOUGH_DATA}; else a share strictly above the
- *       threshold → {@link QualityStatus#ABOVE_THRESHOLD} (in integers, {@code part × 100 > threshold × whole}:
- *       5.0 % at a threshold of 5 % is still {@link QualityStatus#OK}).
- *   <li>The crossing, one for both: a source above its threshold tonight that was not above it in the window
+ *   <li>The rule ({@link #status}), one for all three: below the measure's minimum ({@value #MIN_ATTEMPTS}
+ *       attempts, {@value #MIN_THESES} theses, {@value #MIN_TARGETS} targets) →
+ *       {@link QualityStatus#NOT_ENOUGH_DATA}; else a share strictly above the threshold →
+ *       {@link QualityStatus#ABOVE_THRESHOLD} (in integers, {@code part × 100 > threshold × whole}: 5.0 % at a
+ *       threshold of 5 % is still {@link QualityStatus#OK}).
+ *   <li>The crossing, one for all three: a source above its threshold tonight that was not above it in the window
  *       the previous night's summary saw, computed again from the data, with no stored state
- *       ({@link QualityCrossing}, {@link LanguageCrossing}: both windows of the source).
+ *       ({@link QualityCrossing}, {@link LanguageCrossing}, {@link ChannelCrossing}: both windows of the source).
  * </ul>
  */
 @Component
@@ -62,6 +68,9 @@ public class AssessmentQuality {
 	/** The fewest theses of a source in a window for its threshold of theses in another language to be checked. */
 	public static final int MIN_THESES = 500;
 
+	/** The fewest targets of a source in a window for its threshold of targets naming the channel to be checked. */
+	public static final int MIN_TARGETS = 500;
+
 	/** How long before this night's summary the previous night's was, give or take the nights' run times. */
 	private static final Duration PREVIOUS_NIGHT = Duration.ofHours(24);
 
@@ -71,7 +80,7 @@ public class AssessmentQuality {
 		this.assessments = assessments;
 	}
 
-	/** The first day of the window that ends on {@code to}: {@code to − 6}, the same for both measures. */
+	/** The first day of the window that ends on {@code to}: {@code to − 6}, the same for every measure. */
 	public static LocalDate windowFrom(LocalDate to) {
 		return to.minusDays(WINDOW_DAYS - 1);
 	}
@@ -141,6 +150,43 @@ public class AssessmentQuality {
 	}
 
 	/**
+	 * The channel window {@code [to − 6, to]} of calendar days in {@code zone}, the same days as {@link #window},
+	 * per source with a target in it.
+	 */
+	@Transactional(readOnly = true)
+	public ChannelWindow channelWindow(LocalDate to, ZoneId zone) {
+		LocalDate from = windowFrom(to);
+		return new ChannelWindow(from, to, channelsIn(startOf(from, zone), startOf(to.plusDays(1), zone)));
+	}
+
+	/**
+	 * The sources above their threshold of targets naming the channel in {@code tonight} that were not above it
+	 * the night before, with the night before as in {@link #crossed}.
+	 *
+	 * @param tonight the channel window of the night's calendar day ({@link ChannelWindow#to()}) in {@code zone}
+	 * @param now the caller's clock
+	 * @param zone the calendar's zone
+	 * @return the sources that crossed, each with what the night before saw of it, in {@link Source} order
+	 */
+	@Transactional(readOnly = true)
+	public List<ChannelCrossing> channelCrossed(ChannelWindow tonight, Instant now, ZoneId zone) {
+		LocalDate night = tonight.to();
+		List<SourceChannel> before = channelsIn(startOf(night.minusDays(WINDOW_DAYS), zone),
+				nightBeforeUntil(night, now, zone));
+		return channelCrossed(tonight.sources(), before);
+	}
+
+	/**
+	 * The targets of {@code [from, until)} counted per source as they are read, none of them held, as
+	 * {@link #languagesIn}; in the caller's transaction or one of its own.
+	 */
+	private List<SourceChannel> channelsIn(Instant from, Instant until) {
+		try (Stream<PostTarget> targets = assessments.findModelTargets(from, until)) {
+			return channels(targets);
+		}
+	}
+
+	/**
 	 * {@code part} of {@code whole} in percent with one decimal, half up, a dot and a percent sign, e.g.
 	 * {@code 2.6%} for 258 of 10 000: the one way a share of the quality window is written.
 	 */
@@ -161,7 +207,7 @@ public class AssessmentQuality {
 
 	/**
 	 * The state of a measure's window with {@code part} of {@code whole} at {@code thresholdPercent}, checked from
-	 * {@code minimum} on: the one rule of both measures.
+	 * {@code minimum} on: the one rule of every measure.
 	 */
 	static QualityStatus status(long whole, long part, int thresholdPercent, int minimum) {
 		if (whole < minimum) {
@@ -221,6 +267,28 @@ public class AssessmentQuality {
 	}
 
 	/**
+	 * {@code targets} counted per source, in {@link Source} order: a target names the channel when
+	 * {@link AnchorText#namesChannel} finds its anchor equal to its post's channel; any other anchor does not.
+	 */
+	static List<SourceChannel> channels(Stream<PostTarget> targets) {
+		Map<Source, Long> all = new EnumMap<>(Source.class);
+		Map<Source, Long> naming = new EnumMap<>(Source.class);
+		targets.forEach(target -> {
+			all.merge(target.source(), 1L, Long::sum);
+			boolean namesChannel = AnchorText.namesChannel(target.quote(), target.channel());
+			naming.merge(target.source(), namesChannel ? 1L : 0L, Long::sum);
+		});
+		List<SourceChannel> sources = new ArrayList<>();
+		all.forEach((source, total) -> {
+			long channelTargets = naming.get(source);
+			int threshold = source.channelTargetThresholdPercent();
+			sources.add(new SourceChannel(source, total, channelTargets, threshold,
+					status(total, channelTargets, threshold, MIN_TARGETS)));
+		});
+		return sources;
+	}
+
+	/**
 	 * The sources of {@code tonight} above their threshold that are not above it in {@code before}, each with
 	 * its row of {@code before} ({@code null} without one).
 	 */
@@ -233,7 +301,12 @@ public class AssessmentQuality {
 		return crossed(tonight, before, SourceLanguage::source, SourceLanguage::status, LanguageCrossing::new);
 	}
 
-	/** The one crossing rule of both measures, over their rows. */
+	/** {@link #crossed(List, List)} of the channel measure. */
+	static List<ChannelCrossing> channelCrossed(List<SourceChannel> tonight, List<SourceChannel> before) {
+		return crossed(tonight, before, SourceChannel::source, SourceChannel::status, ChannelCrossing::new);
+	}
+
+	/** The one crossing rule of every measure, over their rows. */
 	private static <R, C> List<C> crossed(List<R> tonight, List<R> before, Function<R, Source> source,
 			Function<R, QualityStatus> status, BiFunction<R, @Nullable R, C> crossing) {
 		List<C> crossed = new ArrayList<>();

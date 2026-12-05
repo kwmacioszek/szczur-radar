@@ -19,11 +19,14 @@ import pl.szczurradar.api.pipeline.NightSummary.SourceLine;
 import pl.szczurradar.api.pipeline.run.RunKind;
 import pl.szczurradar.api.pipeline.run.RunStatus;
 import pl.szczurradar.api.pipeline.run.SourceFetchStatus;
+import pl.szczurradar.api.posts.ChannelCrossing;
+import pl.szczurradar.api.posts.ChannelWindow;
 import pl.szczurradar.api.posts.LanguageCrossing;
 import pl.szczurradar.api.posts.LanguageWindow;
 import pl.szczurradar.api.posts.QualityCrossing;
 import pl.szczurradar.api.posts.QualityStatus;
 import pl.szczurradar.api.posts.QualityWindow;
+import pl.szczurradar.api.posts.SourceChannel;
 import pl.szczurradar.api.posts.SourceLanguage;
 import pl.szczurradar.api.posts.SourceQuality;
 import pl.szczurradar.api.sources.Source;
@@ -32,10 +35,10 @@ import pl.szczurradar.api.sources.Source;
  * The text of the night's summary ({@link Night#text()}) from prepared inputs: production's night of
  * 2026-11-11 (the docs' example), the sources in {@link Source} order whatever order they come in, a run
  * still running, a source that failed (its error cut) or gave no post, a source without a result, no range
- * run, {@code none} outside the night, which run the alert names, the quality lines and the language lines
- * (S-36) in each state, each measure's line {@code unavailable} next to the other's lines, the
- * {@code ASSESSMENT_QUALITY} detail with either measure and both, and the whole within ntfy's bytes. What the inputs are built from is
- * {@code NightSummaryIT}.
+ * run, {@code none} outside the night, which run the alert names, the quality lines, the language lines
+ * (S-36) and the channel lines (S-60) in each state and in that order, each measure's line {@code unavailable}
+ * next to the others' lines, the {@code ASSESSMENT_QUALITY} detail with each measure alone and all three, and the
+ * whole within ntfy's bytes. What the inputs are built from is {@code NightSummaryIT}.
  */
 class NightSummaryTest {
 
@@ -51,9 +54,15 @@ class NightSummaryTest {
 	private static final LanguageWindow NO_LANGUAGE = new LanguageWindow(LocalDate.of(2026, 11, 2),
 			LocalDate.of(2026, 11, 8), List.of());
 
+	/** A channel window without a target: no channel line. */
+	private static final ChannelWindow NO_CHANNEL = new ChannelWindow(LocalDate.of(2026, 11, 2),
+			LocalDate.of(2026, 11, 8), List.of());
+
 	/**
 	 * Production's night of 2026-11-11, the example of the class comment and the docs; its language lines carry
-	 * production's theses of the window that ended a day later (2026-11-06…2026-11-12, S-36's evidence).
+	 * production's theses of the window that ended a day later (2026-11-06…2026-11-12, S-36's evidence), its
+	 * channel lines production's targets of the window 2026-11-05…2026-11-11 (S-60's evidence, the highest share
+	 * of both sources).
 	 */
 	@Test
 	void productionsNightOfTheEleventh() {
@@ -78,6 +87,10 @@ class NightSummaryTest {
 				new LanguageWindow(LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 11),
 						List.of(new SourceLanguage(Source.WYKOP, 3476, 10, 2, QualityStatus.OK),
 								new SourceLanguage(Source.REDDIT, 2857, 460, 30, QualityStatus.OK))),
+				List.of(), null,
+				new ChannelWindow(LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 11),
+						List.of(new SourceChannel(Source.WYKOP, 3636, 9, 1, QualityStatus.OK),
+								new SourceChannel(Source.REDDIT, 2435, 14, 2, QualityStatus.OK))),
 				List.of(), null);
 
 		assertThat(night.text()).isEqualTo("""
@@ -88,6 +101,8 @@ class NightSummaryTest {
 				reddit quality 7d (2026-11-05…2026-11-11): failed 16.9% of 598 attempts (schema_violation 7.7%, fabricated_evidence 7.7%, domain_invariant_violation 1.5%); threshold 25%
 				wykop language 7d (2026-11-05…2026-11-11): other language 0.3% of 3476 theses; threshold 2%
 				reddit language 7d (2026-11-05…2026-11-11): other language 16.1% of 2857 theses; threshold 30%
+				wykop channel 7d (2026-11-05…2026-11-11): channel as target 0.2% of 3636 targets; threshold 1%
+				reddit channel 7d (2026-11-05…2026-11-11): channel as target 0.6% of 2435 targets; threshold 2%
 				Dead in admin runs since the previous night: none
 				/admin""");
 		assertThat(night.alertRunId()).as("the range run").isEqualTo(RANGE);
@@ -177,7 +192,8 @@ class NightSummaryTest {
 	void aRunStillRunningShowsItsStatusAndTheErrorsAndSkippedAreTheRunsSums() {
 		Night night = new Night(LocalDate.of(2026, 11, 8), LocalDate.of(2026, 11, 6), LocalDate.of(2026, 11, 7),
 				List.of(new Run(RETRY, RunKind.RETRY, RunStatus.PARTIAL), new Run(RANGE, RunKind.RANGE, RunStatus.RUNNING)),
-				2, 3, List.of(), Map.of(), NO_QUALITY, List.of(), null, NO_LANGUAGE, List.of(), null);
+				2, 3, List.of(), Map.of(), NO_QUALITY, List.of(), null, NO_LANGUAGE, List.of(), null, NO_CHANNEL,
+				List.of(), null);
 
 		assertThat(night.text()).startsWith(
 				"Night 2026-11-08 (range 2026-11-06…2026-11-07): retry partial, range running; errors 2, skipped 3\n");
@@ -206,7 +222,7 @@ class NightSummaryTest {
 		Night night = new Night(LocalDate.of(2026, 11, 8), null, null,
 				List.of(new Run(RETRY, RunKind.RETRY, RunStatus.SUCCEEDED)), 0, 0,
 				List.of(new SourceLine(Source.WYKOP, null, 0, 0, null, 0, 4, 4, 0, 0, 400, 100, 40)), Map.of(), NO_QUALITY,
-				List.of(), null, NO_LANGUAGE, List.of(), null);
+				List.of(), null, NO_LANGUAGE, List.of(), null, NO_CHANNEL, List.of(), null);
 
 		assertThat(night.text()).isEqualTo("""
 				Night 2026-11-08: retry succeeded; errors 0, skipped 0
@@ -220,7 +236,8 @@ class NightSummaryTest {
 	void theDeadPostsOfTheAdminsRunsAreListedPerSourceInSourceOrder() {
 		Night night = new Night(LocalDate.of(2026, 11, 8), LocalDate.of(2026, 11, 6), LocalDate.of(2026, 11, 7),
 				List.of(new Run(RANGE, RunKind.RANGE, RunStatus.SUCCEEDED)), 0, 0, List.of(),
-				Map.of(Source.REDDIT, 2L, Source.WYKOP, 1L), NO_QUALITY, List.of(), null, NO_LANGUAGE, List.of(), null);
+				Map.of(Source.REDDIT, 2L, Source.WYKOP, 1L), NO_QUALITY, List.of(), null, NO_LANGUAGE, List.of(), null,
+				NO_CHANNEL, List.of(), null);
 
 		assertThat(night.text()).contains("\nDead in admin runs since the previous night: wykop 1, reddit 2\n/admin");
 	}
@@ -231,7 +248,8 @@ class NightSummaryTest {
 		Night night = new Night(LocalDate.of(2026, 11, 8), LocalDate.of(2026, 11, 6), LocalDate.of(2026, 11, 7),
 				List.of(new Run(RANGE, RunKind.RANGE, RunStatus.SUCCEEDED)), 0, 0,
 				List.of(new SourceLine(Source.WYKOP, SourceFetchStatus.SUCCEEDED, 5, 0, null, 5, 0, 5, 0, 0, 50, 0, 5)),
-				Map.of(), NO_QUALITY, List.of(), "QueryTimeoutException", NO_LANGUAGE, List.of(), null);
+				Map.of(), NO_QUALITY, List.of(), "QueryTimeoutException", NO_LANGUAGE, List.of(), null, NO_CHANNEL,
+				List.of(), null);
 
 		assertThat(night.text()).isEqualTo("""
 				Night 2026-11-08 (range 2026-11-06…2026-11-07): range succeeded; errors 0, skipped 0
@@ -245,7 +263,7 @@ class NightSummaryTest {
 			.isThrownBy(() -> new Night(night.date(), null, null, night.runs(), 0, 0, List.of(), Map.of(),
 					new QualityWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
 							List.of(new SourceQuality(Source.WYKOP, 1, 0, Map.of(), 5, QualityStatus.NOT_ENOUGH_DATA))),
-					List.of(), "QueryTimeoutException", NO_LANGUAGE, List.of(), null));
+					List.of(), "QueryTimeoutException", NO_LANGUAGE, List.of(), null, NO_CHANNEL, List.of(), null));
 	}
 
 	/**
@@ -287,7 +305,8 @@ class NightSummaryTest {
 				List.of(wykop, new SourceQuality(Source.REDDIT, 46, 0, Map.of(), 25, QualityStatus.NOT_ENOUGH_DATA)));
 		Night night = new Night(LocalDate.of(2026, 11, 8), LocalDate.of(2026, 11, 6), LocalDate.of(2026, 11, 7),
 				List.of(new Run(RANGE, RunKind.RANGE, RunStatus.SUCCEEDED)), 0, 0, List.of(), Map.of(), quality,
-				List.of(new QualityCrossing(wykop, null)), null, NO_LANGUAGE, List.of(), "QueryTimeoutException");
+				List.of(new QualityCrossing(wykop, null)), null, NO_LANGUAGE, List.of(), "QueryTimeoutException",
+				NO_CHANNEL, List.of(), null);
 
 		assertThat(night.text()).isEqualTo("""
 				Night 2026-11-08 (range 2026-11-06…2026-11-07): range succeeded; errors 0, skipped 0
@@ -305,7 +324,7 @@ class NightSummaryTest {
 					List.of(), null, NO_LANGUAGE,
 					List.of(new LanguageCrossing(new SourceLanguage(Source.WYKOP, 600, 60, 2,
 							QualityStatus.ABOVE_THRESHOLD), null)),
-					"QueryTimeoutException"));
+					"QueryTimeoutException", NO_CHANNEL, List.of(), null));
 	}
 
 	/** Only the language measure crossed: its parts in {@link Source} order, each with its night before. */
@@ -348,9 +367,130 @@ class NightSummaryTest {
 	}
 
 	/**
-	 * Every source failing with the longest error, the largest counters, a quality line with every failure
-	 * class and a language line above the threshold for each; its alert with every source of both measures.
+	 * The channel lines after every language line, in {@link Source} order, in each state: Wykop above its
+	 * threshold, Reddit with too few targets (the scenarios' days); a share equal to the threshold is not above.
 	 */
+	@Test
+	void theChannelLinesComeAfterTheLanguageLinesInEachState() {
+		QualityWindow quality = new QualityWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+				List.of(new SourceQuality(Source.WYKOP, 200, 0, Map.of(), 5, QualityStatus.OK)));
+		LanguageWindow language = new LanguageWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+				List.of(new SourceLanguage(Source.REDDIT, 46, 20, 30, QualityStatus.NOT_ENOUGH_DATA)));
+		ChannelWindow channel = new ChannelWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+				List.of(new SourceChannel(Source.WYKOP, 600, 7, 1, QualityStatus.ABOVE_THRESHOLD),
+						new SourceChannel(Source.REDDIT, 96, 3, 2, QualityStatus.NOT_ENOUGH_DATA)));
+
+		Night night = night(List.of(new SourceLine(Source.WYKOP, SourceFetchStatus.SUCCEEDED, 5, 0, null, 2, 0, 1, 1,
+				0, 10, 0, 1)), Map.of(), quality, List.of(), language, List.of(), channel, List.of());
+
+		assertThat(night.text()).isEqualTo("""
+				Night 2026-11-08 (range 2026-11-06…2026-11-07): retry partial, range partial; errors 0, skipped 0
+				wykop: fetched 5, skipped 0, new 2, leftovers 0; assessed 1, failed 1, dead 0; tokens in 10 (cached 0), out 1
+				wykop quality 7d (2026-11-02…2026-11-08): failed 0.0% of 200 attempts; threshold 5%
+				reddit language 7d (2026-11-02…2026-11-08): 46 theses, fewer than 500, threshold not checked
+				wykop channel 7d (2026-11-02…2026-11-08): channel as target 1.2% of 600 targets; threshold 1%; ABOVE THRESHOLD
+				reddit channel 7d (2026-11-02…2026-11-08): 96 targets, fewer than 500, threshold not checked
+				Dead in admin runs since the previous night: none
+				/admin""");
+		assertThat(night.qualityAlert()).as("nothing crossed: staying above raises nothing").isEmpty();
+		assertThat(NightSummary.channelLine(new SourceChannel(Source.REDDIT, 1000, 20, 2, QualityStatus.OK), channel))
+			.isEqualTo("reddit channel 7d (2026-11-02…2026-11-08): channel as target 2.0% of 1000 targets; threshold 2%");
+		assertThat(NightSummary.channelLine(new SourceChannel(Source.WYKOP, 500, 0, 1, QualityStatus.OK), channel))
+			.isEqualTo("wykop channel 7d (2026-11-02…2026-11-08): channel as target 0.0% of 500 targets; threshold 1%");
+	}
+
+	/**
+	 * The targets could not be read: one line in place of the channel lines, after the quality and language lines
+	 * as they are, and another measure's alarm stays.
+	 */
+	@Test
+	void anUnavailableChannelWindowIsOneLineNextToTheOtherMeasuresLines() {
+		QualityWindow quality = new QualityWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+				List.of(new SourceQuality(Source.WYKOP, 200, 0, Map.of(), 5, QualityStatus.OK)));
+		SourceLanguage wykop = new SourceLanguage(Source.WYKOP, 520, 20, 2, QualityStatus.ABOVE_THRESHOLD);
+		LanguageWindow language = new LanguageWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+				List.of(wykop));
+		Night night = new Night(LocalDate.of(2026, 11, 8), LocalDate.of(2026, 11, 6), LocalDate.of(2026, 11, 7),
+				List.of(new Run(RANGE, RunKind.RANGE, RunStatus.SUCCEEDED)), 0, 0, List.of(), Map.of(), quality,
+				List.of(), null, language, List.of(new LanguageCrossing(wykop, null)), null, NO_CHANNEL, List.of(),
+				"QueryTimeoutException");
+
+		assertThat(night.text()).isEqualTo("""
+				Night 2026-11-08 (range 2026-11-06…2026-11-07): range succeeded; errors 0, skipped 0
+				wykop quality 7d (2026-11-02…2026-11-08): failed 0.0% of 200 attempts; threshold 5%
+				wykop language 7d (2026-11-02…2026-11-08): other language 3.8% of 520 theses; threshold 2%; ABOVE THRESHOLD
+				channel 7d (2026-11-02…2026-11-08): unavailable (QueryTimeoutException)
+				Dead in admin runs since the previous night: none
+				/admin""");
+		assertThat(night.qualityAlert()).as("the language's alarm stays").contains("wykop: other language 3.8% of 520"
+				+ " theses in 7 days (2026-11-02…2026-11-08), above its threshold 2% (the day before: 0 theses, fewer"
+				+ " than 500); /admin");
+		assertThatIllegalArgumentException()
+			.as("an unavailable channel window has nothing to show")
+			.isThrownBy(() -> new Night(night.date(), null, null, night.runs(), 0, 0, List.of(), Map.of(), NO_QUALITY,
+					List.of(), null, NO_LANGUAGE, List.of(), null, NO_CHANNEL,
+					List.of(new ChannelCrossing(new SourceChannel(Source.WYKOP, 600, 7, 1,
+							QualityStatus.ABOVE_THRESHOLD), null)),
+					"QueryTimeoutException"));
+		assertThatIllegalArgumentException()
+			.as("nor a source")
+			.isThrownBy(() -> new Night(night.date(), null, null, night.runs(), 0, 0, List.of(), Map.of(), NO_QUALITY,
+					List.of(), null, NO_LANGUAGE, List.of(), null,
+					new ChannelWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+							List.of(new SourceChannel(Source.WYKOP, 1, 0, 1, QualityStatus.NOT_ENOUGH_DATA))),
+					List.of(), "QueryTimeoutException"));
+	}
+
+	/** Only the channel measure crossed: its parts in {@link Source} order, each with its night before. */
+	@Test
+	void theQualityAlertWithOnlyTheChannelMeasureCrossing() {
+		SourceChannel wykop = new SourceChannel(Source.WYKOP, 600, 7, 1, QualityStatus.ABOVE_THRESHOLD);
+		SourceChannel reddit = new SourceChannel(Source.REDDIT, 700, 21, 2, QualityStatus.ABOVE_THRESHOLD);
+		ChannelWindow channel = new ChannelWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+				List.of(wykop, reddit));
+
+		Night night = night(List.of(), Map.of(), NO_QUALITY, List.of(), NO_LANGUAGE, List.of(), channel,
+				List.of(new ChannelCrossing(wykop, new SourceChannel(Source.WYKOP, 580, 3, 1, QualityStatus.OK)),
+						new ChannelCrossing(reddit,
+								new SourceChannel(Source.REDDIT, 498, 20, 2, QualityStatus.NOT_ENOUGH_DATA))));
+
+		assertThat(night.qualityAlert()).contains("wykop: channel as target 1.2% of 600 targets in 7 days"
+				+ " (2026-11-02…2026-11-08), above its threshold 1% (the day before: 0.5% of 580 targets);"
+				+ " reddit: channel as target 3.0% of 700 targets in 7 days (2026-11-02…2026-11-08), above its"
+				+ " threshold 2% (the day before: 498 targets, fewer than 500); /admin");
+	}
+
+	/** The three measures crossed: the failed attempts' parts first, then the language's, then the channel's. */
+	@Test
+	void theQualityAlertWithTheThreeMeasuresCrossingListsThemInOrder() {
+		SourceQuality reddit = new SourceQuality(Source.REDDIT, 100, 30, Map.of(FailureClass.SCHEMA_VIOLATION, 30L), 25,
+				QualityStatus.ABOVE_THRESHOLD);
+		SourceLanguage wykop = new SourceLanguage(Source.WYKOP, 520, 20, 2, QualityStatus.ABOVE_THRESHOLD);
+		SourceChannel wykopChannel = new SourceChannel(Source.WYKOP, 600, 7, 1, QualityStatus.ABOVE_THRESHOLD);
+		QualityWindow quality = new QualityWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+				List.of(reddit));
+		LanguageWindow language = new LanguageWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+				List.of(wykop));
+		ChannelWindow channel = new ChannelWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8),
+				List.of(wykopChannel));
+
+		Night night = night(List.of(), Map.of(), quality, List.of(new QualityCrossing(reddit, null)), language,
+				List.of(new LanguageCrossing(wykop, null)), channel, List.of(new ChannelCrossing(wykopChannel, null)));
+
+		assertThat(night.qualityAlert()).contains("reddit: failed 30.0% of 100 attempts in 7 days"
+				+ " (2026-11-02…2026-11-08), above its threshold 25% (the day before: 0 attempts, fewer than 100)"
+				+ " (schema_violation 30.0%); wykop: other language 3.8% of 520 theses in 7 days"
+				+ " (2026-11-02…2026-11-08), above its threshold 2% (the day before: 0 theses, fewer than 500);"
+				+ " wykop: channel as target 1.2% of 600 targets in 7 days (2026-11-02…2026-11-08), above its threshold"
+				+ " 1% (the day before: 0 targets, fewer than 500); /admin");
+	}
+
+	/**
+	 * Every source failing with the longest error, the largest counters, a quality line with every failure
+	 * class, a language line and a channel line above the threshold for each; its alert with every source of the
+	 * three measures.
+	 */
+
 	@Test
 	void everySourceFailingWithTheLongestErrorOfFourByteCharactersStaysWithinNtfysBytes() {
 		String error = "🚀".repeat(NightSummary.MAX_SOURCE_ERROR);
@@ -385,7 +525,18 @@ class NightSummaryTest {
 					tonight.thresholdPercent(), QualityStatus.OK)))
 			.toList();
 
-		Night night = night(sources, dead, quality, crossed, language, languageCrossed);
+		List<SourceChannel> channels = List.of(Source.values())
+			.stream()
+			.map(source -> new SourceChannel(source, Long.MAX_VALUE, Long.MAX_VALUE / 8 * 7,
+					source.channelTargetThresholdPercent(), QualityStatus.ABOVE_THRESHOLD))
+			.toList();
+		ChannelWindow channel = new ChannelWindow(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8), channels);
+		List<ChannelCrossing> channelCrossed = channels.stream()
+			.map(tonight -> new ChannelCrossing(tonight, new SourceChannel(tonight.source(), Long.MAX_VALUE, 0,
+					tonight.thresholdPercent(), QualityStatus.OK)))
+			.toList();
+
+		Night night = night(sources, dead, quality, crossed, language, languageCrossed, channel, channelCrossed);
 		String text = night.text();
 
 		assertThat(text.getBytes(StandardCharsets.UTF_8).length).isLessThanOrEqualTo(NightSummary.MAX_BYTES);
@@ -394,9 +545,11 @@ class NightSummaryTest {
 			.hasSize(Source.values().length);
 		assertThat(text.lines().filter(line -> line.contains(" language 7d ") && line.endsWith("; ABOVE THRESHOLD")))
 			.hasSize(Source.values().length);
+		assertThat(text.lines().filter(line -> line.contains(" channel 7d ") && line.endsWith("; ABOVE THRESHOLD")))
+			.hasSize(Source.values().length);
 		String alert = night.qualityAlert().orElseThrow();
 		assertThat(alert.getBytes(StandardCharsets.UTF_8).length).isLessThanOrEqualTo(NightSummary.MAX_BYTES);
-		assertThat(alert).endsWith("; /admin").contains(" theses in 7 days ");
+		assertThat(alert).endsWith("; /admin").contains(" theses in 7 days ").contains(" targets in 7 days ");
 	}
 
 	private static Night night(List<SourceLine> sources) {
@@ -410,9 +563,16 @@ class NightSummaryTest {
 
 	private static Night night(List<SourceLine> sources, Map<Source, Long> deadInAdminRuns, QualityWindow quality,
 			List<QualityCrossing> crossed, LanguageWindow language, List<LanguageCrossing> languageCrossed) {
+		return night(sources, deadInAdminRuns, quality, crossed, language, languageCrossed, NO_CHANNEL, List.of());
+	}
+
+	private static Night night(List<SourceLine> sources, Map<Source, Long> deadInAdminRuns, QualityWindow quality,
+			List<QualityCrossing> crossed, LanguageWindow language, List<LanguageCrossing> languageCrossed,
+			ChannelWindow channel, List<ChannelCrossing> channelCrossed) {
 		return new Night(LocalDate.of(2026, 11, 8), LocalDate.of(2026, 11, 6), LocalDate.of(2026, 11, 7),
 				List.of(new Run(RETRY, RunKind.RETRY, RunStatus.PARTIAL), new Run(RANGE, RunKind.RANGE, RunStatus.PARTIAL)),
-				0, 0, sources, deadInAdminRuns, quality, crossed, null, language, languageCrossed, null);
+				0, 0, sources, deadInAdminRuns, quality, crossed, null, language, languageCrossed, null, channel,
+				channelCrossed, null);
 	}
 
 }

@@ -2479,6 +2479,66 @@ A PR changing `Source.otherLanguageThresholdPercent()` (its javadoc names the ev
 
 A revert of PR #169 must carry a migration `V17` dropping `NOT NULL` from `posts.language` (the old code does not set it; above); the column itself stays (fix-forward). To silence only the language part of the alarm, there is no switch: raise the source's threshold in a PR.
 
+## S-60: jakość ocen per źródło — kanał jako cel (channel-as-target-quality)
+
+**Status:** delivered by PR #206; production verification and closure in issue #192.
+
+Change: `channel-as-target-quality` (its folder moves to `context/archive/` when the change is archived). The contract's rule "the channel's tags are never a target" (`contract-v2.md` §6.4) had only the prompt to keep it, and the views that group by target (FR-037–FR-039) would count `gielda` or `stocks` as an asset after a model change. S-60 adds the third measure of FR-033 next to S-35's and S-36's, per source, in the same 7-day window and through the same channel. PRD: the S-60 clarification under FR-033 (comparing with the channel also strips one leading `r/`); FR-011a unchanged. No migration, no new variable, no new service, no new event, no change to the cron's script or exit codes.
+
+### What changes for the operator
+
+- **The measure.** The share of targets (`output -> 'targets' -> i -> 'anchor' ->> 'quote'`) of successful attempts with a model call (`status = ok`, `result_source = model`) over the last 7 Warsaw calendar days `[D−6, D]` whose anchor names their post's channel (`posts.channel`: Wykop's tag `gielda`, a subreddit such as `stocks`). `text/AnchorText.namesChannel` normalises both sides as FR-011a does (the contract's white space collapsed and trimmed, lower case under `Locale.ROOT`, leading `#` off), then takes one leading `r/` or `/r/` off the anchor and compares the whole strings: `#gielda`, `Gielda`, `r/stocks`, `Stocks` name the channel; `giełda`, `#gielda.`, `gieldowe`, `value investing` (on `ValueInvesting`) do not. `posts/AssessmentQuality.channelWindow` reads the targets with one query by `assessed_at` (`AssessmentRepository.findModelTargets`, index `ix_assessments_assessed_at`) and counts them in Java.
+- **The thresholds.** One per source, a constant next to the source (`Source.channelTargetThresholdPercent()`): **Wykop 1 %**, **Reddit 2 %**, from production data (`context/changes/channel-as-target-quality/evidence/README.md`: on `openai/gpt-6-luna` with prompt `v2.5` Wykop's 7-day windows 0.00–0.25 %, Reddit's 0.23–0.58 %, zero windows above and zero alarms on the whole history; cheaper models on Wykop's recordings 1.6–2.7 %). The same rule as S-35 and S-36: strictly above is above; with **fewer than 500 targets** in the window the threshold is not checked.
+- **The night's summary** (`NIGHT_SUMMARY`) gets one line per source with a target in the window, after **every** `language 7d` line and before "Dead in admin runs…", e.g. (production's targets of the window 2026-11-05…2026-11-11, the highest share of both sources):
+
+  ```text
+  wykop channel 7d (2026-11-05…2026-11-11): channel as target 0.2% of 3636 targets; threshold 1%
+  reddit channel 7d (2026-11-05…2026-11-11): channel as target 0.6% of 2435 targets; threshold 2%
+  ```
+
+  Above the threshold the line ends `; ABOVE THRESHOLD`; with fewer than 500 targets it is `reddit channel 7d (…): 96 targets, fewer than 500, threshold not checked`. The same lines are in the cron's log (`summary:`). The format is pinned by `NightSummaryTest`.
+- **`channel 7d (<from>…<to>): unavailable (<the exception's class>)`.** The targets are read after the language window, in a read-only transaction of their own: when that read fails, this one line stands for the channel lines, nothing of the channel measure crosses, and the `quality 7d` and `language 7d` lines and their alarm stay as they are. Look for the ERROR `The channel window of the night … could not be read` in the API log (`railway logs -s szczur-radar-api -e production`). One such night costs that night's channel lines only; several in a row are a bug to fix (a change of its own).
+- **The alarm `ASSESSMENT_QUALITY`** (ntfy, priority 4) keeps its rule — a source above its threshold tonight that was not above it in the window the previous night's summary saw (or had fewer than 500 targets), computed again from the data, no stored state — and now covers **the three measures in one event a night**. Its detail lists the failed attempts' crossings first, then the language's, then the channel's, each group in `Source` order, joined `; `, ending `; /admin`, e.g. with the channel alone:
+
+  ```text
+  ASSESSMENT_QUALITY (the share of failed assessment attempts, of theses in another language than the post or of targets equal to their post's channel of a source crossed its threshold over the last 7 days; check the source's quality in /admin, the failed posts, the theses and targets on the posts' pages, the prompt and the model): wykop: channel as target 3.8% of 520 targets in 7 days (2026-09-09…2026-09-15), above its threshold 1% (the day before: 0.0% of 500 targets); /admin
+  ```
+
+  (`InternalPipelineRunIT`'s night with the channel crossing alone; with no target the night before the part says `(the day before: 0 targets, fewer than 500)`.) As for S-35 and S-36: a source staying above alarms once and shows `ABOVE THRESHOLD` every night, and a lost message is not sent again — the summary and `/admin` are the lasting signal.
+- **The admin panel's part "Jakość ocen" (`/admin/quality`, section "Jakość ocen (7 dni)")** shows a third measure per source, "Kanał jako cel", after the other two: the share, the number of targets, the threshold and the state; "nie udało się policzyć" when the targets could not be read (the other two measures stay). The card's badge is `ponad progiem` when any of the three measures is above its threshold, and the note under the cards names the minimum of targets ("… i od 500 celów"). `GET /api/admin/assessment-quality` has `minTargets` and each source's `channel` (`null` when the targets could not be read), read in a call of its own after the theses. The API and the web deploy apart, so for the minutes between their deploys a new SPA on the old API shows "Kanał jako cel: nie udało się policzyć" and "od NaN celów"; a reload after both deploys fixes it.
+- **Unchanged:** the S-35 and S-36 measures and their records, the validator (an assessment with a target equal to its channel is still accepted; the measure only measures), the cron's script, exit codes and check-ins, `RUN_NEEDS_ATTENTION` and the bell, the route's answer `{"text": …}`, the queue's limits, the variables, the prompt and the contract's schema.
+
+### After `ASSESSMENT_QUALITY` with a channel part (operator)
+
+1. **Which source and since when.** Compare tonight's `channel 7d` line with the previous nights' summaries (ntfy history, or `railway logs -s pipeline-trigger -e production`) and with `/admin`.
+2. **The forms.** Run the read-only query `context/changes/channel-as-target-quality/evidence/prod-channel-target-forms.sql` on production (the S-35 procedure: `railway ssh -s postgres -e production`, the file starts with `SET default_transaction_read_only = on;`): its `by_model` part says which model and prompt version made the targets, `viol_forms` which anchor forms name the channel, with their target kind. Then open a few of those posts (the post page shows the assessment with its targets).
+3. **The cause.** Typical ones:
+   - **the model changed at the provider** (same `LLM_MODEL`, new behaviour) or **a model switch**: compare with the recordings (`RecordingsReplayTest`, `src/test/java/.../measurement/`) and measure on the gold sample before switching the model — cheaper models made 10–18 times more such targets on Wykop's recordings;
+   - **a prompt change** (a new `PROMPT_VERSION`): revert or fix it in a change of its own (`/10x-plan`, contract §16);
+   - **a new channel named like an asset** (below): not a model fault.
+4. **Record.** A comment on the slice's or a new issue: the source, the window's numbers, the forms, the cause and what was done.
+
+### Changing a threshold
+
+A PR changing `Source.channelTargetThresholdPercent()` (its javadoc names the evidence) with `SourceTest` and the numbers that justify it; no variable, no data change. The next night applies it to both windows, as in S-35.
+
+### Risk: a channel named like an asset
+
+A channel whose name is an asset (a future `r/Bitcoin`) makes a correct target (§6.3: the asset the post is about) equal to its channel (§6.4: never a target), so the measure counts correct targets as violations and its share is no longer about the model. The contract does not settle that conflict and S-60 does not either. Before adding such a channel to `REDDIT_SUBREDDITS` (or a tag to Wykop), decide in a change of its own how the measure treats it; until then an alarm on such a source after the channel's addition is the channel, not the model.
+
+### Runbook — after the merge (operator / agent; tracked in issue #192, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, nor while a run is `RUNNING`. No migration.
+1. **CI on `main`** green; `railway-config` plans no change on production (no new variable).
+2. **Start.** The API's start log without ERROR, `/api/ready` 200.
+3. **The admin route's time.** `/admin/quality` ("Jakość ocen (7 dni)") opens without a noticeable wait and shows "Kanał jako cel" for both sources; the route reads about 8 000 targets of a week. A slow answer (seconds) is worth a comment on #192 with the time and a follow-up issue; nothing to roll back.
+4. **The first night.** The cron's log has `summary: wykop channel 7d (…)` and `summary: reddit channel 7d (…)` after the `language 7d` lines and before `OK: …`; the phone has `Szczur Radar NIGHT_SUMMARY` with the same lines. With today's shares (Wykop ~0.0–0.25 %, Reddit ~0.2–0.6 %) both end `; threshold N%` without `ABOVE THRESHOLD`, no `ASSESSMENT_QUALITY` comes, and there is no `channel 7d (…): unavailable` line.
+5. **Record and close.** Comment on issue #192: the merge commit, the deployment IDs, the first night's channel lines (the numbers, not the topic); close #192 only after this verification.
+
+### Rollback
+
+A revert of PR #206 removes the lines, the alarm's channel part and the third measure in `/admin`; there is no migration to undo. To silence only the channel part of the alarm, there is no switch: raise the source's threshold in a PR.
+
 ## S-38: post odrzucony przy zapisie nie znika po cichu (post-store-loss-visible)
 
 **Status:** delivered by PR #167; production verification and closure in issue #148.

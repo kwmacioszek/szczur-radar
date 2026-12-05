@@ -165,32 +165,49 @@ test.describe('części panelu', () => {
     await expect(runs.getByRole('button', { name: 'Pokaż starsze' })).toHaveCount(0)
   })
 
-  // dev/mock-api.js QUALITY 'data' and 'few': each measure's value, its counts with the threshold and its state.
+  // dev/mock-api.js QUALITY 'data', 'few' and 'nochannel': each counted measure's value, its counts with the threshold
+  // and its state, in the card's order; a measure the API could not count says so after them, with no value or state.
   const QUALITY_CASES = [
     {
       mode: 'data' as const,
       sources: [
-        { name: 'Wykop', state: 'w normie', measures: [
+        { name: 'Wykop', state: 'w normie', uncounted: [], measures: [
           { value: '2,6%', counts: '82 z 3134 prób · próg 5%', state: 'w normie' },
           { value: '0,3%', counts: '11 z 3476 tez · próg 2%', state: 'w normie' },
+          { value: '0,1%', counts: '4 z 4100 celów · próg 1%', state: 'w normie' },
         ] },
-        { name: 'Reddit', state: 'ponad progiem', measures: [
+        { name: 'Reddit', state: 'ponad progiem', uncounted: [], measures: [
           { value: '27,4%', counts: '164 z 598 prób · próg 25%', state: 'ponad progiem' },
           { value: '31,0%', counts: '886 z 2857 tez · próg 30%', state: 'ponad progiem' },
+          { value: '0,5%', counts: '11 z 2400 celów · próg 2%', state: 'w normie' },
         ] },
       ],
     },
     {
       mode: 'few' as const,
       sources: [
-        { name: 'Reddit', state: 'za mało danych', measures: [
+        { name: 'Reddit', state: 'za mało danych', uncounted: [], measures: [
           { value: '15,2%', counts: '7 z 46 prób · próg 25%', state: 'za mało danych' },
           { value: '17,5%', counts: '21 z 120 tez · próg 30%', state: 'za mało danych' },
+          { value: '0,9%', counts: '2 z 230 celów · próg 2%', state: 'za mało danych' },
+        ] },
+      ],
+    },
+    {
+      mode: 'nochannel' as const,
+      sources: [
+        { name: 'Wykop', state: 'w normie', uncounted: ['Kanał jako cel'], measures: [
+          { value: '2,6%', counts: '82 z 3134 prób · próg 5%', state: 'w normie' },
+          { value: '0,3%', counts: '11 z 3476 tez · próg 2%', state: 'w normie' },
+        ] },
+        { name: 'Reddit', state: 'ponad progiem', uncounted: ['Kanał jako cel'], measures: [
+          { value: '27,4%', counts: '164 z 598 prób · próg 25%', state: 'ponad progiem' },
+          { value: '31,0%', counts: '886 z 2857 tez · próg 30%', state: 'ponad progiem' },
         ] },
       ],
     },
   ]
-  const MEASURES = ['Nieudane próby oceny', 'Tezy w innym języku niż post']
+  const MEASURES = ['Nieudane próby oceny', 'Tezy w innym języku niż post', 'Kanał jako cel']
   const STATES = /^(w normie|ponad progiem|za mało danych)$/
 
   for (const { mode, sources } of QUALITY_CASES) {
@@ -210,7 +227,11 @@ test.describe('części panelu', () => {
             await expect(card.getByRole('img', { name: `${MEASURES[index]}: ${shown.value}, ${shown.counts}`, exact: true }))
               .toBeVisible()
           }
-          // The source's state, then each measure's, in their order.
+          for (const name of source.uncounted) {
+            await expect(card.getByText(`${name}: nie udało się policzyć`, { exact: true })).toBeVisible()
+            await expect(card.getByRole('img', { name: new RegExp(`^${name}: `) })).toHaveCount(0)
+          }
+          // The source's state, then each counted measure's, in their order.
           await expect(card.getByText(STATES)).toHaveText([source.state, ...source.measures.map((shown) => shown.state)])
         }
       })

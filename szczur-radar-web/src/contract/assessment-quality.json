@@ -4,6 +4,7 @@
   "windowDays": 7,
   "minAttempts": 100,
   "minTheses": 500,
+  "minTargets": 500,
   "sources": [
     {
       "source": "wykop",
@@ -25,6 +26,12 @@
         "theses": 500,
         "otherLanguage": 10,
         "thresholdPercent": 2,
+        "status": "ok"
+      },
+      "channel": {
+        "targets": 500,
+        "channelTargets": 5,
+        "thresholdPercent": 1,
         "status": "ok"
       }
     },
@@ -52,6 +59,12 @@
         "theses": 501,
         "otherLanguage": 151,
         "thresholdPercent": 30,
+        "status": "above_threshold"
+      },
+      "channel": {
+        "targets": 501,
+        "channelTargets": 51,
+        "thresholdPercent": 2,
         "status": "above_threshold"
       }
     }

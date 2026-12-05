@@ -81,8 +81,9 @@ class NtfyAlertsTest {
 			assertThat(request.header("Title")).isEqualTo("Szczur Radar ASSESSMENT_QUALITY");
 			assertThat(request.body()).isEqualTo("ASSESSMENT_QUALITY (" + AlertEvent.ASSESSMENT_QUALITY.description()
 					+ "): wykop: failed 9.1% of 110 attempts; reddit: other language 31.0% of 600 theses; /admin");
-			assertThat(AlertEvent.ASSESSMENT_QUALITY.description()).as("both measures")
-				.contains("failed assessment attempts", "theses in another language", "/admin");
+			assertThat(AlertEvent.ASSESSMENT_QUALITY.description()).as("the three measures")
+				.contains("failed assessment attempts", "theses in another language", "targets equal to their post's channel",
+						"/admin");
 		}
 	}
 

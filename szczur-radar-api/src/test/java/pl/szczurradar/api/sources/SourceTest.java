@@ -7,8 +7,9 @@ import org.junit.jupiter.api.Test;
 import pl.szczurradar.api.text.Language;
 
 /**
- * The thresholds each source declares: of failed assessment attempts (S-35) and of theses in another language
- * (S-36), with the language of its posts; evidence in each change folder.
+ * The thresholds each source declares: of failed assessment attempts (S-35), of theses in another language
+ * (S-36), with the language of its posts, and of targets naming the post's channel (S-60); evidence in each change
+ * folder.
  */
 class SourceTest {
 
@@ -24,6 +25,12 @@ class SourceTest {
 		assertThat(Source.WYKOP.otherLanguageThresholdPercent()).isEqualTo(2);
 		assertThat(Source.REDDIT.language()).isEqualTo(Language.EN);
 		assertThat(Source.REDDIT.otherLanguageThresholdPercent()).isEqualTo(30);
+	}
+
+	@Test
+	void eachSourceHasItsChannelTargetThreshold() {
+		assertThat(Source.WYKOP.channelTargetThresholdPercent()).isEqualTo(1);
+		assertThat(Source.REDDIT.channelTargetThresholdPercent()).isEqualTo(2);
 	}
 
 }

@@ -84,8 +84,10 @@ import pl.szczurradar.api.user.UserRepository;
  *   <li><b>Alerts:</b> the real queue and {@code NtfyAlerts} to a local topic ({@link LocalNtfy}), on a virtual
  *       clock;</li>
  *   <li><b>Clock:</b> "today" is {@link #NOW} ({@link MutableClock}). Only the context's clock is fixed: the
- *       assessor stamps {@code assessed_at} with the JVM's clock, so the night summary's {@code quality 7d}
- *       window never sees this class's attempts and {@code ASSESSMENT_QUALITY} cannot be raised here (both are
+ *       assessor stamps {@code assessed_at} with the JVM's clock, so the night summary's windows ({@code quality
+ *       7d}, {@code language 7d}, {@code channel 7d}) see this class's attempts only when a scenario moves the
+ *       context's clock to the JVM's before it asks for the summary (the night's scenario does); they stay below
+ *       every minimum, so {@code ASSESSMENT_QUALITY} cannot be raised here (its crossings are
  *       {@code NightSummaryIT}'s).</li>
  * </ul>
  *
@@ -514,12 +516,16 @@ class PrEnvScenariosIT {
 	/**
 	 * S-34's PR-env check: the cron's night — its run, then the night's summary of its runs, returned for the
 	 * cron's log and sent to the operator as {@code NIGHT_SUMMARY}; a run that needs no attention (or only for a
-	 * dead post) raises no {@code RUN_NEEDS_ATTENTION} of its own.
+	 * dead post) raises no {@code RUN_NEEDS_ATTENTION} of its own. The summary is asked for on the JVM's clock,
+	 * the one that stamped the attempts, so its windows see them: each source's quality, language (S-36) and
+	 * channel (S-60) line, in that order, the channel's below its minimum of targets.
 	 */
 	@Test
 	void theCronsNightEndsWithItsSummaryInTheTopic() {
 		List<Started> started = startDaily();
 		List<JsonNode> night = awaitAll(started);
+		// The assessor stamped the attempts with the JVM's clock: the measures' windows end on its day.
+		CLOCK.set(Instant.now());
 
 		MvcTestResult result = mvc.post()
 			.uri("/internal/pipeline-runs/nightly-summary")
@@ -534,6 +540,15 @@ class PrEnvScenariosIT {
 				line -> assertThat(line).startsWith("wykop: fetched " + WYKOP_FETCHED + ", skipped 0, "));
 		assertThat(text.lines()).anySatisfy(
 				line -> assertThat(line).startsWith("reddit: fetched " + REDDIT_FETCHED + ", skipped 0, "));
+		List<String> measures = text.lines().filter(line -> line.matches("\\w+ \\w+ 7d \\(.*")).toList();
+		assertThat(measures).satisfiesExactly(line -> assertThat(line).startsWith("wykop quality 7d ("),
+				line -> assertThat(line).startsWith("reddit quality 7d ("),
+				line -> assertThat(line).startsWith("wykop language 7d ("),
+				line -> assertThat(line).startsWith("reddit language 7d ("),
+				line -> assertThat(line).startsWith("wykop channel 7d (")
+					.endsWith(" targets, fewer than 500, threshold not checked"),
+				line -> assertThat(line).startsWith("reddit channel 7d (")
+					.endsWith(" targets, fewer than 500, threshold not checked"));
 		assertThat(LocalNtfy.awaitMessage(AlertEvent.NIGHT_SUMMARY, text.strip(), WAIT).body()).contains(text.strip());
 
 		for (JsonNode run : night) {

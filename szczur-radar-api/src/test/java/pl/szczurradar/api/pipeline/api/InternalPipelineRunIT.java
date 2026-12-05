@@ -90,9 +90,9 @@ import pl.szczurradar.probe.InternalProbeController;
  * route is called, computed from the mappings, no list to keep), the token meaning nothing on
  * {@code /api/**}, the daily range on a fixed clock, a run's state with its step and progress, the
  * admin's refusals, and the night's summary: its text, the {@code NIGHT_SUMMARY} raised for the range run
- * (the queue a mock), {@code ASSESSMENT_QUALITY} after it only when a source crossed a threshold of either
- * quality measure — once, with every crossing of both (S-36) —, each measure's failed read costing only its
- * own lines, 400 for a bad body and 404 for an unknown run (what the text is made of is
+ * (the queue a mock), {@code ASSESSMENT_QUALITY} after it only when a source crossed a threshold of any
+ * quality measure — once, with every crossing of the three (S-36, S-60) —, each measure's failed read costing
+ * only its own lines, 400 for a bad body and 404 for an unknown run (what the text is made of is
  * {@code pipeline/NightSummaryIT}). Runs execute in the
  * background with Wykop on a local server answering an empty day, so a run fails at its fetch step (no
  * post to store); a test can hold the answer to keep a run active. Every test waits until no run is
@@ -161,7 +161,7 @@ class InternalPipelineRunIT {
 	@MockitoSpyBean
 	AssessmentQuality quality;
 
-	/** The real assessments; a test makes the theses' query fail (reset after each test). */
+	/** The real assessments; a test makes the theses' or the targets' query fail (reset after each test). */
 	@MockitoSpyBean
 	AssessmentRepository assessments;
 
@@ -375,9 +375,10 @@ class InternalPipelineRunIT {
 	}
 
 	/**
-	 * The night's text with both measures' lines (S-35, S-36): an admin's run on the 22nd, outside the night, left
-	 * two good attempts of a Wykop post with 600 theses, 3 of them English — below every minimum or threshold, so
-	 * no alarm. The answer is the cron's file, from which its test builds the stub's summary.
+	 * The night's text with the three measures' lines (S-35, S-36, S-60): an admin's run on the 22nd, outside the
+	 * night, left two good attempts of a Wykop post on {@code gielda} with 600 theses, 3 of them English, and two
+	 * with 600 targets, 1 of them {@code #gielda} — below every minimum or threshold, so no alarm. The answer is
+	 * the cron's file, from which its test builds the stub's summary.
 	 */
 	@Test
 	void theNightlySummaryIsReturnedAndRaisedForTheRangeRun() throws Exception {
@@ -399,6 +400,8 @@ class InternalPipelineRunIT {
 		try {
 			theses(post, adminRun, POLISH, "2026-10-22T10:01:00Z", 597);
 			theses(post, adminRun, ENGLISH, "2026-10-22T10:02:00Z", 3);
+			targets(post, adminRun, "PKN Orlen", "2026-10-22T10:03:00Z", 599);
+			targets(post, adminRun, "#gielda", "2026-10-22T10:04:00Z", 1);
 			CLOCK.set(Instant.parse("2026-10-26T00:55:00Z"));
 
 			MvcTestResult result = summary(bearer(TOKEN), "{\"runs\":[\"" + retry + "\",\"" + range + "\"]}");
@@ -409,12 +412,13 @@ class InternalPipelineRunIT {
 			assertThat(text).isEqualTo("""
 					Night 2026-10-26 (range 2026-10-24…2026-10-25): retry partial, range succeeded; errors 0, skipped 2
 					wykop: fetched 7, skipped 2, new 0, leftovers 0; assessed 0, failed 0, dead 0; tokens in 0 (cached 0), out 0
-					wykop quality 7d (2026-10-20…2026-10-26): 2 attempts, fewer than 100, threshold not checked
+					wykop quality 7d (2026-10-20…2026-10-26): 4 attempts, fewer than 100, threshold not checked
 					wykop language 7d (2026-10-20…2026-10-26): other language 0.5% of 600 theses; threshold 2%
+					wykop channel 7d (2026-10-20…2026-10-26): channel as target 0.2% of 600 targets; threshold 1%
 					Dead in admin runs since the previous night: none
 					/admin""");
 			verify(alerts).raise(AlertEvent.NIGHT_SUMMARY, range, text);
-			// No source crossed a threshold of either measure: no alarm.
+			// No source crossed a threshold of any measure: no alarm.
 			verify(alerts, never()).raise(eq(AlertEvent.ASSESSMENT_QUALITY), any(), any());
 		}
 		finally {
@@ -516,6 +520,38 @@ class InternalPipelineRunIT {
 	}
 
 	/**
+	 * The same night with targets only (S-60): 500 targets of other names on the 10th and an admin's attempt with
+	 * 20 {@code #gielda} on Wykop's {@code gielda} at 14:00 on the 14th — above its threshold of 1% only tonight,
+	 * so the channel line says so and one {@code ASSESSMENT_QUALITY} with the channel part alone follows the
+	 * summary.
+	 */
+	@Test
+	void aSourceCrossingItsChannelThresholdAloneRaisesOneAlarm() throws Exception {
+		SeededNight night = seededNight();
+		try {
+			targets(night.post(), night.range(), "PKN Orlen", "2026-09-10T10:00:00Z", 500);
+			targets(night.post(), night.range(), "#gielda", "2026-09-14T12:00:00Z", 20);
+
+			MvcTestResult result = summary(bearer(TOKEN), "{\"runs\":[\"" + night.range() + "\"]}");
+
+			assertThat(result).hasStatusOk();
+			String text = JsonPath.read(result.getResponse().getContentAsString(), "$.text");
+			assertThat(text).contains("\nwykop quality 7d (2026-09-09…2026-09-15): 2 attempts, fewer than 100,"
+					+ " threshold not checked\nwykop channel 7d (2026-09-09…2026-09-15): channel as target 3.8% of 520"
+					+ " targets; threshold 1%; ABOVE THRESHOLD\nDead in admin runs");
+			InOrder order = inOrder(alerts);
+			order.verify(alerts).raise(AlertEvent.NIGHT_SUMMARY, night.range(), text);
+			order.verify(alerts).raise(AlertEvent.ASSESSMENT_QUALITY, night.range(), "wykop: channel as target 3.8% of"
+					+ " 520 targets in 7 days (2026-09-09…2026-09-15), above its threshold 1% (the day before: 0.0% of 500"
+					+ " targets); /admin");
+			verify(alerts, times(1)).raise(eq(AlertEvent.ASSESSMENT_QUALITY), any(), any());
+		}
+		finally {
+			delete(night);
+		}
+	}
+
+	/**
 	 * Both measures crossing the same night: one {@code ASSESSMENT_QUALITY} — a second with the same event and
 	 * run would be the queue's repeat, dropped — the failed attempts' part first, then the language's.
 	 */
@@ -585,6 +621,46 @@ class InternalPipelineRunIT {
 		}
 	}
 
+	/**
+	 * The targets cannot be read (S-60): the summary keeps its quality and language lines, one line
+	 * {@code channel 7d … unavailable} stands for the channel lines, and the language's crossing still raises its
+	 * alarm — the channel window's own transaction leaves the others alone. The query fails inside Postgres, which
+	 * aborts its whole transaction, so the night's snapshot read after it proves it runs in a transaction of its
+	 * own.
+	 */
+	@Test
+	void targetsThatCannotBeReadCostOnlyTheChannelLines() throws Exception {
+		SeededNight night = seededNight();
+		try {
+			theses(night.post(), night.range(), POLISH, "2026-09-10T10:00:00Z", 500);
+			theses(night.post(), night.range(), ENGLISH, "2026-09-14T12:00:00Z", 20);
+			doAnswer(invocation -> {
+				assertThatThrownBy(() -> jdbc.execute("SELECT 1 / 0")).isInstanceOf(DataAccessException.class);
+				assertThatThrownBy(() -> jdbc.queryForObject("SELECT 1", Integer.class))
+					.hasMessageContaining("current transaction is aborted");
+				throw new QueryTimeoutException("test: the targets' query timed out");
+			}).when(assessments).findModelTargets(any(), any());
+
+			MvcTestResult result = summary(bearer(TOKEN), "{\"runs\":[\"" + night.range() + "\"]}");
+
+			assertThat(result).hasStatusOk();
+			String text = JsonPath.read(result.getResponse().getContentAsString(), "$.text");
+			assertThat(text).contains("\nwykop quality 7d (2026-09-09…2026-09-15): 2 attempts, fewer than 100,"
+					+ " threshold not checked\nwykop language 7d (2026-09-09…2026-09-15): other language 3.8% of 520"
+					+ " theses; threshold 2%; ABOVE THRESHOLD\nchannel 7d (2026-09-09…2026-09-15): unavailable"
+					+ " (QueryTimeoutException)\nDead in admin runs");
+			InOrder order = inOrder(alerts);
+			order.verify(alerts).raise(AlertEvent.NIGHT_SUMMARY, night.range(), text);
+			order.verify(alerts).raise(AlertEvent.ASSESSMENT_QUALITY, night.range(), "wykop: other language 3.8% of 520"
+					+ " theses in 7 days (2026-09-09…2026-09-15), above its threshold 2% (the day before: 0.0% of 500"
+					+ " theses); /admin");
+			verify(alerts, times(1)).raise(eq(AlertEvent.ASSESSMENT_QUALITY), any(), any());
+		}
+		finally {
+			delete(night);
+		}
+	}
+
 	/** The cron's range run of 15 September 2026 and a Wykop post for its attempts; the clock at 02:55 in Warsaw. */
 	private SeededNight seededNight() {
 		UUID range = jdbc.queryForObject("INSERT INTO pipeline_runs (kind, status, requested_by, created_at, started_at,"
@@ -596,12 +672,12 @@ class InternalPipelineRunIT {
 		return new SeededNight(range, post);
 	}
 
-	/** An assessed Wykop post first stored by {@code firstRun}, with its raw payload. */
+	/** An assessed Wykop post on {@code gielda} first stored by {@code firstRun}, with its raw payload. */
 	private UUID wykopPost(UUID firstRun) {
 		return jdbc.queryForObject("WITH raw AS (INSERT INTO raw_payloads (source, content_encoding,"
 				+ " media_type, payload, sha256) VALUES ('wykop', 'gzip', 'application/json', '\\x00', ?) RETURNING id)"
 				+ " INSERT INTO posts (source, item_type, source_item_id, channel, language, published_at, raw_payload_id,"
-				+ " content_hash, stage, assessment_attempts, first_run_id) SELECT 'wykop', 'post', ?, 'c', 'pl', now(),"
+				+ " content_hash, stage, assessment_attempts, first_run_id) SELECT 'wykop', 'post', ?, 'gielda', 'pl', now(),"
 				+ " raw.id, ?, 'assessed', 1, ? FROM raw RETURNING id", UUID.class, "0".repeat(64),
 				UUID.randomUUID().toString(), "0".repeat(64), firstRun);
 	}
@@ -720,6 +796,20 @@ class InternalPipelineRunIT {
 				+ " jsonb_agg(jsonb_build_object('id', 'c' || n, 'statement', CAST(? AS TEXT))))"
 				+ " FROM generate_series(1, ?) n), '[]', 'model', false, 'V2', CAST(? AS TIMESTAMPTZ), 0, 1)", post, run,
 				"0".repeat(64), statement, count, assessedAt);
+	}
+
+	/**
+	 * One {@code ok} model attempt of {@code post} in {@code run} at {@code assessedAt} with {@code count} targets,
+	 * each anchored on {@code quote}.
+	 */
+	private void targets(UUID post, UUID run, String quote, String assessedAt, int count) {
+		jdbc.update("INSERT INTO assessments (post_id, run_id, status, input, input_hash, output, violations,"
+				+ " result_source, flex_fallback, contract_version, assessed_at, duration_ms, attempts)"
+				+ " VALUES (?, ?, 'ok', '{}', ?, (SELECT jsonb_build_object('targets',"
+				+ " jsonb_agg(jsonb_build_object('id', 't' || n, 'anchor', jsonb_build_object('document', 'post',"
+				+ " 'field', 'title', 'quote', CAST(? AS TEXT)))))"
+				+ " FROM generate_series(1, ?) n), '[]', 'model', false, 'V2', CAST(? AS TIMESTAMPTZ), 0, 1)", post, run,
+				"0".repeat(64), quote, count, assessedAt);
 	}
 
 	/** {@code text} as a JSON string literal (quotes and line breaks escaped). */
