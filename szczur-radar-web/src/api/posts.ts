@@ -180,13 +180,40 @@ export interface PostFilter {
   direction?: Direction
 }
 
-/** The feed: assessed posts, newest first. `page` from 0; only the given keys of `filter` are sent. */
-export function fetchPosts(page: number, size = FEED_PAGE_SIZE, filter: PostFilter = {}): Promise<Page<PostItem>> {
+/**
+ * Which assessed posts a list shows (FR-007) — szczur-radar-api posts/PostScope: `investment` leaves out the posts
+ * the prefilter decided and those not investment related; `all` shows every assessed post.
+ */
+export type PostScope = 'investment' | 'all'
+
+/** How many posts each scope has after the same filter — szczur-radar-api posts/ScopeCounts. */
+export interface ScopeCounts {
+  investment: number
+  all: number
+}
+
+/** A page of the feed: `total` counts the posts of `scope`, `scopeCounts` those of both scopes. */
+export interface PostPage extends Page<PostItem> {
+  scope: PostScope
+  scopeCounts: ScopeCounts
+}
+
+/**
+ * The feed: assessed posts of `scope`, newest first. `page` from 0; only the given keys of `filter` are sent, and
+ * the scope always.
+ */
+export function fetchPosts(
+  page: number,
+  size = FEED_PAGE_SIZE,
+  filter: PostFilter = {},
+  scope: PostScope = 'investment',
+): Promise<PostPage> {
   const params = new URLSearchParams({ page: String(page), size: String(size) })
   if (filter.q) params.set('q', filter.q)
   if (filter.kind) params.set('kind', filter.kind)
   if (filter.direction) params.set('direction', filter.direction)
-  return apiFetch<Page<PostItem>>(`/api/posts?${params}`)
+  params.set('scope', scope)
+  return apiFetch<PostPage>(`/api/posts?${params}`)
 }
 
 /** One assessed post, shaped like a feed item; 404 `post_not_found` for any other id, 400 for a malformed one. */

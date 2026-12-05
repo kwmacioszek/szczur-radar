@@ -2,7 +2,7 @@ import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/t
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, viewDepthKey } from 'vue-router'
 import { fetchMe } from '../api/auth'
-import { type Page, type PostItem, fetchPosts } from '../api/posts'
+import { type PostItem, type PostPage, type PostScope, type ScopeCounts, fetchPosts } from '../api/posts'
 import { resetSession } from '../auth/session'
 import type { PostPosition } from '../components/PostPanelBar.vue'
 import { createAppRouter } from '../router'
@@ -92,9 +92,14 @@ function post(id: string, overrides: Partial<PostItem> = {}): PostItem {
   }
 }
 
-/** A response of `total` posts with the given items. */
-function answer(items: PostItem[], total: number): Page<PostItem> {
-  return { items, page: 0, size: 50, total }
+/** A response of `total` posts with the given items, in the default scope with `total` in both scopes. */
+function answer(items: PostItem[], total: number, page = 0): PostPage {
+  return { items, page, size: 50, total, scope: 'investment', scopeCounts: { investment: total, all: total } }
+}
+
+/** A response in `scope` whose two scopes count `counts`; `total` is the count of `scope`. */
+function scoped(items: PostItem[], counts: ScopeCounts, scope: PostScope = 'investment', page = 0): PostPage {
+  return { items, page, size: 50, total: counts[scope], scope, scopeCounts: counts }
 }
 
 function never<T>(): Promise<T> {
@@ -148,7 +153,7 @@ describe('FeedView', () => {
   })
 
   it('shows each post as a row with its hour, type, text and short assessment, linked to the post', async () => {
-    vi.mocked(fetchPosts).mockResolvedValue({ items: [post('1')], page: 0, size: 50, total: 1 })
+    vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 1))
     const { wrapper } = await mountFeed()
     const row = wrapper.find('ol > li')
     expect(row.text()).toContain('Wpis 1 o XTB')
@@ -204,7 +209,7 @@ describe('FeedView', () => {
   })
 
   it('shows an empty state, not an error, when there are no posts', async () => {
-    vi.mocked(fetchPosts).mockResolvedValue({ items: [], page: 0, size: 50, total: 0 })
+    vi.mocked(fetchPosts).mockResolvedValue(answer([], 0))
     const { wrapper } = await mountFeed()
     const empty = wrapper.find('.posts .state')
     expect(empty.find('h2').text()).toBe('Brak ocenionych postów')
@@ -215,15 +220,15 @@ describe('FeedView', () => {
   })
 
   it('reads the page from the address and pages through the results', async () => {
-    vi.mocked(fetchPosts).mockResolvedValue({ items: [post('51')], page: 1, size: 50, total: 120 })
+    vi.mocked(fetchPosts).mockResolvedValue(answer([post('51')], 120, 1))
     const { wrapper, router } = await mountFeed('/posts?page=1')
-    expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, {})
+    expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, {}, 'investment')
     expect(wrapper.find('.position').text()).toBe('Strona 2 z 3')
 
     await button(wrapper, 'Starsze').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.page).toBe('2')
-    expect(fetchPosts).toHaveBeenLastCalledWith(2, 50, {})
+    expect(fetchPosts).toHaveBeenLastCalledWith(2, 50, {}, 'investment')
 
     await button(wrapper, 'Nowsze').trigger('click')
     await flushPromises()
@@ -231,7 +236,7 @@ describe('FeedView', () => {
   })
 
   it('draws no pager on a single page', async () => {
-    vi.mocked(fetchPosts).mockResolvedValue({ items: [post('1')], page: 0, size: 50, total: 1 })
+    vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 1))
     const { wrapper } = await mountFeed()
     expect(wrapper.find('ol > li').exists()).toBe(true)
     expect(wrapper.find('nav[aria-label="Strony"]').exists()).toBe(false)
@@ -270,7 +275,7 @@ describe('FeedView', () => {
     await button(wrapper, 'Starsze').trigger('click')
     await flushPromises()
 
-    expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, {})
+    expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, {}, 'investment')
     expect(wrapper.find('ol > li').text()).toContain('Wpis 1 o XTB')
     expect(wrapper.find('.loading-state').exists()).toBe(false)
     expect(list.attributes('aria-busy')).toBe('true')
@@ -283,7 +288,7 @@ describe('FeedView', () => {
     expect(window.scrollTo).not.toHaveBeenCalled()
     expect(document.activeElement).not.toBe(wrapper.find('h1').element)
     // The count belongs to the list that stays.
-    expect(wrapper.find('[role="status"]').text()).toBe('Ocenione posty: 120')
+    expect(wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
   })
 
   it('makes the newer page’s button busy on a way back through history', async () => {
@@ -339,7 +344,7 @@ describe('FeedView', () => {
   })
 
   it('scrolls to the top once the new page is loaded, not at the click and not on the first entry', async () => {
-    const next = deferred<Page<PostItem>>()
+    const next = deferred<PostPage>()
     vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1')], 120)).mockReturnValueOnce(next.promise)
     const { wrapper } = await mountFeed()
     expect(window.scrollTo).not.toHaveBeenCalled()
@@ -354,7 +359,7 @@ describe('FeedView', () => {
   })
 
   it('goes to the top and the heading when the next page fails, and shows the error', async () => {
-    const next = deferred<Page<PostItem>>()
+    const next = deferred<PostPage>()
     vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1')], 120)).mockReturnValueOnce(next.promise)
     const { wrapper } = await mountFeed('/posts', document.body)
 
@@ -370,7 +375,7 @@ describe('FeedView', () => {
   })
 
   it('shows a skeleton when the page changes with no list on screen, then goes to the top and the heading', async () => {
-    const previous = deferred<Page<PostItem>>()
+    const previous = deferred<PostPage>()
     vi.mocked(fetchPosts)
       .mockResolvedValueOnce(answer([post('1')], 120))
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
@@ -415,7 +420,7 @@ describe('FeedView', () => {
   })
 
   it('says where the posts end for a page past the last one and goes there', async () => {
-    const last = deferred<Page<PostItem>>()
+    const last = deferred<PostPage>()
     vi.mocked(fetchPosts).mockResolvedValueOnce(answer([], 120)).mockReturnValueOnce(last.promise)
     const { wrapper, router } = await mountFeed('/posts?page=9', document.body)
     const empty = wrapper.find('.posts .state')
@@ -427,7 +432,7 @@ describe('FeedView', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.query.page).toBe('2')
-    expect(fetchPosts).toHaveBeenLastCalledWith(2, 50, {})
+    expect(fetchPosts).toHaveBeenLastCalledWith(2, 50, {}, 'investment')
     // No list to keep: the skeleton, and the top only once the page is there.
     expect(wrapper.find('.posts .loading-state').exists()).toBe(true)
     expect(window.scrollTo).not.toHaveBeenCalled()
@@ -441,7 +446,7 @@ describe('FeedView', () => {
   })
 
   it('ignores the answer of an earlier load that arrives after the latest one', async () => {
-    const answers = new Map<number, (value: Page<PostItem>) => void>()
+    const answers = new Map<number, (value: PostPage) => void>()
     vi.mocked(fetchPosts)
       .mockResolvedValueOnce(answer([post('1')], 120))
       .mockImplementation((page) => new Promise((resolve) => answers.set(page, resolve)))
@@ -463,7 +468,7 @@ describe('FeedView', () => {
   })
 
   it('offers a retry after an error, keeps the error busy until the answer and shows the posts when it succeeds', async () => {
-    const retried = deferred<Page<PostItem>>()
+    const retried = deferred<PostPage>()
     vi.mocked(fetchPosts).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockReturnValueOnce(retried.promise)
     const { wrapper } = await mountFeed('/posts', document.body)
     expect(wrapper.find('[role="alert"] h2').text()).toBe('Nie udało się wczytać postów')
@@ -472,7 +477,7 @@ describe('FeedView', () => {
     await flushPromises()
 
     expect(fetchPosts).toHaveBeenCalledTimes(2)
-    expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {})
+    expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
     // The error stays, no longer an alert, with its button busy; no skeleton in its place.
     const error = wrapper.find('.posts .state-error')
     expect(error.find('h2').text()).toBe('Nie udało się wczytać postów')
@@ -493,7 +498,7 @@ describe('FeedView', () => {
   })
 
   it('announces another failed retry again and gives the focus back to "Spróbuj ponownie"', async () => {
-    const retried = deferred<Page<PostItem>>()
+    const retried = deferred<PostPage>()
     vi.mocked(fetchPosts).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockReturnValueOnce(retried.promise)
     const { wrapper } = await mountFeed('/posts', document.body)
     const first = wrapper.find('[role="alert"]').element
@@ -559,10 +564,10 @@ describe('FeedView', () => {
     })
 
     it.each([
-      ['comes', (next: ReturnType<typeof deferred<Page<PostItem>>>) => next.resolve(answer([post('51')], 120))],
-      ['fails', (next: ReturnType<typeof deferred<Page<PostItem>>>) => next.reject(new TypeError('Failed to fetch'))],
+      ['comes', (next: ReturnType<typeof deferred<PostPage>>) => next.resolve(answer([post('51')], 120))],
+      ['fails', (next: ReturnType<typeof deferred<PostPage>>) => next.reject(new TypeError('Failed to fetch'))],
     ])('leaves the scroll and the focus to a post opened while the next page loads, when the page %s', async (_, end) => {
-      const next = deferred<Page<PostItem>>()
+      const next = deferred<PostPage>()
       vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1')], 120)).mockReturnValueOnce(next.promise)
       const { wrapper, router } = await mountFeed('/posts', document.body)
       await button(wrapper, 'Starsze').trigger('click')
@@ -615,7 +620,7 @@ describe('FeedView', () => {
       }
 
       it('gives the panel the post’s place in the whole list, and none for a post off the page on screen', async () => {
-        vi.mocked(fetchPosts).mockResolvedValue({ items: [post('51'), post('52')], page: 1, size: 50, total: 120 })
+        vi.mocked(fetchPosts).mockResolvedValue(answer([post('51'), post('52')], 120, 1))
         const { wrapper, router } = await mountFeed('/posts/52?page=1')
         expect(panel(wrapper).attributes('data-position')).toBe('52 z 120, true, true')
 
@@ -628,7 +633,7 @@ describe('FeedView', () => {
       it('has no previous post at the start of the list and no next one at its end', async () => {
         vi.mocked(fetchPosts)
           .mockResolvedValueOnce(answer([post('1'), post('2')], 102))
-          .mockResolvedValueOnce({ items: [post('101'), post('102')], page: 2, size: 50, total: 102 })
+          .mockResolvedValueOnce(answer([post('101'), post('102')], 102, 2))
         const first = await mountFeed('/posts/1')
         expect(panel(first.wrapper).attributes('data-position')).toBe('1 z 102, false, true')
         first.wrapper.unmount()
@@ -657,7 +662,7 @@ describe('FeedView', () => {
       })
 
       it('crosses the page’s edge: loads the next page under the panel, then opens its first post', async () => {
-        const next = deferred<Page<PostItem>>()
+        const next = deferred<PostPage>()
         vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
         const { wrapper, router } = await mountFeed('/posts/2?direction=bullish', document.body)
 
@@ -665,12 +670,12 @@ describe('FeedView', () => {
         await flushPromises()
 
         expect(router.currentRoute.value.fullPath).toBe('/posts/2?direction=bullish&page=1')
-        expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { direction: 'bullish' })
+        expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { direction: 'bullish' }, 'investment')
         expect(panel(wrapper).attributes('data-stepping')).toBe('next')
         // The list stays under the panel while the page loads.
         expect(wrapper.find('ol > li').text()).toContain('Wpis 1 o XTB')
 
-        next.resolve({ items: [post('51'), post('52')], page: 1, size: 50, total: 120 })
+        next.resolve(answer([post('51'), post('52')], 120, 1))
         await flushPromises()
 
         expect(router.currentRoute.value.fullPath).toBe('/posts/51?direction=bullish&page=1')
@@ -685,14 +690,14 @@ describe('FeedView', () => {
 
       it('crosses back to the previous page’s last post, without the page in the address', async () => {
         vi.mocked(fetchPosts)
-          .mockResolvedValueOnce({ items: [post('51'), post('52')], page: 1, size: 50, total: 120 })
+          .mockResolvedValueOnce(answer([post('51'), post('52')], 120, 1))
           .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
         const { wrapper, router } = await mountFeed('/posts/51?page=1')
 
         askStep(wrapper, 'previous')
         await flushPromises()
 
-        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {})
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
         expect(router.currentRoute.value.fullPath).toBe('/posts/2')
       })
 
@@ -700,7 +705,7 @@ describe('FeedView', () => {
         // A post came between the two reads (the nightly run): post 2 is now the first of page 2, not the last of page 1.
         vi.mocked(fetchPosts)
           .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
-          .mockResolvedValueOnce({ items: [post('2'), post('51')], page: 1, size: 50, total: 121 })
+          .mockResolvedValueOnce(answer([post('2'), post('51')], 121, 1))
         const { wrapper, router } = await mountFeed('/posts/2')
 
         askStep(wrapper, 'next')
@@ -714,7 +719,7 @@ describe('FeedView', () => {
         // Many posts came between the two reads: post 2 is now the last of page 2, its next post a page further.
         vi.mocked(fetchPosts)
           .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
-          .mockResolvedValueOnce({ items: [post('0'), post('2')], page: 1, size: 50, total: 170 })
+          .mockResolvedValueOnce(answer([post('0'), post('2')], 170, 1))
         const { wrapper, router } = await mountFeed('/posts/2')
 
         askStep(wrapper, 'next')
@@ -726,7 +731,7 @@ describe('FeedView', () => {
       })
 
       it('ignores a second step while a step crosses the page’s edge', async () => {
-        const next = deferred<Page<PostItem>>()
+        const next = deferred<PostPage>()
         vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
         const { wrapper, router } = await mountFeed('/posts/2')
         askStep(wrapper, 'next')
@@ -741,13 +746,13 @@ describe('FeedView', () => {
 
         expect(router.currentRoute.value.fullPath).toBe('/posts/2?page=1')
         expect(fetchPosts).toHaveBeenCalledTimes(2)
-        next.resolve({ items: [post('51'), post('52')], page: 1, size: 50, total: 120 })
+        next.resolve(answer([post('51'), post('52')], 120, 1))
         await flushPromises()
         expect(router.currentRoute.value.fullPath).toBe('/posts/51?page=1')
       })
 
       it('drops the step when the panel closes while its page loads: no post opens after it', async () => {
-        const next = deferred<Page<PostItem>>()
+        const next = deferred<PostPage>()
         vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
         const { wrapper, router } = await mountFeed('/posts/2')
         askStep(wrapper, 'next')
@@ -756,7 +761,7 @@ describe('FeedView', () => {
         // "Zamknij post": the list with the address's query.
         await router.replace('/posts?page=1')
         await flushPromises()
-        next.resolve({ items: [post('51'), post('52')], page: 1, size: 50, total: 120 })
+        next.resolve(answer([post('51'), post('52')], 120, 1))
         await flushPromises()
 
         expect(router.currentRoute.value.fullPath).toBe('/posts?page=1')
@@ -765,28 +770,31 @@ describe('FeedView', () => {
         expect(fetchPosts).toHaveBeenCalledTimes(2)
       })
 
-      it('drops the step when the filter changes while its page loads, at the same post and page', async () => {
-        const next = deferred<Page<PostItem>>()
+      it.each([
+        ['filter', '/posts/2?page=1&direction=bullish'],
+        ['scope', '/posts/2?page=1&scope=all'],
+      ])('drops the step when the %s changes while its page loads, at the same post and page', async (_, edited) => {
+        const next = deferred<PostPage>()
         vi.mocked(fetchPosts)
           .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
           .mockReturnValueOnce(next.promise)
-          .mockResolvedValueOnce({ items: [post('2'), post('51')], page: 1, size: 50, total: 80 })
+          .mockResolvedValueOnce(answer([post('2'), post('51')], 80, 1))
         const { wrapper, router } = await mountFeed('/posts/2')
         askStep(wrapper, 'next')
         await flushPromises()
 
-        // The address edited by hand: the same post and page, another filter.
-        await router.replace('/posts/2?page=1&direction=bullish')
+        // The address edited by hand: the same post and page, another filter or scope.
+        await router.replace(edited)
         await flushPromises()
-        next.resolve({ items: [post('51'), post('52')], page: 1, size: 50, total: 120 })
+        next.resolve(answer([post('51'), post('52')], 120, 1))
         await flushPromises()
 
-        expect(router.currentRoute.value.fullPath).toBe('/posts/2?page=1&direction=bullish')
+        expect(router.currentRoute.value.fullPath).toBe(edited)
         expect(panel(wrapper).attributes('data-stepping')).toBe('')
       })
 
       it('keeps the list and its page after a step’s page fails, sends one request and puts the address back', async () => {
-        const next = deferred<Page<PostItem>>()
+        const next = deferred<PostPage>()
         vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
         const { wrapper, router } = await mountFeed('/posts/2?direction=bullish', document.body)
         askStep(wrapper, 'next')
@@ -808,7 +816,7 @@ describe('FeedView', () => {
         expect(document.activeElement).not.toBe(wrapper.find('h1').element)
 
         // The error goes with its address; the step can be asked for again.
-        vi.mocked(fetchPosts).mockResolvedValueOnce({ items: [post('51'), post('52')], page: 1, size: 50, total: 120 })
+        vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('51'), post('52')], 120, 1))
         askStep(wrapper, 'next')
         await flushPromises()
         expect(panel(wrapper).attributes('data-step-error')).toBe('')
@@ -835,7 +843,7 @@ describe('FeedView', () => {
     it('reads the filter from the address and fills the form', async () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 3))
       const { wrapper } = await mountFeed('/posts?q=cdr&direction=bullish')
-      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'cdr', direction: 'bullish' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'cdr', direction: 'bullish' }, 'investment')
       expect(field(wrapper, 'input[type="search"]').value).toBe('cdr')
       expect(wrapper.findAll('form select').map((select) => (select.element as HTMLSelectElement).value)).toEqual([
         '',
@@ -856,7 +864,7 @@ describe('FeedView', () => {
       await flushPromises()
 
       expect(router.currentRoute.value.query).toEqual({ q: 'xtb', kind: 'company' })
-      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'xtb', kind: 'company' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'xtb', kind: 'company' }, 'investment')
       expect(window.scrollTo).not.toHaveBeenCalled()
       expect(document.activeElement).not.toBe(heading)
     })
@@ -872,7 +880,7 @@ describe('FeedView', () => {
       await flushPromises()
 
       expect(router.currentRoute.value.query).toEqual({ q: 'xtb' })
-      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'xtb' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'xtb' }, 'investment')
       expect(window.scrollTo).not.toHaveBeenCalled()
       expect(document.activeElement).not.toBe(heading)
 
@@ -891,14 +899,14 @@ describe('FeedView', () => {
       await flushPromises()
 
       expect(router.currentRoute.value.query).toEqual({ q: 'xtb', kind: 'company', page: '1' })
-      expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { q: 'xtb', kind: 'company' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { q: 'xtb', kind: 'company' }, 'investment')
     })
 
     it('says how many posts there are, or how many match the filter, in a status region', async () => {
       vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1')], 120)).mockResolvedValueOnce(answer([post('1')], 3))
       const { wrapper, router } = await mountFeed()
       const status = wrapper.find('[role="status"]')
-      expect(status.text()).toBe('Ocenione posty: 120')
+      expect(status.text()).toBe('Posty inwestycyjne: 120')
 
       await router.push('/posts?q=xtb')
       await flushPromises()
@@ -937,8 +945,8 @@ describe('FeedView', () => {
       await flushPromises()
 
       expect(router.currentRoute.value.fullPath).toBe('/posts')
-      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {})
-      expect(wrapper.find('[role="status"]').text()).toBe('Ocenione posty: 120')
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+      expect(wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
       expect(field(wrapper, 'input[type="search"]').value).toBe('')
       // The button is gone with the empty result: the focus goes to the start of the list.
       expect(document.activeElement).toBe(wrapper.find('h1').element)
@@ -952,7 +960,7 @@ describe('FeedView', () => {
       await flushPromises()
 
       expect(router.currentRoute.value.fullPath).toBe('/posts')
-      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {})
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
       expect(wrapper.find('form button[aria-expanded]').text()).toBe('Filtry')
       expect(wrapper.find('ul[aria-label="Włączone filtry"]').exists()).toBe(false)
     })
@@ -1001,7 +1009,7 @@ describe('FeedView', () => {
         await flushPromises()
 
         expect(router.currentRoute.value.query).toEqual({ q: 'orlen', direction: 'bullish' })
-        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'orlen', direction: 'bullish' })
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'orlen', direction: 'bullish' }, 'investment')
         expect(chips(wrapper).findAll('button').map((candidate) => candidate.text())).toEqual([
           'Cel: orlen',
           'Stanowisko: wzrostowo',
@@ -1049,8 +1057,8 @@ describe('FeedView', () => {
         await flushPromises()
 
         expect(router.currentRoute.value.fullPath).toBe('/posts')
-        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {})
-        expect(wrapper.find('[role="status"]').text()).toBe('Ocenione posty: 120')
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+        expect(wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
         expect(chips(wrapper).exists()).toBe(false)
       })
 
@@ -1068,12 +1076,12 @@ describe('FeedView', () => {
     it('drops an unknown value from the address instead of sending it', async () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 120))
       const { wrapper } = await mountFeed('/posts?kind=xyz')
-      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {})
-      expect(wrapper.find('[role="status"]').text()).toBe('Ocenione posty: 120')
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+      expect(wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
     })
 
     it('ignores the answer of an earlier filter that arrives after the latest one', async () => {
-      const answers = new Map<string, (value: Page<PostItem>) => void>()
+      const answers = new Map<string, (value: PostPage) => void>()
       vi.mocked(fetchPosts)
         .mockResolvedValueOnce(answer([post('1')], 120))
         .mockImplementation((_page, _size, filter) => new Promise((resolve) => answers.set(filter?.q ?? '', resolve)))
@@ -1100,6 +1108,236 @@ describe('FeedView', () => {
       await router.push('/posts?q=xtb&utm_source=link')
       await flushPromises()
       expect(fetchPosts).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('scope', () => {
+    const COUNTS: ScopeCounts = { investment: 128, all: 165 }
+
+    function scopeGroup(wrapper: VueWrapper) {
+      return wrapper.find('[role="group"][aria-label="Zakres postów"]')
+    }
+
+    function option(wrapper: VueWrapper, start: string) {
+      const found = scopeGroup(wrapper).findAll('button').find((candidate) => candidate.text().startsWith(start))
+      if (!found) throw new Error(`no option "${start}"`)
+      return found
+    }
+
+    it('stands by the heading and sends the scope of the address', async () => {
+      vi.mocked(fetchPosts).mockResolvedValue(scoped([post('1')], COUNTS, 'all'))
+      const { wrapper } = await mountFeed('/posts?scope=all')
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+      expect(wrapper.find('.page-head').find('[role="group"]').attributes('aria-label')).toBe('Zakres postów')
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne 128')
+      expect(option(wrapper, 'Inwestycyjne').attributes('aria-pressed')).toBe('false')
+      expect(option(wrapper, 'Wszystkie').text()).toBe('Wszystkie 165')
+      expect(option(wrapper, 'Wszystkie').attributes('aria-pressed')).toBe('true')
+    })
+
+    it('takes an unknown scope in the address as the investment posts', async () => {
+      vi.mocked(fetchPosts).mockResolvedValue(scoped([post('1')], COUNTS))
+      const { wrapper } = await mountFeed('/posts?scope=xyz')
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+      expect(option(wrapper, 'Inwestycyjne').attributes('aria-pressed')).toBe('true')
+    })
+
+    it('changes the scope in the address from the first page, keeps the filter and gives the focus to the heading', async () => {
+      vi.mocked(fetchPosts)
+        .mockResolvedValueOnce(scoped([post('51')], COUNTS, 'investment', 1))
+        .mockResolvedValueOnce(scoped([post('1')], COUNTS, 'all'))
+      const { wrapper, router } = await mountFeed('/posts?q=xtb&page=1', document.body)
+
+      await option(wrapper, 'Wszystkie').trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ q: 'xtb', scope: 'all' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'xtb' }, 'all')
+      expect(option(wrapper, 'Wszystkie').attributes('aria-pressed')).toBe('true')
+      expect(document.activeElement).toBe(wrapper.find('h1').element)
+      expect(window.scrollTo).not.toHaveBeenCalled()
+
+      await option(wrapper, 'Inwestycyjne').trigger('click')
+      await flushPromises()
+
+      // The default scope has no key in the address.
+      expect(router.currentRoute.value.query).toEqual({ q: 'xtb' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'xtb' }, 'investment')
+    })
+
+    it('loads the list again when only the scope of the address changes, by "back" and "forward" too', async () => {
+      vi.mocked(fetchPosts).mockImplementation(async (_page, _size, _filter, scope) => scoped([post('1')], COUNTS, scope))
+      const { wrapper, router } = await mountFeed('/posts', document.body)
+
+      await router.push('/posts?scope=all')
+      await flushPromises()
+      expect(fetchPosts).toHaveBeenCalledTimes(2)
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+      expect(document.activeElement).toBe(wrapper.find('h1').element)
+
+      router.back()
+      await flushPromises()
+      expect(fetchPosts).toHaveBeenCalledTimes(3)
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+      expect(option(wrapper, 'Inwestycyjne').attributes('aria-pressed')).toBe('true')
+
+      router.forward()
+      await flushPromises()
+      expect(fetchPosts).toHaveBeenCalledTimes(4)
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+    })
+
+    it('keeps its counts while another scope loads, and has none while a new filter loads', async () => {
+      vi.mocked(fetchPosts).mockResolvedValueOnce(scoped([post('1')], COUNTS)).mockReturnValue(never())
+      const { wrapper, router } = await mountFeed()
+
+      await option(wrapper, 'Wszystkie').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('.posts .loading-state').exists()).toBe(true)
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne 128')
+      expect(option(wrapper, 'Wszystkie').text()).toBe('Wszystkie 165')
+      expect(option(wrapper, 'Wszystkie').attributes('aria-pressed')).toBe('true')
+      expect(option(wrapper, 'Inwestycyjne').attributes('disabled')).toBeUndefined()
+
+      await router.push('/posts?q=xtb&scope=all')
+      await flushPromises()
+
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne')
+      expect(option(wrapper, 'Wszystkie').text()).toBe('Wszystkie')
+      expect(option(wrapper, 'Inwestycyjne').attributes('disabled')).toBeDefined()
+      expect(option(wrapper, 'Wszystkie').attributes('disabled')).toBeDefined()
+    })
+
+    it('keeps its counts while another page loads', async () => {
+      vi.mocked(fetchPosts).mockResolvedValueOnce(scoped([post('1')], COUNTS)).mockReturnValue(never())
+      const { wrapper } = await mountFeed()
+
+      await button(wrapper, 'Starsze').trigger('click')
+      await flushPromises()
+
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne 128')
+    })
+
+    it('is disabled without counts on the first entry and after an error with no list', async () => {
+      vi.mocked(fetchPosts).mockReturnValue(never())
+      const { wrapper } = await mountFeed()
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne')
+      expect(option(wrapper, 'Inwestycyjne').attributes('disabled')).toBeDefined()
+      expect(option(wrapper, 'Wszystkie').attributes('disabled')).toBeDefined()
+      wrapper.unmount()
+
+      vi.mocked(fetchPosts).mockRejectedValue(new TypeError('Failed to fetch'))
+      const failed = await mountFeed()
+      expect(option(failed.wrapper, 'Wszystkie').text()).toBe('Wszystkie')
+      expect(option(failed.wrapper, 'Wszystkie').attributes('disabled')).toBeDefined()
+    })
+
+    it('stays in the address when paging, filtering, taking a marker off or clearing the filter, and in the row links', async () => {
+      vi.mocked(fetchPosts).mockImplementation(async (page, _size, _filter, scope) =>
+        scoped([post('1')], { investment: 120, all: 120 }, scope, page),
+      )
+      const { wrapper, router } = await mountFeed('/posts?q=orlen&direction=bullish&scope=all', document.body)
+      expect(wrapper.find('ol > li a').attributes('href')).toBe('/posts/1?q=orlen&direction=bullish&scope=all')
+
+      await button(wrapper, 'Starsze').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({ q: 'orlen', direction: 'bullish', scope: 'all', page: '1' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { q: 'orlen', direction: 'bullish' }, 'all')
+
+      await wrapper.find('form input[type="search"]').setValue('kghm')
+      await wrapper.find('form button[type="submit"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({ q: 'kghm', direction: 'bullish', scope: 'all' })
+
+      const chip = wrapper
+        .find('ul[aria-label="Włączone filtry"]')
+        .findAll('button')
+        .find((candidate) => candidate.attributes('aria-label') === 'Usuń filtr: Stanowisko: wzrostowo')!
+      await chip.trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({ q: 'kghm', scope: 'all' })
+
+      await wrapper.find('ul[aria-label="Włączone filtry"]').findAll('button').at(-1)!.trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({ scope: 'all' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+      // The scope is no filter: no marker, no count in "Filtry".
+      expect(wrapper.find('ul[aria-label="Włączone filtry"]').exists()).toBe(false)
+      expect(wrapper.find('form button[aria-expanded]').text()).toBe('Filtry')
+    })
+
+    it('keeps the scope when the form clears the filter', async () => {
+      vi.mocked(fetchPosts).mockImplementation(async (page, _size, _filter, scope) =>
+        scoped([post('1')], { investment: 3, all: 3 }, scope, page),
+      )
+      const { wrapper, router } = await mountFeed('/posts?q=xtb&scope=all', document.body)
+
+      await wrapper.findAll('form button').find((candidate) => candidate.text() === 'Wyczyść filtry')!.trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe('/posts?scope=all')
+    })
+
+    it('offers all the posts when no post is an investment one, and gives the focus to the heading once they are there', async () => {
+      vi.mocked(fetchPosts)
+        .mockResolvedValueOnce(scoped([], { investment: 0, all: 12 }))
+        .mockResolvedValueOnce(scoped([post('1')], { investment: 0, all: 12 }, 'all'))
+      const { wrapper, router } = await mountFeed('/posts', document.body)
+      const empty = wrapper.find('.posts .state')
+      expect(empty.find('h2').text()).toBe('Brak postów inwestycyjnych')
+      expect(empty.find('.state-text').text()).toBe('Pozostałe posty są w zakresie „Wszystkie”.')
+      expect(wrapper.text()).not.toContain('Brak ocenionych postów')
+      expect(wrapper.find('[role="status"]').text()).toBe('')
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne 0')
+
+      await button(wrapper, 'Pokaż wszystkie').trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ scope: 'all' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+      expect(wrapper.find('ol > li').text()).toContain('Wpis 1 o XTB')
+      expect(document.activeElement).toBe(wrapper.find('h1').element)
+    })
+
+    it('gives the focus to the heading, not the page, when all the posts fail to load after "Pokaż wszystkie"', async () => {
+      vi.mocked(fetchPosts)
+        .mockResolvedValueOnce(scoped([], { investment: 0, all: 12 }))
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      const { wrapper } = await mountFeed('/posts', document.body)
+
+      await button(wrapper, 'Pokaż wszystkie').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('.posts [role="alert"] h2').text()).toBe('Nie udało się wczytać postów')
+      expect(window.scrollTo).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(wrapper.find('h1').element)
+    })
+
+    it('says that there are no posts yet when neither scope has one', async () => {
+      vi.mocked(fetchPosts).mockResolvedValue(scoped([], { investment: 0, all: 0 }))
+      const { wrapper } = await mountFeed()
+      expect(wrapper.find('.posts .state h2').text()).toBe('Brak ocenionych postów')
+      expect(wrapper.text()).not.toContain('Pokaż wszystkie')
+    })
+
+    it('says how many posts the scope has, or how many match the filter, for a screen reader', async () => {
+      vi.mocked(fetchPosts)
+        .mockResolvedValueOnce(scoped([post('1')], COUNTS))
+        .mockResolvedValueOnce(scoped([post('1')], COUNTS, 'all'))
+        .mockResolvedValueOnce(scoped([post('1')], { investment: 3, all: 3 }, 'all'))
+      const { wrapper, router } = await mountFeed()
+      const status = wrapper.find('[role="status"]')
+      expect(status.text()).toBe('Posty inwestycyjne: 128')
+      expect(status.classes()).toContain('visually-hidden')
+
+      await router.push('/posts?scope=all')
+      await flushPromises()
+      expect(status.text()).toBe('Wszystkie posty: 165')
+
+      await router.push('/posts?q=xtb&scope=all')
+      await flushPromises()
+      expect(status.text()).toBe('Pasujące do filtra: 3')
     })
   })
 })

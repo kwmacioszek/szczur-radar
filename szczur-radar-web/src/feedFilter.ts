@@ -2,7 +2,7 @@
 // back/forward keep it. Read leniently: a hand-made link drops what the API would refuse with a 400 (an
 // unknown value, a U+0000 in the text, a page above the API's largest).
 import type { LocationQuery, LocationQueryValue } from 'vue-router'
-import { DIRECTIONS, MAX_PAGE, type PostFilter, TARGET_KINDS } from './api/posts'
+import { DIRECTIONS, MAX_PAGE, type PostFilter, type PostScope, TARGET_KINDS } from './api/posts'
 import { WHITE_SPACE } from './whitespace'
 
 /** The API's limit for `q` (PostController, `@Size(max = 100)`). */
@@ -96,4 +96,18 @@ export function withoutFilterKey(filter: PostFilter, key: FilterKey): PostFilter
 
 export function sameFilter(a: PostFilter, b: PostFilter): boolean {
   return (a.q ?? '') === (b.q ?? '') && a.kind === b.kind && a.direction === b.direction
+}
+
+/**
+ * The scope of the list in the address (`?scope=all`, FR-007), read and written like the filter but not part of it: it
+ * is no key of `PostFilter`, never counted in "Filtry: N", has no marker, and "Wyczyść filtry" leaves it as it is. Only
+ * `all` is another scope: no key, `investment` and an unknown value are the default.
+ */
+export function scopeFromQuery(query: LocationQuery): PostScope {
+  return first(query.scope) === 'all' ? 'all' : 'investment'
+}
+
+/** The address key of the scope: none for the default, as the filter has no key without a value. */
+export function scopeToQuery(scope: PostScope): Record<string, string> {
+  return scope === 'all' ? { scope: 'all' } : {}
 }

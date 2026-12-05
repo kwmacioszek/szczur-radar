@@ -122,7 +122,8 @@ test.describe('data danych', () => {
       await page.goto('/posts')
       const main = page.getByRole('main')
 
-      await expect(main.getByRole('status')).toHaveText('Ocenione posty: 120')
+      await expect(main.getByRole('group', { name: 'Zakres postów', exact: true })
+        .getByRole('button', { name: 'Inwestycyjne 128', exact: true })).toBeVisible()
       const banner = page.getByRole('banner')
       await expect(banner.getByText('Dane:', { exact: true })).toHaveCount(0)
       await expect(banner.getByText('Dane nie były jeszcze aktualizowane.', { exact: true })).toHaveCount(0)

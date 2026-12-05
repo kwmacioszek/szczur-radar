@@ -9,16 +9,18 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
 // dev/mock-api.js: feed post n is 00000000-0000-4000-8000-0004 followed by n as 8 digits; post 0 (variant 0, a Wykop
-// entry without a title, by uzytkownik0) is the first row of the first page, about CDR; post 70 is on the second page.
+// entry without a title, by uzytkownik0) is the first row of the first page, about CDR; post 70 (variant 4, the
+// prefilter's) is on no page of the default scope, yet its link opens it.
 const postPath = (n: number) => `/posts/00000000-0000-4000-8000-0004${String(n).padStart(8, '0')}`
 const POST_0_NAME = 'Wpis użytkownika uzytkownik0'
-// With the filter "wzrostowo" 60 posts match (variants 0, 2 and 5): the second page has 10 rows, the first of them
-// post 101, the Orlen link.
+// With the filter "wzrostowo" 80 investment posts match (variants 0, 2 and 5, without the 10 not investment related
+// ones): the second page has 30 rows, the first of them post 104, a Reddit post without a title.
 const BULLISH_PAGE_1 = '/posts?page=1&direction=bullish'
-const ORLEN_TITLE = 'Orlen ogłasza buyback za 4 mld zł'
+const BULLISH_PAGE_1_FIRST = 'Post użytkownika uzytkownik104'
 
 // The highlight (S-53, ui-design.md "Cytat w treści"): post 0 quotes its text, post 1 (a link without a body) and post 5
-// (the Orlen link) quote their whole title, post 4 is the prefilter's (no target, no claim: nothing to highlight).
+// (the Orlen link, the fifth row: post 4 is not in the default scope) quote their whole title, post 4 is the
+// prefilter's (no target, no claim: nothing to highlight), opened by its link.
 const HIGHLIGHT = 'Podświetl fragmenty, na których oparto ocenę'
 const POST_0_BODY =
   'CDR po wynikach -8% na otwarciu, ktoś jeszcze trzyma? Ja dobieram, bo wycena po spadku wygląda rozsądnie, a guidance na Q4 nie zmieniło się mimo opóźnienia premiery. Zobaczymy, czy rynek to doceni przed świętami, bo historycznie grudzień był dla nich mocny, a sentyment na forum jest teraz fatalny.'
@@ -30,10 +32,14 @@ const POST_0_MARKS = [
   'rynek',
 ]
 const KNF_TITLE = 'KNF ostrzega przed nowym schematem piramidy finansowej'
+const ORLEN_TITLE = 'Orlen ogłasza buyback za 4 mld zł'
+const ORLEN_ROW = 4
 
-// The steps (S-53): post 49 (the KNF link) is the last row of the first page and post 50 (a Reddit post) the first of
-// the second; post 119 (the Orlen link) ends the list. With the filter "wzrostowo" post 98 ends its first page.
-const POST_50_NAME = 'Post użytkownika uzytkownik50'
+// The steps (S-53) in the default scope, 128 investment posts on 3 pages: post 63 (a comment) is the last row of the
+// first page and post 65 (the Orlen link) the first of the second; post 164 (a Reddit post) ends the list, after
+// post 163 (the KNF link). With the filter "wzrostowo" (80 posts, 2 pages) post 102 ends its first page and post 104
+// begins the second.
+const POST_63_NAME = 'Komentarz użytkownika uzytkownik63'
 const BULLISH = '/posts?direction=bullish'
 const BULLISH_LAST_OF_PAGE_0 = 49
 
@@ -42,7 +48,7 @@ function markedTexts(scope: Locator): Promise<(string | null)[]> {
   return scope.evaluate((element) => Array.from(element.getElementsByTagName('mark'), (mark) => mark.textContent))
 }
 
-/** The row of feed post n on the first page of the list (the rows are posts 0–49, newest first). */
+/** The nth row (from 0) of the page of the list on screen. */
 function row(page: Page, n: number) {
   return page.getByRole('main').getByRole('listitem').getByRole('link').nth(n)
 }
@@ -86,9 +92,9 @@ test('„Zamknij post” zamyka panel, oddaje fokus wierszowi i wraca do listy z
   await page.goto(BULLISH_PAGE_1)
   const row = firstRow(page)
   await row.click()
-  const dialog = postDialog(page, ORLEN_TITLE)
+  const dialog = postDialog(page, BULLISH_PAGE_1_FIRST)
   await expect(dialog).toBeVisible()
-  await expect(page).toHaveURL(`${postPath(101)}?page=1&direction=bullish`)
+  await expect(page).toHaveURL(`${postPath(104)}?page=1&direction=bullish`)
 
   await dialog.getByRole('button', { name: 'Zamknij post', exact: true }).click()
 
@@ -103,7 +109,7 @@ test('Esc zamyka panel, oddaje fokus wierszowi i wraca do listy z tym samym filt
   await page.goto(BULLISH_PAGE_1)
   const row = firstRow(page)
   await row.click()
-  const dialog = postDialog(page, ORLEN_TITLE)
+  const dialog = postDialog(page, BULLISH_PAGE_1_FIRST)
   await expect(dialog).toBeVisible()
 
   await page.keyboard.press('Escape')
@@ -111,6 +117,27 @@ test('Esc zamyka panel, oddaje fokus wierszowi i wraca do listy z tym samym filt
   await expect(dialog).toHaveCount(0)
   await expect(page).toHaveURL(BULLISH_PAGE_1)
   await expect(row).toBeFocused()
+})
+
+test('zamknięcie posta otwartego przy zakresie „Wszystkie” wraca na listę z tym samym zakresem i stroną', async ({ page }) => {
+  await page.goto('/posts?scope=all&page=1')
+  const main = page.getByRole('main')
+  await expect(main.getByText('Strona 2 z 4', { exact: true })).toBeVisible()
+  const row = firstRow(page)
+  await row.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  // Post 50, the first of the second page of every post.
+  await expect(page).toHaveURL(`${postPath(50)}?scope=all&page=1`)
+
+  await dialog.getByRole('button', { name: 'Zamknij post', exact: true }).click()
+
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL('/posts?scope=all&page=1')
+  await expect(row).toBeFocused()
+  await expect(main.getByText('Strona 2 z 4', { exact: true })).toBeVisible()
+  await expect(main.getByRole('group', { name: 'Zakres postów', exact: true })
+    .getByRole('button', { name: 'Wszystkie 165', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('otwarcie i zamknięcie panelu nie przewija listy na górę', async ({ page }) => {
@@ -220,7 +247,7 @@ test('panel posta podświetla w treści fragmenty, na których oparto ocenę, a 
   await dialog.getByRole('button', { name: 'Zamknij post', exact: true }).click()
   await expect(dialog).toHaveCount(0)
 
-  await row(page, 5).click()
+  await row(page, ORLEN_ROW).click()
 
   const heading = postDialog(page, ORLEN_TITLE).getByRole('heading', { level: 2, name: ORLEN_TITLE, exact: true })
   await expect(heading).toBeVisible()
@@ -265,7 +292,7 @@ test('odznaczenie podświetlenia zostawia ten sam tekst w tych samych liniach, b
   // The choice is the app's: closed and another post opened, it stays off.
   await dialog.getByRole('button', { name: 'Zamknij post', exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  await row(page, 5).click()
+  await row(page, ORLEN_ROW).click()
   const orlen = postDialog(page, ORLEN_TITLE)
   await expect(orlen.getByRole('checkbox', { name: HIGHLIGHT, exact: true })).not.toBeChecked()
   expect(await markedTexts(orlen)).toEqual([])
@@ -277,8 +304,8 @@ test('odznaczenie podświetlenia zostawia ten sam tekst w tych samych liniach, b
 })
 
 test('post odsiany bez celów i tez nie ma pola podświetlenia ani podświetlonych fragmentów', async ({ page }) => {
-  await page.goto('/posts')
-  await row(page, 4).click()
+  // On no page of the default scope: its link opens it.
+  await page.goto(postPath(4))
 
   const dialog = postDialog(page, 'Wpis użytkownika uzytkownik4')
   await expect(dialog.getByRole('heading', { level: 3, name: 'Ocena', exact: true })).toBeVisible()
@@ -310,7 +337,7 @@ test('„Następny post” pokazuje następny post listy z jego adresem i liczni
   await row(page, 0).click()
   const first = postDialog(page, POST_0_NAME)
   await expect(first.getByRole('button', { name: 'Poprzedni post', exact: true })).toBeDisabled()
-  await expect(first.getByText('Post 1 z 120', { exact: true })).toBeVisible()
+  await expect(first.getByText('Post 1 z 128', { exact: true })).toBeVisible()
   // Nothing is announced on opening: the title names the dialog and takes the focus.
   await expect(first.getByRole('status')).toHaveText('')
 
@@ -322,9 +349,9 @@ test('„Następny post” pokazuje następny post listy z jego adresem i liczni
   await expect(page).toHaveURL(postPath(1))
   await expect(row(page, 1)).toHaveAttribute('aria-current', 'true')
   await expect(row(page, 0)).not.toHaveAttribute('aria-current', 'true')
-  await expect(dialog.getByText('Post 2 z 120', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Post 2 z 128', { exact: true })).toBeVisible()
   await expect(next).toBeFocused()
-  await expect(dialog.getByRole('status')).toHaveText(`Post 2 z 120: ${KNF_TITLE}`)
+  await expect(dialog.getByRole('status')).toHaveText(`Post 2 z 128: ${KNF_TITLE}`)
   await expect(dialog.getByRole('button', { name: 'Poprzedni post', exact: true })).toBeEnabled()
 
   // The second Enter goes on.
@@ -333,22 +360,22 @@ test('„Następny post” pokazuje następny post listy z jego adresem i liczni
   const third = postDialog(page, 'Post użytkownika uzytkownik2')
   await expect(third).toBeVisible()
   await expect(page).toHaveURL(postPath(2))
-  await expect(third.getByText('Post 3 z 120', { exact: true })).toBeVisible()
+  await expect(third.getByText('Post 3 z 128', { exact: true })).toBeVisible()
   await expect(third.getByRole('button', { name: 'Następny post', exact: true })).toBeFocused()
-  await expect(third.getByRole('status')).toHaveText('Post 3 z 120: Post użytkownika uzytkownik2')
+  await expect(third.getByRole('status')).toHaveText('Post 3 z 128: Post użytkownika uzytkownik2')
 })
 
 test('„Następny post” na ostatnim wierszu strony wczytuje następną stronę pod panelem i pokazuje jej pierwszy post', async ({ page }) => {
   await page.goto('/posts')
   await row(page, 49).click()
-  await expect(postDialog(page, KNF_TITLE).getByText('Post 50 z 120', { exact: true })).toBeVisible()
+  await expect(postDialog(page, POST_63_NAME).getByText('Post 50 z 128', { exact: true })).toBeVisible()
 
-  await postDialog(page, KNF_TITLE).getByRole('button', { name: 'Następny post', exact: true }).click()
+  await postDialog(page, POST_63_NAME).getByRole('button', { name: 'Następny post', exact: true }).click()
 
-  const dialog = postDialog(page, POST_50_NAME)
+  const dialog = postDialog(page, ORLEN_TITLE)
   await expect(dialog).toBeVisible()
-  await expect(page).toHaveURL(`${postPath(50)}?page=1`)
-  await expect(dialog.getByText('Post 51 z 120', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(`${postPath(65)}?page=1`)
+  await expect(dialog.getByText('Post 51 z 128', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Następny post', exact: true })).toBeFocused()
   // The list under the panel is the second page, its first row selected.
   await expect(page.getByRole('main').getByText('Strona 2 z 3', { exact: true })).toBeVisible()
@@ -357,51 +384,52 @@ test('„Następny post” na ostatnim wierszu strony wczytuje następną stron�
   // And back across the same edge, to the first page's last post, without the page in the address.
   await dialog.getByRole('button', { name: 'Poprzedni post', exact: true }).click()
 
-  await expect(postDialog(page, KNF_TITLE)).toBeVisible()
-  await expect(page).toHaveURL(postPath(49))
+  await expect(postDialog(page, POST_63_NAME)).toBeVisible()
+  await expect(page).toHaveURL(postPath(63))
   await expect(page.getByRole('main').getByText('Strona 1 z 3', { exact: true })).toBeVisible()
-  await expect(postDialog(page, KNF_TITLE).getByRole('button', { name: 'Poprzedni post', exact: true })).toBeFocused()
+  await expect(postDialog(page, POST_63_NAME).getByRole('button', { name: 'Poprzedni post', exact: true })).toBeFocused()
 })
 
 test('z filtrem „Następny post” przechodzi przez granicę strony filtra i zostawia filtr w adresie', async ({ page }) => {
   await page.goto(BULLISH)
   await row(page, BULLISH_LAST_OF_PAGE_0).click()
-  const last = postDialog(page, 'Post użytkownika uzytkownik98')
-  await expect(last.getByText('Post 50 z 60', { exact: true })).toBeVisible()
+  const last = postDialog(page, 'Wpis użytkownika uzytkownik102')
+  await expect(last.getByText('Post 50 z 80', { exact: true })).toBeVisible()
 
   await last.getByRole('button', { name: 'Następny post', exact: true }).click()
 
-  const dialog = postDialog(page, ORLEN_TITLE)
+  const dialog = postDialog(page, BULLISH_PAGE_1_FIRST)
   await expect(dialog).toBeVisible()
-  await expect(page).toHaveURL(`${postPath(101)}?direction=bullish&page=1`)
-  await expect(dialog.getByText('Post 51 z 60', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(`${postPath(104)}?direction=bullish&page=1`)
+  await expect(dialog.getByText('Post 51 z 80', { exact: true })).toBeVisible()
   await expect(page.getByRole('main').getByText('Strona 2 z 2', { exact: true })).toBeVisible()
 })
 
 test('na ostatnim poście listy „Następny post” jest wyłączony, a fokus przechodzi na tytuł posta', async ({ page }) => {
   await page.goto('/posts?page=2')
-  await row(page, 18).click()
-  await expect(postDialog(page, 'Wpis użytkownika uzytkownik118').getByText('Post 119 z 120', { exact: true })).toBeVisible()
+  await row(page, 26).click()
+  await expect(postDialog(page, KNF_TITLE).getByText('Post 127 z 128', { exact: true })).toBeVisible()
 
-  await postDialog(page, 'Wpis użytkownika uzytkownik118').getByRole('button', { name: 'Następny post', exact: true }).click()
+  await postDialog(page, KNF_TITLE).getByRole('button', { name: 'Następny post', exact: true }).click()
 
-  const dialog = postDialog(page, ORLEN_TITLE)
-  await expect(page).toHaveURL(`${postPath(119)}?page=2`)
-  await expect(dialog.getByText('Post 120 z 120', { exact: true })).toBeVisible()
+  const name = 'Post użytkownika uzytkownik164'
+  const dialog = postDialog(page, name)
+  await expect(page).toHaveURL(`${postPath(164)}?page=2`)
+  await expect(dialog.getByText('Post 128 z 128', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Następny post', exact: true })).toBeDisabled()
-  await expect(dialog.getByRole('heading', { level: 2, name: ORLEN_TITLE, exact: true })).toBeFocused()
-  await expect(dialog.getByRole('status')).toHaveText(`Post 120 z 120: ${ORLEN_TITLE}`)
+  await expect(dialog.getByRole('heading', { level: 2, name, exact: true })).toBeFocused()
+  await expect(dialog.getByRole('status')).toHaveText(`Post 128 z 128: ${name}`)
 })
 
 test('„Zamknij post” po krokach wraca do listy z tym samym filtrem i stroną, z fokusem na wierszu ostatniego posta', async ({ page }) => {
   await page.goto(BULLISH)
   await row(page, BULLISH_LAST_OF_PAGE_0).click()
-  await postDialog(page, 'Post użytkownika uzytkownik98').getByRole('button', { name: 'Następny post', exact: true }).click()
-  const orlen = postDialog(page, ORLEN_TITLE)
-  await expect(orlen).toBeVisible()
-  await orlen.getByRole('button', { name: 'Następny post', exact: true }).click()
-  const dialog = postDialog(page, 'Wpis użytkownika uzytkownik102')
-  await expect(dialog.getByText('Post 52 z 60', { exact: true })).toBeVisible()
+  await postDialog(page, 'Wpis użytkownika uzytkownik102').getByRole('button', { name: 'Następny post', exact: true }).click()
+  const first = postDialog(page, BULLISH_PAGE_1_FIRST)
+  await expect(first).toBeVisible()
+  await first.getByRole('button', { name: 'Następny post', exact: true }).click()
+  const dialog = postDialog(page, ORLEN_TITLE)
+  await expect(dialog.getByText('Post 52 z 80', { exact: true })).toBeVisible()
 
   await dialog.getByRole('button', { name: 'Zamknij post', exact: true }).click()
 
@@ -428,7 +456,7 @@ test.describe('następna strona listy w trakcie wczytywania', () => {
   test('krok przez granicę strony w trakcie wczytywania zajmuje przycisk, a panel zostaje na poście', async ({ page }) => {
     await page.goto('/posts')
     await row(page, 49).click()
-    const dialog = postDialog(page, KNF_TITLE)
+    const dialog = postDialog(page, POST_63_NAME)
     const next = dialog.getByRole('button', { name: 'Następny post', exact: true })
 
     await next.click()
@@ -436,14 +464,14 @@ test.describe('następna strona listy w trakcie wczytywania', () => {
     await expect(next).toHaveAttribute('aria-busy', 'true')
     await expect(next).toBeDisabled()
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Post 50 z 120', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('Post 50 z 128', { exact: true })).toBeVisible()
     await expect(page.getByRole('main').getByText('Strona 1 z 3', { exact: true })).toBeVisible()
   })
 
   test('w trakcie kroku przez granicę strony „Poprzedni post” też jest wyłączony', async ({ page }) => {
     await page.goto('/posts')
     await row(page, 49).click()
-    const dialog = postDialog(page, KNF_TITLE)
+    const dialog = postDialog(page, POST_63_NAME)
     const previous = dialog.getByRole('button', { name: 'Poprzedni post', exact: true })
     await expect(previous).toBeEnabled()
 
@@ -460,16 +488,16 @@ test.describe('błąd następnej strony listy', () => {
   test('błąd wczytania następnej strony to komunikat w panelu, który zostaje na poście, a lista pod nim bez błędu', async ({ page }) => {
     await page.goto('/posts')
     await row(page, 49).click()
-    const dialog = postDialog(page, KNF_TITLE)
+    const dialog = postDialog(page, POST_63_NAME)
     const next = dialog.getByRole('button', { name: 'Następny post', exact: true })
 
     await next.click()
 
     await expect(dialog.getByRole('alert')).toHaveText('Nie udało się wczytać następnej strony listy.')
     await expect(dialog).toBeVisible()
-    await expect(page).toHaveURL(postPath(49))
+    await expect(page).toHaveURL(postPath(63))
     await expect(next).toBeFocused()
-    await expect(dialog.getByText('Post 50 z 120', { exact: true })).toBeVisible()
+    await expect(dialog.getByText('Post 50 z 128', { exact: true })).toBeVisible()
     await expect(page.getByRole('main').getByText('Nie udało się wczytać postów', { exact: true })).toHaveCount(0)
     await expect(page.getByRole('main').getByText('Strona 1 z 3', { exact: true })).toBeVisible()
     await expect(row(page, 49)).toHaveAttribute('aria-current', 'true')
@@ -492,7 +520,8 @@ test.describe('na wąskim ekranie', () => {
     await page.goto('/posts?page=1')
     const row = firstRow(page)
     await row.click()
-    const dialog = postDialog(page, 'Post użytkownika uzytkownik50')
+    // Post 65, the first of the second page: the Orlen link of Reddit.
+    const dialog = postDialog(page, 'Orlen ogłasza buyback za 4 mld zł')
     await expect(dialog).toBeVisible()
 
     // Once it has slid in (it moves only by `transform`, where motion is welcome).
@@ -508,17 +537,17 @@ test.describe('na wąskim ekranie', () => {
   test('przy 375 px „wstecz” po krokach zamyka panel i wraca na stronę listy, z której go otwarto', async ({ page }) => {
     await page.goto('/posts')
     await row(page, 48).click()
-    const opened = postDialog(page, 'Wpis użytkownika uzytkownik48')
+    const opened = postDialog(page, 'Post użytkownika uzytkownik62')
     // Once it has slid in, the bar fits the screen: its last button ends inside it.
     await expect.poll(() => opened.boundingBox()).toEqual({ x: 0, y: 0, width: 375, height: 812 })
     const box = await opened.getByRole('button', { name: 'Zamknij post', exact: true }).boundingBox()
     expect(box!.x + box!.width).toBeLessThanOrEqual(375)
 
     await opened.getByRole('button', { name: 'Następny post', exact: true }).click()
-    await postDialog(page, KNF_TITLE).getByRole('button', { name: 'Następny post', exact: true }).click()
-    const dialog = postDialog(page, POST_50_NAME)
+    await postDialog(page, POST_63_NAME).getByRole('button', { name: 'Następny post', exact: true }).click()
+    const dialog = postDialog(page, ORLEN_TITLE)
     await expect(dialog).toBeVisible()
-    await expect(page).toHaveURL(`${postPath(50)}?page=1`)
+    await expect(page).toHaveURL(`${postPath(65)}?page=1`)
 
     await page.goBack()
 
@@ -534,8 +563,8 @@ test.describe('na ekranie 320 px', () => {
   test('przy 320 px pasek panelu z licznikiem i przejściami mieści się w szerokości ekranu', async ({ page }) => {
     await page.goto('/posts')
     await row(page, 10).click()
-    const dialog = postDialog(page, 'Wpis użytkownika uzytkownik10')
-    await expect(dialog.getByText('Post 11 z 120', { exact: true })).toBeVisible()
+    const dialog = postDialog(page, KNF_TITLE)
+    await expect(dialog.getByText('Post 11 z 128', { exact: true })).toBeVisible()
     // Once it has slid in.
     await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, width: 320, height: 640 })
 

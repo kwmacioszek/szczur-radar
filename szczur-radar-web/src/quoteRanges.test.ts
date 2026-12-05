@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AssessmentOutput, Claim, Page, PostItem, Quote, QuoteDocument, QuoteField, Target } from './api/posts'
+import type { AssessmentOutput, Claim, PostItem, PostPage, Quote, QuoteDocument, QuoteField, Target } from './api/posts'
 import post from './contract/post.json'
 import postsPage from './contract/posts-page.json'
 import { installMock } from './contract/mockApi'
@@ -372,25 +372,26 @@ function notFound(item: PostItem): Quote[] {
 async function mockFeed(): Promise<PostItem[]> {
   const api = await installMock()
   const items: PostItem[] = []
-  for (let page = 0; page <= 2; page++) {
-    const response = await api.call('GET', `/api/posts?page=${page}&size=50`)
+  // Every post of the feed: the scope "all" (4 pages of 50), not only the investment posts of the default scope.
+  for (let page = 0; page <= 3; page++) {
+    const response = await api.call('GET', `/api/posts?page=${page}&size=50&scope=all`)
     expect(response.status).toBe(200)
-    items.push(...(response.body as Page<PostItem>).items)
+    items.push(...(response.body as PostPage).items)
   }
   return items
 }
 
 describe('every quote the SPA is shown is found', () => {
   it('in the contract files post.json and posts-page.json', () => {
-    const items = [post as unknown as PostItem, ...(postsPage as unknown as Page<PostItem>).items]
+    const items = [post as unknown as PostItem, ...(postsPage as unknown as PostPage).items]
     const quotes = items.flatMap(quotesOf)
     expect(quotes.length).toBeGreaterThan(0)
     expect(items.flatMap(notFound)).toEqual([])
   })
 
-  it('in the mock\'s 120 posts of the feed, titles and null bodies included', async () => {
+  it('in the mock\'s 165 posts of the feed, titles and null bodies included', async () => {
     const items = await mockFeed()
-    expect(items).toHaveLength(120)
+    expect(items).toHaveLength(165)
     const quotes = items.flatMap(quotesOf)
     expect(quotes.length).toBeGreaterThan(0)
     expect(quotes.some((q) => q.field === 'title')).toBe(true)

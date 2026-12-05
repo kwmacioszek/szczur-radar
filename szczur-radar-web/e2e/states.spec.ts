@@ -7,9 +7,10 @@ import { FIXED_NOW } from '../src/contract/mockModes.ts'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
-// dev/mock-api.js: 120 feed posts in pages of 50; 20 of them match "orlen", all on one page (feed.spec.ts).
+// dev/mock-api.js: 128 feed posts in the default scope in pages of 50; 24 of them match "orlen", all on one page
+// (feed.spec.ts).
 const PAGE_SIZE = 50
-const ORLEN_POSTS = 20
+const ORLEN_POSTS = 24
 // The admin panel's parts (S-50) with their sections.
 const PARTS = [
   { path: '/admin', sections: ['Nowy przebieg', 'Dni bez danych', 'Ostatnie przebiegi'] },
@@ -90,7 +91,8 @@ test.describe('lista postów', () => {
   test('lista mieszcząca się na jednej stronie nie ma stronicowania', async ({ page }) => {
     await page.goto('/posts?q=orlen')
     const main = page.getByRole('main')
-    await expect(main.getByRole('status')).toHaveText(`Pasujące do filtra: ${ORLEN_POSTS}`)
+    await expect(main.getByRole('group', { name: 'Zakres postów', exact: true })
+      .getByRole('button', { name: `Inwestycyjne ${ORLEN_POSTS}`, exact: true })).toBeVisible()
     await expect(main.getByRole('listitem').getByRole('link')).toHaveCount(ORLEN_POSTS)
 
     await expect(main.getByRole('navigation', { name: 'Strony', exact: true })).toHaveCount(0)

@@ -2586,6 +2586,120 @@ The budget is 60 s for the scenarios (the owner's decision); locally the class t
 
 A revert in a PR: tests, fixtures and documents only, nothing in the data, schema or variables.
 
+## S-52: domyślnie tylko posty inwestycyjne (investment-posts-by-default)
+
+**Status:** delivered by PR #207; production verification and closure in issue #184.
+
+Change: `investment-posts-by-default` (its folder moves to `context/archive/` when the change is archived). Until S-52 the list `/posts` showed every assessed post, also those the model found not about investing and those the prefilter left out before the model ("za mało treści"). S-52 hides them by default and adds the switch "Inwestycyjne N | Wszystkie M" by the list's heading (PRD: FR-007 with its v4 clarification, Q-15; `context/foundation/ui-design.md`, "Zakres postów"). No migration, no new variable, no IaC change, no change to the assessment, the pipeline or the crons: the hidden posts stay in the database and in RAW, and a post's page `/posts/{id}` opens any assessed post by its link.
+
+### What changes
+
+- **`GET /api/posts?scope=investment|all`.** `investment` (the default, also without the key) leaves out the posts whose latest `ok` assessment the prefilter made (`result_source = prefilter`) or found `not_investment_related`; a model's `unclear` stays in. `all` is every assessed post. Another value is 400 `invalid_request`. The answer adds `scope` and `scopeCounts` (`{investment, all}`, both after the same filter); `total` is the applied scope's count. The rule is one SQL fragment, `PostRepository.INVESTMENT`.
+- **The SPA.** The list has the group "Zakres postów" with "Inwestycyjne N" and "Wszystkie M" (`aria-pressed`). "Wszystkie" is `?scope=all` in the address. A reload, a filter, a marker, the pager and opening or closing a post keep it. "Wyczyść filtry" leaves it as it is. The line "Ocenione posty: N" is gone from the screen: the counts are in the switch, and a hidden status line reads them to a screen reader. Without a filter, with no investment post but other posts, the list says "Brak postów inwestycyjnych" with "Pokaż wszystkie".
+- **The default request costs more.** Before S-52 the list without a filter skipped the assessments: one page by the index `ix_posts_stage_published` and a plain count of assessed posts. Now both queries join every assessed post's latest `ok` assessment: the page (`PostRepository.FEED_PAGE`) stops after 50 rows, but the count of both scopes (`PostRepository.FEED_COUNTS`, one pass with `count(*) FILTER`) reads all of them, on every open of `/posts`. Measured on synthetic data (`context/archive/2026-12-02-investment-posts-by-default/evidence/feed-scope-cost.md`, Postgres 18 with the image's defaults, warm cache): the default request (page + count) took **149 ms at 20 000 posts** (before: 13 ms) and **762 ms at 100 000 posts** (before: 30 ms). It grows linearly with the assessed posts. The threshold of the decision is **300 ms**. Production's volume was not read when the change was planned.
+
+### Deploy window
+
+The API and the web deploy apart, from the same commit:
+
+- An old SPA in an open tab, reading the new API, sends no `scope`. It gets the investment posts, and its line "Ocenione posty: N" counts only those, until the page is reloaded.
+- A new SPA, reading the old API, gets an answer without `scope` and `scopeCounts`. The list may not render until the API is deployed. A reload after both deploys fixes it.
+
+### Runbook — after the merge (owner; tracked in issue #184, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, not while the 02:00 UTC backup runs, and not while a run is `RUNNING`. A busy database would also skew the times of step 3.
+1. **CI on `main`** green; `railway-config` plans no change on production. The API's start log has no ERROR, and `/api/ready` answers 200.
+2. **The list, logged in, on the public address.** `/posts` shows "Inwestycyjne N" pressed and "Wszystkie M" with N ≤ M. "Wszystkie" adds `?scope=all`, the counts stay, and rows with "nie inwestycyjny" or "za mało treści" appear (also on later pages).
+3. **The cost on production's data, read-only.** Open psql with `railway connect postgres -e production` and run everything below in one read-only transaction (`BEGIN READ ONLY;` first, `ROLLBACK;` at the end). The two `EXPLAIN` statements are the repository's queries for the default request, with the values `findAssessedPage` binds written in as literals: stage `assessed`, status `ok`, no filter (`NULL`), `prefilter`, `not_investment_related`, the investment scope (`true`), 50 rows from offset 0. Run each `EXPLAIN` three times and take the last `Execution Time` (warm cache, like a live list).
+
+   ```sql
+   BEGIN READ ONLY;
+
+   SELECT count(*) FROM posts WHERE stage = 'assessed';
+
+   -- the page (PostRepository.FEED_PAGE)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT p.* FROM posts p CROSS JOIN LATERAL (SELECT a.output, a.result_source FROM assessments a
+       WHERE a.post_id = p.id AND a.status = 'ok' ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest
+     WHERE p.stage = 'assessed' AND ((CAST(NULL AS text) IS NULL AND CAST(NULL AS text) IS NULL
+       AND CAST(NULL AS text) IS NULL)
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(latest.output -> 'targets') t
+         WHERE (CAST(NULL AS text) IS NULL
+           OR t -> 'anchor' ->> 'quote' ILIKE CAST(NULL AS text) ESCAPE '!')
+         AND (CAST(NULL AS text) IS NULL OR t ->> 'kind' = CAST(NULL AS text))
+         AND (CAST(NULL AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST(NULL AS text))))
+     AND (NOT CAST(true AS boolean) OR (latest.result_source <> CAST('prefilter' AS text)
+       AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST('not_investment_related' AS text)))
+     ORDER BY p.published_at DESC, p.id DESC LIMIT 50 OFFSET 0;
+
+   -- the counts of both scopes (PostRepository.FEED_COUNTS)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT count(*) FILTER (WHERE (latest.result_source <> CAST('prefilter' AS text)
+       AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST('not_investment_related' AS text))), count(*)
+     FROM posts p CROSS JOIN LATERAL (SELECT a.output, a.result_source FROM assessments a
+       WHERE a.post_id = p.id AND a.status = 'ok' ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest
+     WHERE p.stage = 'assessed' AND ((CAST(NULL AS text) IS NULL AND CAST(NULL AS text) IS NULL
+       AND CAST(NULL AS text) IS NULL)
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(latest.output -> 'targets') t
+         WHERE (CAST(NULL AS text) IS NULL
+           OR t -> 'anchor' ->> 'quote' ILIKE CAST(NULL AS text) ESCAPE '!')
+         AND (CAST(NULL AS text) IS NULL OR t ->> 'kind' = CAST(NULL AS text))
+         AND (CAST(NULL AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST(NULL AS text))));
+
+   ROLLBACK;
+   ```
+
+   The default request's time is the page's `Execution Time` plus the counts'. **At or under 300 ms** nothing is to be done; the time grows with the posts, so repeat this step when the count of assessed posts has doubled. **Above 300 ms:** plan the projection of the roadmap's parked item "Wydajność filtra feedu przy dużej liczbie postów" (`context/foundation/roadmap.md`, `## Parked`: `latest_ok_assessment_id` on `posts` or a table `post_targets`) as a change of its own, with these numbers and the evidence above as its reason. Nothing to roll back here: the list still works, only slower.
+3a. **A filter, and the plan the API settles on.** The API sends these queries with parameters, and after five executions the JDBC driver may let Postgres keep one generic plan, in which the `IS NULL` checks of an absent filter are no longer folded away; step 3 shows only the plan for literals. In a new read-only transaction, force the generic plan and run the same two queries prepared, without a filter and with a quote filter on a common target (`orlen`); run each `EXPLAIN` three times and take the last `Execution Time`:
+
+   ```sql
+   BEGIN READ ONLY;
+   SET LOCAL plan_cache_mode = force_generic_plan;
+
+   -- $1 pattern, $2 kind, $3 direction, $4 the investment scope
+   PREPARE feed_page(text, text, text, boolean) AS
+     SELECT p.* FROM posts p CROSS JOIN LATERAL (SELECT a.output, a.result_source FROM assessments a
+         WHERE a.post_id = p.id AND a.status = 'ok' ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest
+       WHERE p.stage = 'assessed' AND ((CAST($1 AS text) IS NULL AND CAST($2 AS text) IS NULL
+         AND CAST($3 AS text) IS NULL)
+         OR EXISTS (SELECT 1 FROM jsonb_array_elements(latest.output -> 'targets') t
+           WHERE (CAST($1 AS text) IS NULL
+             OR t -> 'anchor' ->> 'quote' ILIKE CAST($1 AS text) ESCAPE '!')
+           AND (CAST($2 AS text) IS NULL OR t ->> 'kind' = CAST($2 AS text))
+           AND (CAST($3 AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST($3 AS text))))
+       AND (NOT CAST($4 AS boolean) OR (latest.result_source <> CAST('prefilter' AS text)
+         AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST('not_investment_related' AS text)))
+       ORDER BY p.published_at DESC, p.id DESC LIMIT 50 OFFSET 0;
+
+   PREPARE feed_counts(text, text, text) AS
+     SELECT count(*) FILTER (WHERE (latest.result_source <> CAST('prefilter' AS text)
+         AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST('not_investment_related' AS text))), count(*)
+       FROM posts p CROSS JOIN LATERAL (SELECT a.output, a.result_source FROM assessments a
+         WHERE a.post_id = p.id AND a.status = 'ok' ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest
+       WHERE p.stage = 'assessed' AND ((CAST($1 AS text) IS NULL AND CAST($2 AS text) IS NULL
+         AND CAST($3 AS text) IS NULL)
+         OR EXISTS (SELECT 1 FROM jsonb_array_elements(latest.output -> 'targets') t
+           WHERE (CAST($1 AS text) IS NULL
+             OR t -> 'anchor' ->> 'quote' ILIKE CAST($1 AS text) ESCAPE '!')
+           AND (CAST($2 AS text) IS NULL OR t ->> 'kind' = CAST($2 AS text))
+           AND (CAST($3 AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST($3 AS text))));
+
+   EXPLAIN (ANALYZE, BUFFERS) EXECUTE feed_page(NULL, NULL, NULL, true);
+   EXPLAIN (ANALYZE, BUFFERS) EXECUTE feed_counts(NULL, NULL, NULL);
+   EXPLAIN (ANALYZE, BUFFERS) EXECUTE feed_page('%orlen%', NULL, NULL, true);
+   EXPLAIN (ANALYZE, BUFFERS) EXECUTE feed_counts('%orlen%', NULL, NULL);
+
+   DEALLOCATE ALL;
+   ROLLBACK;
+   ```
+
+   The pair without a filter counts against 300 ms as in step 3; take the slower of step 3 and this step. The pair with the filter has no threshold of its own: it is evidence for the projection item. Before S-52 a filtered request ran the same join, and skipped the count only when its first page was short; that old path was not measured (`feed-scope-cost.md`, the note at its end). If the filtered pair takes over 1 s, say so in issue #184 as a reason for the projection.
+4. **Record and close.** Comment on issue #184: the merge commit, the deployment IDs, the result of step 2, the count of assessed posts, both `Execution Time`s of step 3 and their sum against 300 ms, and the four `Execution Time`s of step 3a (the numbers and the plans' top nodes, no post content). Close #184 only after this verification.
+
+### Rollback
+
+Revert the change: there is no migration and no data step. The deploy window above applies in reverse: an open new SPA on the reverted API may not render the list until it is reloaded.
+
 ## Phases
 
 > Historical (state of 2026-09-26 – 2026-09-27, FastAPI backend); current: the Java API in section F-03, its image in section `api-docker-image`, the pipeline in sections `first-assessed-wykop-feed` and S-05, the database backup in section F-01, CI and the deploy gate in section S-14.

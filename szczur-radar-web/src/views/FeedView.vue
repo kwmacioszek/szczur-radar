@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { FEED_PAGE_SIZE, type Page, type PostFilter, type PostItem, fetchPosts } from '../api/posts'
+import { FEED_PAGE_SIZE, type PostFilter, type PostPage, type PostScope, type ScopeCounts, fetchPosts } from '../api/posts'
 import AppButton from '../components/AppButton.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
@@ -12,6 +12,7 @@ import PageHeader from '../components/PageHeader.vue'
 import PagerNav from '../components/PagerNav.vue'
 import type { PostPosition, StepDirection } from '../components/PostPanelBar.vue'
 import PostRow from '../components/PostRow.vue'
+import ScopeSwitch from '../components/ScopeSwitch.vue'
 import {
   type FilterKey,
   activeFilterKeys,
@@ -20,6 +21,8 @@ import {
   isFilterActive,
   pageFromQuery,
   sameFilter,
+  scopeFromQuery,
+  scopeToQuery,
   withoutFilterKey,
 } from '../feedFilter'
 import { groupByDay } from '../postDays'
@@ -32,15 +35,15 @@ const feedFilter = useTemplateRef<InstanceType<typeof FeedFilter>>('feed-filter'
 const chips = useTemplateRef<InstanceType<typeof FilterChips>>('chips')
 
 /**
- * The page on screen: the requested page number and filter with their answer. The result line, the
+ * The page on screen: the requested page number, filter and scope with their answer. The result line, the
  * list and the pager are all read from it, never from the address, so they always belong to the same
  * answer.
  */
-const shown = ref<{ page: number; filter: PostFilter; result: Page<PostItem> } | null>(null)
+const shown = ref<{ page: number; filter: PostFilter; scope: PostScope; result: PostPage } | null>(null)
 
 /**
  * How a load replaces what is on screen:
- * - `fresh`: the first entry, a filter change, or a page change with no list on screen: a skeleton;
+ * - `fresh`: the first entry, a filter or scope change, or a page change with no list on screen: a skeleton;
  * - `page`: a page change at the same filter with the list on screen: the list stays, the pager's button towards the
  *   target page is busy;
  * - `retry`: "Spróbuj ponownie": the error stays, its button busy, until the answer.
@@ -58,10 +61,33 @@ let latestLoad = 0
 const page = computed(() => pageFromQuery(route.query))
 /** The filter in the address (`?q=&kind=&direction=`); unknown values are dropped. */
 const filter = computed(() => filterFromQuery(route.query))
+/** The scope in the address (`?scope=all`); no key is the default, the investment posts. */
+const scope = computed(() => scopeFromQuery(route.query))
 const pages = computed(() => (shown.value ? Math.max(1, Math.ceil(shown.value.result.total / FEED_PAGE_SIZE)) : 1))
 /** The answer on screen has no post for its filter. */
 const noMatch = computed(
   () => shown.value !== null && shown.value.result.total === 0 && isFilterActive(shown.value.filter),
+)
+/**
+ * The investment scope is empty while the other one has posts, without a filter: the way to them is "Pokaż wszystkie".
+ * With a filter the filter's own empty result stands instead (its condition is a target, which no post left out of the
+ * scope has).
+ */
+const noInvestment = computed(
+  () =>
+    shown.value !== null &&
+    !isFilterActive(shown.value.filter) &&
+    shown.value.scope === 'investment' &&
+    shown.value.result.scopeCounts.investment === 0 &&
+    shown.value.result.scopeCounts.all > 0,
+)
+/**
+ * The counts of the scope switch: those of the answer on screen while it belongs to the filter in the address. They do
+ * not depend on the scope or the page, so they stay while another scope or page loads; the first entry, a new filter
+ * loading and an error with no answer for the filter have none, and the switch is disabled.
+ */
+const scopeCounts = computed<ScopeCounts | null>(() =>
+  shown.value !== null && sameFilter(shown.value.filter, filter.value) ? shown.value.result.scopeCounts : null,
 )
 /** The rows with their pager are on screen, so a page change at the same filter can leave them there. */
 const listOnScreen = computed(() => !failed.value && shown.value !== null && shown.value.result.items.length > 0)
@@ -105,7 +131,7 @@ const position = computed<PostPosition | null>(() => {
  * page (`page`), which loads as any page change does (the list stays); once it is on screen the address moves to its
  * first post (`next`) or its last one (`previous`). Any other navigation meanwhile drops it.
  */
-let crossing: { direction: StepDirection; id: string; page: number; filter: PostFilter } | null = null
+let crossing: { direction: StepDirection; id: string; page: number; filter: PostFilter; scope: PostScope } | null = null
 /** The step whose page is loading: both steps are off, the pressed one busy. */
 const stepping = ref<StepDirection | null>(null)
 /** A step whose page failed, with the address it put back; it goes as soon as the address changes. */
@@ -114,9 +140,14 @@ const stepError = computed(() =>
   stepFailure.value !== null && stepFailure.value.path === route.fullPath ? stepFailure.value.direction : null,
 )
 
-/** The address still is the one the crossing step went to: its post, its page and its filter. */
+/** The address still is the one the crossing step went to: its post, its page, its filter and its scope. */
 function crossingCurrent(step: NonNullable<typeof crossing>): boolean {
-  return openPostId.value === step.id && page.value === step.page && sameFilter(filter.value, step.filter)
+  return (
+    openPostId.value === step.id &&
+    page.value === step.page &&
+    sameFilter(filter.value, step.filter) &&
+    scope.value === step.scope
+  )
 }
 
 /** The list's query (its filter, and any other key) with the given page of the list. */
@@ -142,7 +173,7 @@ function step(direction: StepDirection): void {
     return
   }
   const target = direction === 'next' ? shownPage + 1 : shownPage - 1
-  crossing = { direction, id: openPostId.value!, page: target, filter: filter.value }
+  crossing = { direction, id: openPostId.value!, page: target, filter: filter.value, scope: scope.value }
   stepping.value = direction
   void router.replace({ name: 'post', params: { id: crossing.id }, query: queryWithPage(target) })
 }
@@ -238,11 +269,17 @@ const pagerBusy = computed<'previous' | 'next' | null>(() => {
   return loading.value.page > shown.value.page ? 'next' : 'previous'
 })
 
-/** The line over the list, announced by its status region; empty while a new list loads and after an error. */
+/**
+ * The count of the list for a screen reader, announced by its status region (on screen the switch's counts say it);
+ * empty while a new list loads and after an error.
+ */
 const resultText = computed(() => {
   if (failed.value || !shown.value || (loading.value !== null && loading.value.kind !== 'page')) return ''
   const { total } = shown.value.result
-  if (!isFilterActive(shown.value.filter)) return total > 0 ? `Ocenione posty: ${total}` : ''
+  if (!isFilterActive(shown.value.filter)) {
+    if (total === 0) return ''
+    return shown.value.scope === 'investment' ? `Posty inwestycyjne: ${total}` : `Wszystkie posty: ${total}`
+  }
   return total > 0 ? `Pasujące do filtra: ${total}` : 'Żaden post nie pasuje do filtra.'
 })
 
@@ -255,22 +292,23 @@ const errorText = computed(() =>
  * After the load, where the view goes:
  * - `top`: a page change: once the page (or its error) is on screen, to the top and the focus to the heading; never at
  *   the click, which would hide the busy button under the list;
- * - `heading`: the focus to the heading after a successful load (the empty result's "Wyczyść filtry" is gone);
+ * - `heading`: the focus to the heading after a successful load: a scope change, or the empty result's "Wyczyść
+ *   filtry" or "Pokaż wszystkie" is gone;
  * - `retry`: the heading after a success, "Spróbuj ponownie" again after another failure (the busy button lost it);
  * - `none`: the first entry and a filter change: the focus stays in the form or the markers and the result line
  *   announces the count.
  */
 type After = 'top' | 'heading' | 'retry' | 'none'
 
-async function load(target: number, conditions: PostFilter, kind: LoadKind, after: After): Promise<void> {
+async function load(target: number, conditions: PostFilter, within: PostScope, kind: LoadKind, after: After): Promise<void> {
   const id = ++latestLoad
   loading.value = { page: target, kind }
   // A retry keeps its error until the answer; any other load replaces it.
   if (kind !== 'retry') failed.value = false
   try {
-    const result = await fetchPosts(target, FEED_PAGE_SIZE, conditions)
+    const result = await fetchPosts(target, FEED_PAGE_SIZE, conditions, within)
     if (id !== latestLoad) return
-    shown.value = { page: target, filter: conditions, result }
+    shown.value = { page: target, filter: conditions, scope: within, result }
     failed.value = false
     loading.value = null
     // The panel's new rows first, so the post the step comes to is one of them and opens without a request.
@@ -286,6 +324,9 @@ async function load(target: number, conditions: PostFilter, kind: LoadKind, afte
     if (id !== latestLoad || panelOpen()) return
     if (after === 'top') {
       window.scrollTo({ top: 0 })
+      header.value?.focus()
+    } else if (after === 'heading') {
+      // The button that started this load is gone with the result it stood in.
       header.value?.focus()
     } else if (after === 'retry') {
       errorState.value?.focus()
@@ -315,12 +356,12 @@ function onPanelClosed(id: string): void {
   })
 }
 
-/** The same page and filter again; the error stays with its busy button until the answer. */
+/** The same page, filter and scope again; the error stays with its busy button until the answer. */
 function retry(): void {
-  void load(page.value, filter.value, 'retry', 'retry')
+  void load(page.value, filter.value, scope.value, 'retry', 'retry')
 }
 
-/** The filter keys stay in the address. */
+/** The filter and scope keys stay in the address. */
 function goTo(target: number): void {
   void router.push({ query: { ...route.query, page: target > 0 ? String(target) : undefined } })
 }
@@ -331,24 +372,35 @@ function goTo(target: number): void {
  */
 let fromForm = false
 
-/** A new filter starts at the first page: `page` leaves the address. */
+/** The address of the list with this filter in the scope on screen, from the first page. */
+function listQuery(next: PostFilter, within: PostScope = scope.value): Record<string, string> {
+  return { ...filterToQuery(next), ...scopeToQuery(within) }
+}
+
+/** A new filter starts at the first page: `page` leaves the address; the scope stays. */
 async function applyFilter(next: PostFilter): Promise<void> {
   fromForm = true
   try {
-    await router.push({ query: filterToQuery(next) })
+    await router.push({ query: listQuery(next) })
   } finally {
     fromForm = false
   }
 }
 
+/** The filter goes, the scope stays: it is no filter. */
 function clearFilter(): void {
-  void router.push({ query: {} })
+  void router.push({ query: listQuery({}) })
 }
 
 /** The markers go with the filter: the focus goes to the button "Filtry". */
 async function clearFromChips(): Promise<void> {
-  await router.push({ query: {} })
+  await router.push({ query: listQuery({}) })
   feedFilter.value?.focusToggle()
+}
+
+/** Another scope, with the same filter, from the first page; the focus goes to the heading once it is loaded. */
+function changeScope(next: PostScope): void {
+  void router.push({ query: listQuery(filter.value, next) })
 }
 
 /**
@@ -358,7 +410,7 @@ async function clearFromChips(): Promise<void> {
 async function removeFilterKey(key: FilterKey): Promise<void> {
   const keys = activeFilterKeys(filter.value)
   const next = keys[keys.indexOf(key) + 1]
-  await router.push({ query: filterToQuery(withoutFilterKey(filter.value, key)) })
+  await router.push({ query: listQuery(withoutFilterKey(filter.value, key)) })
   await nextTick()
   if (next === undefined || !chips.value?.focus(next)) feedFilter.value?.focusToggle()
 }
@@ -371,19 +423,27 @@ function clearFromEmptyResult(): void {
   clearFilter()
 }
 
+/** The empty investment scope's own button; its scope change gives the focus to the heading. */
+function showAll(): void {
+  changeScope('all')
+}
+
 // The first entry neither scrolls nor takes the focus (e.g. from the header link). A page change
 // (pager, back/forward) goes to the top and focuses the heading once the page is loaded. A filter
 // change does neither: the focus stays in the form or the markers and the result line announces the count.
+// A scope change (the switch, back/forward) is a new list, from the first page: the heading takes the focus once it is
+// loaded, and the switch keeps its counts meanwhile.
 watch(
-  [page, filter],
-  ([nextPage, nextFilter], [previousPage, previousFilter]) => {
+  [page, filter, scope],
+  ([nextPage, nextFilter, nextScope], [previousPage, previousFilter, previousScope]) => {
     // The first call has no previous values.
-    const first = previousPage === undefined || previousFilter === undefined
+    const first = previousPage === undefined || previousFilter === undefined || previousScope === undefined
     const filterChanged = !first && !sameFilter(nextFilter, previousFilter)
     const pageChanged = !first && nextPage !== previousPage
+    const scopeChanged = !first && nextScope !== previousScope
     // Another query key changed (or none: the filter is recomputed for every change of the address).
-    if (!first && !filterChanged && !pageChanged) return
-    const pageOnly = pageChanged && !filterChanged && !fromForm
+    if (!first && !filterChanged && !pageChanged && !scopeChanged) return
+    const pageOnly = pageChanged && !filterChanged && !scopeChanged && !fromForm
     // Back to the page on screen while another one loads ("Starsze", then back), or after a step's page failed: that
     // load is dropped and nothing is fetched; the view goes to the top and the heading, as after any page change, unless
     // a post is open over it.
@@ -391,7 +451,8 @@ watch(
       pageOnly &&
       (loading.value?.kind === 'page' || restoringStep) &&
       shown.value?.page === nextPage &&
-      sameFilter(shown.value.filter, nextFilter)
+      sameFilter(shown.value.filter, nextFilter) &&
+      shown.value.scope === nextScope
     ) {
       latestLoad++
       loading.value = null
@@ -402,9 +463,10 @@ watch(
       })
       return
     }
-    const after: After = pageOnly ? 'top' : focusAfterClear ? 'heading' : 'none'
+    const scopeOnly = scopeChanged && !filterChanged
+    const after: After = pageOnly ? 'top' : focusAfterClear || scopeOnly ? 'heading' : 'none'
     focusAfterClear = false
-    void load(nextPage, nextFilter, pageOnly && listOnScreen.value ? 'page' : 'fresh', after)
+    void load(nextPage, nextFilter, nextScope, pageOnly && listOnScreen.value ? 'page' : 'fresh', after)
   },
   { immediate: true },
 )
@@ -413,11 +475,17 @@ watch(
 <template>
   <div class="feed">
     <section aria-labelledby="feed-title">
-      <PageHeader ref="header" class="head" title="Posty" heading-id="feed-title" />
+      <PageHeader ref="header" class="head" title="Posty" heading-id="feed-title">
+        <!-- The scope changes the whole view, so it stands by the title (PageHeader's tools). -->
+        <template #tools>
+          <ScopeSwitch :model-value="scope" :counts="scopeCounts" @update:model-value="changeScope" />
+        </template>
+      </PageHeader>
       <FeedFilter ref="feed-filter" :filter="filter" @apply="applyFilter" @clear="clearFilter" />
       <FilterChips ref="chips" class="chips" :filter="filter" @remove="removeFilterKey" @clear="clearFromChips" />
-      <!-- In the document from the start, so a screen reader announces each new count. -->
-      <p class="result" role="status">{{ resultText }}</p>
+      <!-- In the document from the start, so a screen reader announces each new count; on screen the switch's counts
+           say it (ui-design.md, "Przełącznik zakresu"). -->
+      <p class="visually-hidden" role="status">{{ resultText }}</p>
       <!-- Only the list is busy while a page loads: the heading, the label, the form and the count do not change. -->
       <div class="posts" :aria-busy="loading !== null ? 'true' : undefined">
         <ErrorState
@@ -440,6 +508,13 @@ watch(
             </template>
           </EmptyState>
         </section>
+        <!-- No investment post, without a filter, while the other scope has posts: the way to them. -->
+        <EmptyState v-else-if="noInvestment" title-tag="h2" icon="i-inbox" title="Brak postów inwestycyjnych">
+          Pozostałe posty są w zakresie „Wszystkie”.
+          <template #action>
+            <AppButton @click="showAll">Pokaż wszystkie</AppButton>
+          </template>
+        </EmptyState>
         <EmptyState
           v-else-if="shown && shown.result.total === 0"
           title-tag="h2"
@@ -509,9 +584,9 @@ watch(
   margin-top: var(--space-3);
 }
 
-.result {
-  margin: var(--space-4) 0;
-  color: var(--text-h);
+/* The list stands apart from the filter above it (the result line over it is only for a screen reader). */
+.posts {
+  margin-top: var(--space-6);
 }
 
 /* A day: its heading with a line to the end of the column, then its rows in one frame. */

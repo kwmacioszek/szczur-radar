@@ -56,7 +56,7 @@ describe('pipeline and posts API', () => {
     await fetchRuns()
     await fetchSources()
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
-      '/api/posts?page=2&size=50',
+      '/api/posts?page=2&size=50&scope=investment',
       '/api/admin/posts/failed?page=0&size=50',
       '/api/admin/pipeline-runs?page=0&size=20',
       '/api/admin/pipeline-runs/sources',
@@ -85,15 +85,15 @@ describe('pipeline and posts API', () => {
     await expect(fetchRun('r1')).rejects.toMatchObject({ status: 404, detail: 'not_found' })
   })
 
-  it('sends only the given conditions of the feed filter, encoded', async () => {
+  it('sends only the given conditions of the feed filter, encoded, and the scope always', async () => {
     const fetchMock = respond(200, { items: [], page: 0, size: 50, total: 0 })
-    await fetchPosts(0, 50, { q: 'żabka', kind: 'company', direction: 'bullish' })
-    await fetchPosts(1, 50, { direction: 'not_expressed' })
+    await fetchPosts(0, 50, { q: 'żabka', kind: 'company', direction: 'bullish' }, 'investment')
+    await fetchPosts(1, 50, { direction: 'not_expressed' }, 'all')
     await fetchPosts(0, 50, {})
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
-      '/api/posts?page=0&size=50&q=%C5%BCabka&kind=company&direction=bullish',
-      '/api/posts?page=1&size=50&direction=not_expressed',
-      '/api/posts?page=0&size=50',
+      '/api/posts?page=0&size=50&q=%C5%BCabka&kind=company&direction=bullish&scope=investment',
+      '/api/posts?page=1&size=50&direction=not_expressed&scope=all',
+      '/api/posts?page=0&size=50&scope=investment',
     ])
   })
 

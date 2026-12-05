@@ -28,6 +28,7 @@ import {
   MAX_PAGE,
   MAX_PAGE_SIZE,
   type Modifier,
+  type PostScope,
   type PostStage,
   type Provider,
   type QuoteDocument,
@@ -280,6 +281,7 @@ const QUALITY_STATUSES = ['ok', 'above_threshold', 'not_enough_data'] as const s
 const ROLES = ['user', 'admin'] as const satisfies readonly Role[]
 const NOTIFICATION_KINDS = ['run_attention'] as const satisfies readonly NotificationKind[]
 const POST_STAGES = ['stored', 'assessing', 'assessed', 'failed', 'dead'] as const satisfies readonly PostStage[]
+const POST_SCOPES = ['investment', 'all'] as const satisfies readonly PostScope[]
 const RESULT_SOURCES = ['model', 'prefilter'] as const satisfies readonly ResultSource[]
 const QUOTE_DOCUMENTS = ['item', 'parent_post', 'parent_comment'] as const satisfies readonly QuoteDocument[]
 const QUOTE_FIELDS = ['title', 'body'] as const satisfies readonly QuoteField[]
@@ -310,6 +312,7 @@ const UNION_TUPLES: Partial<Record<ValueSet, readonly string[]>> = {
   role: ROLES satisfies Exhaustive<Role, typeof ROLES>,
   notificationKind: NOTIFICATION_KINDS satisfies Exhaustive<NotificationKind, typeof NOTIFICATION_KINDS>,
   postStage: POST_STAGES satisfies Exhaustive<PostStage, typeof POST_STAGES>,
+  postScope: POST_SCOPES satisfies Exhaustive<PostScope, typeof POST_SCOPES>,
   resultSource: RESULT_SOURCES satisfies Exhaustive<ResultSource, typeof RESULT_SOURCES>,
   document: QUOTE_DOCUMENTS satisfies Exhaustive<QuoteDocument, typeof QUOTE_DOCUMENTS>,
   field: QUOTE_FIELDS satisfies Exhaustive<QuoteField, typeof QUOTE_FIELDS>,
