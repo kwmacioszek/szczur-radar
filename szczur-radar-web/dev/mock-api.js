@@ -22,7 +22,8 @@
  * is a kind and a number, 00000000-0000-4000-8000-<kind 4 digits><number 8 digits> — kind 0001 a run, 0002 a
  * notification, 0003 a failed post, 0004 a feed post (number from 0), 0005 an account. Below, <run N> is
  * 00000000-0000-4000-8000-0001 followed by N as 8 digits (run 1 = 00000000-0000-4000-8000-000100000001).
- * MODE: 'data'         runs + failed posts; the feed has 120 posts (3 pages of 50), each with its page and raw data,
+ * MODE: 'data'         runs + failed posts; the feed has 165 posts, 128 of them investment posts (the default scope: 3
+ *                      pages of 50; the scope all: 4), each with its page and raw data,
  *       'loading'      admin calls (the notification bell's too), /api/posts and /api/posts/:id (with /raw) hang 60 s,
  *       'error'        admin calls (the bell's too), /api/posts and /api/posts/:id (with /raw) answer 500,
  *       'empty'        no runs, no failed posts, the feed's total is 0, every post id and run id is 404,
@@ -105,8 +106,13 @@
  * Reddit's, channel stocks). POST /api/admin/posts/restore {postIds} answers like posts/api/DeadPostController.java: each named post that is
  * still dead becomes stored with no attempts and leaves the list, {restored: N}; 1–100 post UUIDs or 400 invalid_request.
  * A restored post stays restored until the mock is installed again; MODE 'loading' and 'error' apply first.
- * /api/posts answers like posts/api/PostController.java: page, size, total; a page past the end (e.g. /posts?page=9)
- * is 200 with items [] and the real total. /api/posts/<feed post N> (N from 0 to 119, e.g. post 5 =
+ * /api/posts answers like posts/api/PostController.java: page, size, total, scope and scopeCounts; a page past the end
+ * (e.g. /posts?page=9) is 200 with items [] and the real counts. The scope (FR-007): no scope (or an empty one) is
+ * 'investment', which leaves out the 27 posts the prefilter decided (n % 6 === 4) and the 10 the model found not
+ * investment related (n % 16 === 7: "Dzień dobry, kawa i wykresy na dziś…", no targets or claims); 'all' is every
+ * post; any other value is 400 invalid_request. total counts the scope's posts after the filter, scopeCounts
+ * { investment, all } both scopes' after the same filter (128 and 165 without one). /api/posts/<feed post N> (N from
+ * 0 to 164, either scope, e.g. post 5 =
  * 00000000-0000-4000-8000-000400000005) is the feed's post N, a malformed id is 400 invalid_request, any other id
  * 404 {"detail":"post_not_found"}; its /raw is indented JSON text shaped like a Wykop entry, and for a Reddit post
  * like an element of Arctic Shift's `data` (cut to its main fields). Each post has source and channel (without its prefix): every third one (n % 3 === 2)
@@ -128,10 +134,10 @@
  *   Client-side validation errors need no mode: submit a short or mismatched password.
  * The filter (FR-011a) has the API's meaning: q, kind and direction keep the posts with one target meeting every
  * given condition — its quote contains q (Polish lower case, q stripped of the contract §10 white space, blank = no
- * condition), its kind, its stance's direction (an empty kind or direction = no condition); total counts them; an
- * unknown kind or direction, or a q over 100 characters or with a NUL, is 400 invalid_request.
- * E.g. /posts?q=orlen&direction=bullish, /posts?kind=macro_topic, and an empty filter result: /posts?q=zzz. In
- * 'empty' mode total is 0 with or without a filter.
+ * condition), its kind, its stance's direction (an empty kind or direction = no condition); total and scopeCounts
+ * count them; an unknown kind or direction, or a q over 100 characters or with a NUL, is 400 invalid_request.
+ * E.g. /posts?q=orlen&direction=bullish (24 posts in both scopes), /posts?kind=macro_topic, and an empty filter
+ * result: /posts?q=zzz. In 'empty' mode total and both counts are 0 with or without a filter.
  * Only paths starting with /api/ are mocked — a '**\/api/**' glob would also catch Vite's /src/api/*.ts modules.
  * failureClass values are the API's FailureClass (agents/assessor/validation/FailureClass.java), lower case.
  * With AUTH 'admin' the app bar of the shell shows "Panel admina" and the notification bell on every logged-in view.
@@ -383,8 +389,13 @@ async (page, modes = {}) => {
   // The feed: post n is variant n % 6 — a long text (cut at 200 characters), a link without a body, a short post,
   // a comment with two targets, a bare URL without spaces (no content: the prefilter's output) and a link with five
   // (a card shows a link's title, so its body is seen only on the post's page). The targets cover four kinds:
-  // company, macro_topic (rynek), asset (ropa) and sector (banki).
-  const FEED_TOTAL = 120
+  // company, macro_topic (rynek), asset (ropa) and sector (banki). Every 16th from post 7 (n % 16 === 7, never a
+  // prefiltered one) is instead a greeting the model found not investment related. Both kinds are out of the default
+  // scope: 165 posts, 128 investment ones.
+  const FEED_TOTAL = 165
+  const isNotInvestment = (n) => n % 16 === 7
+  const NOT_INVESTMENT_TEXT = { itemType: 'post', title: null, body: 'Dzień dobry, kawa i wykresy na dziś. Miłego dnia wszystkim na parkiecie!' }
+  const NOT_INVESTMENT_ASSESSMENT = { relevance: 'not_investment_related', targets: [], claims: [], flags: [] }
   const feedTexts = [
     { itemType: 'post', title: null, body: 'CDR po wynikach -8% na otwarciu, ktoś jeszcze trzyma? Ja dobieram, bo wycena po spadku wygląda rozsądnie, a guidance na Q4 nie zmieniło się mimo opóźnienia premiery. Zobaczymy, czy rynek to doceni przed świętami, bo historycznie grudzień był dla nich mocny, a sentyment na forum jest teraz fatalny.' },
     { itemType: 'link', title: 'KNF ostrzega przed nowym schematem piramidy finansowej', body: null },
@@ -469,9 +480,9 @@ async (page, modes = {}) => {
   }
   const feedItem = (n) => {
     const k = n % feedTexts.length
-    const assessment = feedAssessments[k]
+    const assessment = isNotInvestment(n) ? NOT_INVESTMENT_ASSESSMENT : feedAssessments[k]
     return {
-      id: uuid(4, n), ...feedOrigin(n), ...feedTexts[k], author: `uzytkownik${n}`,
+      id: uuid(4, n), ...feedOrigin(n), ...(isNotInvestment(n) ? NOT_INVESTMENT_TEXT : feedTexts[k]), author: `uzytkownik${n}`,
       publishedAt: new Date(Date.UTC(2026, 9, 12, 20, 0) - n * 17 * 60000).toISOString(),
       assessment: assessment
         ? { output: { modifiers: [], ...assessment }, resultSource: 'model', assessedAt: '2026-10-12T21:00:00Z' }
@@ -504,6 +515,7 @@ async (page, modes = {}) => {
   }
   const KINDS = ['company', 'asset', 'sector', 'macro_topic', 'other', 'unknown']
   const DIRECTIONS = ['bullish', 'bearish', 'neutral', 'mixed', 'not_expressed', 'unclear']
+  const SCOPES = ['investment', 'all']
   // One target meets every given condition, as in posts/PostRepository.java (null = no condition).
   const matches = (item, q, kind, direction) => item.assessment.output.targets.some((t) =>
     (q === null || t.anchor.quote.toLocaleLowerCase('pl').includes(q))
@@ -781,16 +793,25 @@ async (page, modes = {}) => {
       // Like the API: an empty kind or direction is no condition; q loses the contract §10 white space at both ends.
       const kind = url.searchParams.get('kind') || null
       const direction = url.searchParams.get('direction') || null
+      // Like the API: no scope (or an empty one) is the default.
+      const scope = url.searchParams.get('scope') || 'investment'
       if ((kind !== null && !KINDS.includes(kind)) || (direction !== null && !DIRECTIONS.includes(direction))
-        || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0')))) return invalid(route)
+        || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0'))) || !SCOPES.includes(scope)) return invalid(route)
       const WS = '\\t-\\r\\x1C-\\x20\\x85\\xA0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000'
       const stripped = rawQ === null ? '' : rawQ.replace(new RegExp(`^[${WS}]+|[${WS}]+$`, 'g'), '')
       const q = stripped === '' ? null : stripped.toLocaleLowerCase('pl')
       const all = []
       for (let n = 0; n < (MODE === 'empty' ? 0 : FEED_TOTAL); n++) all.push(feedItem(n))
       const filtered = q === null && kind === null && direction === null ? all : all.filter((item) => matches(item, q, kind, direction))
-      const items = filtered.slice(pageNumber * size, (pageNumber + 1) * size)
-      return json(route, { items, page: pageNumber, size, total: filtered.length })
+      // Like posts/PostRepository.INVESTMENT: neither the prefilter's nor not investment related.
+      const investment = filtered.filter((item) => item.assessment.resultSource !== 'prefilter'
+        && item.assessment.output.relevance !== 'not_investment_related')
+      const scoped = scope === 'all' ? filtered : investment
+      const items = scoped.slice(pageNumber * size, (pageNumber + 1) * size)
+      return json(route, {
+        items, page: pageNumber, size, total: scoped.length, scope,
+        scopeCounts: { investment: investment.length, all: filtered.length },
+      })
     }
     const detail = p.match(/^\/api\/posts\/([^/]+)(\/raw)?$/)
     if (detail) {

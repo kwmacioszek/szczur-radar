@@ -7,6 +7,8 @@ import {
   normalizeQuery,
   pageFromQuery,
   sameFilter,
+  scopeFromQuery,
+  scopeToQuery,
   withoutFilterKey,
 } from './feedFilter'
 import { MAX_PAGE } from './api/posts'
@@ -125,5 +127,37 @@ describe('the page in the address', () => {
 
   it('takes the first value of a repeated key', () => {
     expect(pageFromQuery({ page: ['3', '4'] })).toBe(3)
+  })
+})
+
+describe('scope of the list in the address', () => {
+  it('reads "all" and takes no key, "investment" and an unknown value as the default', () => {
+    expect(scopeFromQuery({ scope: 'all' })).toBe('all')
+    expect(scopeFromQuery({})).toBe('investment')
+    expect(scopeFromQuery({ scope: 'investment' })).toBe('investment')
+    expect(scopeFromQuery({ scope: 'ALL' })).toBe('investment')
+    expect(scopeFromQuery({ scope: '' })).toBe('investment')
+    expect(scopeFromQuery({ scope: null })).toBe('investment')
+  })
+
+  it('takes the first value of a repeated key', () => {
+    expect(scopeFromQuery({ scope: ['all', 'investment'] })).toBe('all')
+  })
+
+  it('writes a key only for the scope that is not the default', () => {
+    expect(scopeToQuery('all')).toEqual({ scope: 'all' })
+    expect(scopeToQuery('investment')).toEqual({})
+  })
+
+  it('reads back what it writes', () => {
+    expect(scopeFromQuery(scopeToQuery('all'))).toBe('all')
+    expect(scopeFromQuery(scopeToQuery('investment'))).toBe('investment')
+  })
+
+  it('is no filter: it is neither read into the filter nor counted as one of its keys', () => {
+    const filter = filterFromQuery({ scope: 'all' })
+    expect(filter).toEqual({})
+    expect(isFilterActive(filter)).toBe(false)
+    expect(activeFilterKeys(filterFromQuery({ q: 'cdr', scope: 'all' }))).toEqual(['q'])
   })
 })

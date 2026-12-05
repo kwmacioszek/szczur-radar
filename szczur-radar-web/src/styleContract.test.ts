@@ -22,6 +22,7 @@ import postAssessment from './components/PostAssessment.vue?raw'
 import postInspector from './components/PostInspector.vue?raw'
 import postPanelBar from './components/PostPanelBar.vue?raw'
 import postRow from './components/PostRow.vue?raw'
+import scopeSwitch from './components/ScopeSwitch.vue?raw'
 import sidePanel from './components/SidePanel.vue?raw'
 import stanceText from './components/StanceText.vue?raw'
 import statusBadge from './components/StatusBadge.vue?raw'
@@ -177,6 +178,7 @@ const CLEANED: Record<string, string> = {
   'src/components/PagerNav.vue': pagerNav,
   'src/components/AdminPartsNav.vue': adminPartsNav,
   'src/components/DataTable.vue': dataTable,
+  'src/components/ScopeSwitch.vue': scopeSwitch,
 }
 
 /** The hardcoded-value scan of /10x-ui: colour literals, arbitrary values and palette classes. */

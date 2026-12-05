@@ -12,10 +12,12 @@ import org.springframework.web.bind.annotation.InitBinder;
 
 import pl.szczurradar.api.agents.assessor.contract.Direction;
 import pl.szczurradar.api.agents.assessor.contract.TargetKind;
+import pl.szczurradar.api.posts.PostScope;
 
 /**
  * Contract enums in request parameters take their contract value ({@code macro_topic},
- * {@code bullish}) — the same value the SPA reads in {@code assessment.output} — and nothing else: the
+ * {@code bullish}, {@code all}) — the same value the SPA reads in a response ({@code assessment.output}, a feed
+ * page's {@code scope}) — and nothing else: the
  * constant name ({@code BULLISH}) is unknown like any other value, which Spring answers with
  * {@code MethodArgumentTypeMismatchException} (400 {@code invalid_request}, {@link ApiExceptionHandler}).
  *
@@ -30,6 +32,7 @@ class ContractValueBinding {
 	void contractValues(WebDataBinder binder) {
 		binder.registerCustomEditor(TargetKind.class, new ValueEditor<>(TargetKind.class, TargetKind::value));
 		binder.registerCustomEditor(Direction.class, new ValueEditor<>(Direction.class, Direction::value));
+		binder.registerCustomEditor(PostScope.class, new ValueEditor<>(PostScope.class, PostScope::value));
 	}
 
 	/**

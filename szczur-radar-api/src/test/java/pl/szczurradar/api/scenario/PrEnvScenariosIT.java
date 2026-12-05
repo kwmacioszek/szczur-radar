@@ -142,6 +142,18 @@ class PrEnvScenariosIT {
 	/** The recordings the validator accepts. */
 	private static final int MODEL_OK = RecordedDays.EXPECTED - REJECTED.size();
 
+	/**
+	 * The accepted recordings whose answer is {@code "relevance":"not_investment_related"} (their {@code content}):
+	 * Wykop's entries 5 and 16 and five posts of r/inwestowanie. With the prefiltered posts they are out of the
+	 * feed's default scope (FR-007).
+	 */
+	private static final Set<String> NOT_INVESTMENT = Set.of("wykop-entry-5.json", "wykop-entry-16.json",
+			"reddit-1xgq1zz.json", "reddit-1xgrwwg.json", "reddit-1xgto1s.json", "reddit-1xgvc49.json",
+			"reddit-1xh5lkk.json");
+
+	/** The posts in the feed's default scope after a run of both sources' day: the model's other answers. */
+	private static final int INVESTMENT = MODEL_OK - NOT_INVESTMENT.size();
+
 	/** A run with a rejected recording ends {@code partial}: its failed posts are retried, nothing needs attention. */
 	private static final String RANGE_STATUS = REJECTED.isEmpty() ? "succeeded" : "partial";
 
@@ -270,17 +282,33 @@ class PrEnvScenariosIT {
 			.bodyJson()
 			.isStrictlyEqualTo("{\"safe\":true,\"reason\":null}");
 
-		// The feed shows the assessed posts: every one but the failed ones.
+		// The feed's default scope shows the investment posts; the scope all every assessed post but the failed ones.
 		JsonNode feed = get("/api/posts?size=100");
-		assertThat(feed.get("total").asInt()).isEqualTo(PREFILTERED + MODEL_OK);
+		assertThat(feed.get("scope").asString()).isEqualTo("investment");
+		assertThat(feed.get("total").asInt()).isEqualTo(INVESTMENT);
+		assertThat(feed.at("/scopeCounts/investment").asInt()).isEqualTo(INVESTMENT);
+		assertThat(feed.at("/scopeCounts/all").asInt()).isEqualTo(PREFILTERED + MODEL_OK);
+		assertThat(feed.get("items")).hasSize(INVESTMENT)
+			.allSatisfy(item -> assertThat(item.at("/assessment/resultSource").asString()).isEqualTo("model"))
+			.allSatisfy(item -> assertThat(item.at("/assessment/output/relevance").asString())
+				.isNotEqualTo("not_investment_related"));
+		JsonNode all = get("/api/posts?size=100&scope=all");
+		assertThat(all.get("scope").asString()).isEqualTo("all");
+		assertThat(all.get("total").asInt()).isEqualTo(PREFILTERED + MODEL_OK);
+		assertThat(all.get("scopeCounts")).isEqualTo(feed.get("scopeCounts"));
 		List<JsonNode> items = new ArrayList<>();
-		feed.get("items").forEach(items::add);
+		all.get("items").forEach(items::add);
+		assertThat(items).filteredOn(item -> "prefilter".equals(item.at("/assessment/resultSource").asString()))
+			.hasSize(PREFILTERED);
+		assertThat(items)
+			.filteredOn(item -> "not_investment_related".equals(item.at("/assessment/output/relevance").asString()))
+			.hasSize(NOT_INVESTMENT.size());
 		JsonNode reddit = items.stream()
 			.filter(item -> "reddit".equals(item.get("source").asString())
 					&& "inwestowanie".equals(item.get("channel").asString())
 					&& item.get("webUrl").asString().startsWith("https://www.reddit.com/r/inwestowanie/comments/"))
 			.findFirst()
-			.orElseThrow(() -> new AssertionError("no post of r/inwestowanie in the feed: " + feed));
+			.orElseThrow(() -> new AssertionError("no post of r/inwestowanie in the feed: " + all));
 		JsonNode raw = get("/api/posts/" + reddit.get("id").asString() + "/raw");
 		assertThat(raw.has("subreddit")).as("the raw payload of a Reddit post has its subreddit: %s", raw).isTrue();
 
@@ -357,10 +385,14 @@ class PrEnvScenariosIT {
 		assertThat(sources.getFirst()).isEqualTo("wykop:succeeded:" + WYKOP_FETCHED + ":0:");
 		assertThat(sources.getLast()).startsWith("reddit:failed:0:0:RedditApiException");
 
-		// Wykop's day is assessed (its recordings all pass) and in the feed; Reddit gave nothing.
+		// Wykop's day is assessed (its recordings all pass) and in the feed, its prefiltered entries and those not
+		// investment related only in the scope all; Reddit gave nothing.
 		JsonNode feed = get("/api/posts?size=100");
-		assertThat(feed.get("total").asInt()).isEqualTo(WYKOP_FETCHED);
+		long wykopNotInvestment = NOT_INVESTMENT.stream().filter(file -> file.startsWith("wykop-")).count();
+		assertThat(feed.get("total").asLong()).isEqualTo(WYKOP_FETCHED - PREFILTERED - wykopNotInvestment);
+		assertThat(feed.at("/scopeCounts/all").asInt()).isEqualTo(WYKOP_FETCHED);
 		assertThat(feed.get("items")).allSatisfy(item -> assertThat(item.get("source").asString()).isEqualTo("wykop"));
+		assertThat(get("/api/posts?size=100&scope=all").get("items")).hasSize(WYKOP_FETCHED);
 
 		assertThat(notifiedRuns()).contains(id);
 		LocalNtfy.awaitMessage(AlertEvent.RUN_NEEDS_ATTENTION, id, WAIT);
