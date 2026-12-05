@@ -527,4 +527,4 @@ Nie dotyczy: bez zmian API, bazy i kontraktu. Web i API wdrażają się niezale�
 
 #### Manual
 
-- [ ] 3.7 Właściciel akceptuje wygląd panelu na zrzutach z galerii obok prototypu post
+- [x] 3.7 Właściciel akceptuje wygląd panelu na zrzutach z galerii obok prototypu post — 7716e23
