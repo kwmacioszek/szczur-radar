@@ -1,6 +1,7 @@
 import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type PostItem, fetchPostRaw } from '../api/posts'
+import { quoteHighlight } from '../quoteHighlight'
 import PostInspector from './PostInspector.vue'
 
 vi.mock('../api/posts', () => ({ fetchPostRaw: vi.fn() }))
@@ -73,6 +74,7 @@ enableAutoUnmount(afterEach)
 describe('PostInspector', () => {
   beforeEach(() => {
     vi.mocked(fetchPostRaw).mockReset()
+    quoteHighlight.value = true
   })
 
   afterEach(() => {
@@ -95,6 +97,79 @@ describe('PostInspector', () => {
     const wrapper = mountInspector()
     expect(wrapper.find('.author').text()).toBe('uzytkownik1')
     expect(wrapper.find('.body').element.textContent).toBe(LONG_BODY)
+  })
+
+  describe('highlight', () => {
+    const TOGGLE = 'Podświetl fragmenty, na których oparto ocenę'
+
+    function toggle(wrapper: VueWrapper) {
+      return wrapper.find('label.marks-toggle')
+    }
+
+    it('marks the anchor and the quote in the text, which stays the same text', () => {
+      const wrapper = mountInspector()
+      const body = wrapper.find('.body')
+      expect(body.findAll('mark').map((mark) => mark.text())).toEqual(['CDR', 'Ja dobieram'])
+      expect(body.element.textContent).toBe(LONG_BODY)
+      expect(wrapper.find('h2').findAll('mark')).toHaveLength(0)
+    })
+
+    it('marks a quote from the title in the heading, which keeps its name', () => {
+      const item = post({ itemType: 'link', title: 'Orlen ogłasza buyback za 4 mld zł', body: null })
+      item.assessment!.output.claims[0]!.evidence = { document: 'item', field: 'title', quote: 'Orlen ogłasza buyback' }
+      const title = mountInspector(item).find('h2')
+      expect(title.findAll('mark').map((mark) => mark.text())).toEqual(['Orlen ogłasza buyback'])
+      expect(title.element.textContent).toBe('Orlen ogłasza buyback za 4 mld zł')
+    })
+
+    it('leaves the title made of the type and author plain', () => {
+      const title = mountInspector().find('h2')
+      expect(title.findAll('mark')).toHaveLength(0)
+      expect(title.element.textContent).toBe('Wpis użytkownika uzytkownik1')
+    })
+
+    it('offers the checked box under the text when something is marked', () => {
+      const label = toggle(mountInspector())
+      expect(label.text()).toBe(TOGGLE)
+      expect((label.find('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(true)
+    })
+
+    it.each([
+      ['no assessment', post({ assessment: null })],
+      [
+        "the prefilter's assessment without targets and claims",
+        post({
+          assessment: {
+            output: { relevance: 'unclear', modifiers: [], targets: [], claims: [], flags: ['insufficient_content'] },
+            resultSource: 'prefilter',
+            assessedAt: '2026-10-02T08:00:00Z',
+          },
+        }),
+      ],
+      ['quotes that are not in the text', post({ body: 'Zupełnie inny tekst.' })],
+    ])('has no box and no mark with %s', (_, item) => {
+      const wrapper = mountInspector(item)
+      expect(toggle(wrapper).exists()).toBe(false)
+      expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+      expect(wrapper.findAll('mark')).toHaveLength(0)
+    })
+
+    it('unchecked, leaves no mark and the same text, and the choice outlives the panel', async () => {
+      const wrapper = mountInspector()
+      await toggle(wrapper).find('input').setValue(false)
+
+      expect(wrapper.findAll('mark')).toHaveLength(0)
+      expect(wrapper.find('.body').element.textContent).toBe(LONG_BODY)
+      expect(quoteHighlight.value).toBe(false)
+
+      wrapper.unmount()
+      const next = mountInspector(post({ id: '2' }))
+      expect(next.findAll('mark')).toHaveLength(0)
+      expect((toggle(next).find('input').element as HTMLInputElement).checked).toBe(false)
+
+      await toggle(next).find('input').setValue(true)
+      expect(next.find('.body').findAll('mark')).toHaveLength(2)
+    })
   })
 
   it('links the original in a new tab, named with its site', () => {

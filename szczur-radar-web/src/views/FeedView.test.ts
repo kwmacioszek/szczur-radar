@@ -4,6 +4,7 @@ import { createMemoryHistory, viewDepthKey } from 'vue-router'
 import { fetchMe } from '../api/auth'
 import { type PostItem, type PostPage, type PostScope, type ScopeCounts, fetchPosts } from '../api/posts'
 import { resetSession } from '../auth/session'
+import type { PostPosition } from '../components/PostPanelBar.vue'
 import { createAppRouter } from '../router'
 import FeedView from './FeedView.vue'
 
@@ -15,18 +16,34 @@ vi.mock('../api/posts', async (importOriginal) => ({
   fetchFailedPosts: vi.fn(),
 }))
 // The panel of a post over the list is not under test here (PostPanel.test.ts): it shows the ids of the rows it was
-// given and, as the real one, says which post it showed when it goes.
+// given, the post's place in the list and the state of a step, asks for a step as its bar does (`step`), and, as the
+// real one, says which post it showed when it goes.
 vi.mock('./PostPanel.vue', async () => {
   const { defineComponent, h, onBeforeUnmount } = await import('vue')
   const { useRoute } = await import('vue-router')
   return {
     default: defineComponent({
-      props: { items: { type: Array as () => PostItem[], default: () => [] } },
-      emits: ['closed'],
+      name: 'PostPanel',
+      props: {
+        items: { type: Array as () => PostItem[], default: () => [] },
+        position: { type: Object as () => PostPosition | null, default: null },
+        stepping: { type: String, default: null },
+        stepError: { type: String, default: null },
+      },
+      emits: ['closed', 'step'],
       setup(props, { emit }) {
         const id = String(useRoute().params.id)
         onBeforeUnmount(() => emit('closed', id))
-        return () => h('div', { class: 'panel-stub', 'data-items': props.items.map((item) => item.id).join(',') })
+        return () =>
+          h('div', {
+            class: 'panel-stub',
+            'data-items': props.items.map((item) => item.id).join(','),
+            'data-position': props.position
+              ? `${props.position.number} z ${props.position.total}, ${props.position.hasPrevious}, ${props.position.hasNext}`
+              : '',
+            'data-stepping': props.stepping ?? '',
+            'data-step-error': props.stepError ?? '',
+          })
       },
     }),
   }
@@ -591,6 +608,220 @@ describe('FeedView', () => {
 
       expect(document.activeElement).toBe(rowLink(wrapper, '2').element)
       expect(rowLink(wrapper, '2').attributes('aria-current')).toBeUndefined()
+    })
+
+    describe('steps to the previous and the next post', () => {
+      function panel(wrapper: VueWrapper) {
+        return wrapper.find('.panel-stub')
+      }
+
+      function askStep(wrapper: VueWrapper, direction: 'previous' | 'next') {
+        wrapper.findComponent({ name: 'PostPanel' }).vm.$emit('step', direction)
+      }
+
+      it('gives the panel the post’s place in the whole list, and none for a post off the page on screen', async () => {
+        vi.mocked(fetchPosts).mockResolvedValue(answer([post('51'), post('52')], 120, 1))
+        const { wrapper, router } = await mountFeed('/posts/52?page=1')
+        expect(panel(wrapper).attributes('data-position')).toBe('52 z 120, true, true')
+
+        await router.push('/posts/99?page=1')
+        await flushPromises()
+
+        expect(panel(wrapper).attributes('data-position')).toBe('')
+      })
+
+      it('has no previous post at the start of the list and no next one at its end', async () => {
+        vi.mocked(fetchPosts)
+          .mockResolvedValueOnce(answer([post('1'), post('2')], 102))
+          .mockResolvedValueOnce(answer([post('101'), post('102')], 102, 2))
+        const first = await mountFeed('/posts/1')
+        expect(panel(first.wrapper).attributes('data-position')).toBe('1 z 102, false, true')
+        first.wrapper.unmount()
+
+        const last = await mountFeed('/posts/102?page=2')
+        expect(panel(last.wrapper).attributes('data-position')).toBe('102 z 102, true, false')
+      })
+
+      it('moves to the neighbouring row of the page on screen at once, with the same query, without a request', async () => {
+        vi.mocked(fetchPosts).mockResolvedValue(answer([post('1'), post('2'), post('3')], 120))
+        const { wrapper, router } = await mountFeed('/posts/2?direction=bullish')
+        const replace = vi.spyOn(router, 'replace')
+
+        askStep(wrapper, 'next')
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/posts/3?direction=bullish')
+
+        askStep(wrapper, 'previous')
+        await flushPromises()
+        askStep(wrapper, 'previous')
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/posts/1?direction=bullish')
+        expect(replace).toHaveBeenCalledTimes(3)
+        expect(fetchPosts).toHaveBeenCalledTimes(1)
+        expect(panel(wrapper).attributes('data-position')).toBe('1 z 120, false, true')
+      })
+
+      it('crosses the page’s edge: loads the next page under the panel, then opens its first post', async () => {
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountFeed('/posts/2?direction=bullish', document.body)
+
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts/2?direction=bullish&page=1')
+        expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { direction: 'bullish' }, 'investment')
+        expect(panel(wrapper).attributes('data-stepping')).toBe('next')
+        // The list stays under the panel while the page loads.
+        expect(wrapper.find('ol > li').text()).toContain('Wpis 1 o XTB')
+
+        next.resolve(answer([post('51'), post('52')], 120, 1))
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts/51?direction=bullish&page=1')
+        expect(panel(wrapper).attributes('data-stepping')).toBe('')
+        expect(panel(wrapper).attributes('data-items')).toBe('51,52')
+        expect(panel(wrapper).attributes('data-position')).toBe('51 z 120, true, true')
+        expect(wrapper.find('.position').text()).toBe('Strona 2 z 3')
+        // A post is open over it: the list neither scrolls nor takes the focus.
+        expect(window.scrollTo).not.toHaveBeenCalled()
+        expect(document.activeElement).not.toBe(wrapper.find('h1').element)
+      })
+
+      it('crosses back to the previous page’s last post, without the page in the address', async () => {
+        vi.mocked(fetchPosts)
+          .mockResolvedValueOnce(answer([post('51'), post('52')], 120, 1))
+          .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
+        const { wrapper, router } = await mountFeed('/posts/51?page=1')
+
+        askStep(wrapper, 'previous')
+        await flushPromises()
+
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+        expect(router.currentRoute.value.fullPath).toBe('/posts/2')
+      })
+
+      it('steps from the post it started at when new posts pushed that post onto the next page', async () => {
+        // A post came between the two reads (the nightly run): post 2 is now the first of page 2, not the last of page 1.
+        vi.mocked(fetchPosts)
+          .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
+          .mockResolvedValueOnce(answer([post('2'), post('51')], 121, 1))
+        const { wrapper, router } = await mountFeed('/posts/2')
+
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts/51?page=1')
+        expect(panel(wrapper).attributes('data-stepping')).toBe('')
+      })
+
+      it('ends the step on the post shown when the new page has no post after the one it started at', async () => {
+        // Many posts came between the two reads: post 2 is now the last of page 2, its next post a page further.
+        vi.mocked(fetchPosts)
+          .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
+          .mockResolvedValueOnce(answer([post('0'), post('2')], 170, 1))
+        const { wrapper, router } = await mountFeed('/posts/2')
+
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts/2?page=1')
+        expect(panel(wrapper).attributes('data-stepping')).toBe('')
+        expect(panel(wrapper).attributes('data-position')).toBe('52 z 170, true, true')
+      })
+
+      it('ignores a second step while a step crosses the page’s edge', async () => {
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountFeed('/posts/2')
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        // Each on its own: a second step of either direction leaves the address where the first one put it.
+        askStep(wrapper, 'previous')
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/posts/2?page=1')
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts/2?page=1')
+        expect(fetchPosts).toHaveBeenCalledTimes(2)
+        next.resolve(answer([post('51'), post('52')], 120, 1))
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/posts/51?page=1')
+      })
+
+      it('drops the step when the panel closes while its page loads: no post opens after it', async () => {
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountFeed('/posts/2')
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        // "Zamknij post": the list with the address's query.
+        await router.replace('/posts?page=1')
+        await flushPromises()
+        next.resolve(answer([post('51'), post('52')], 120, 1))
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts?page=1')
+        expect(panel(wrapper).exists()).toBe(false)
+        expect(wrapper.find('ol > li').text()).toContain('Wpis 51 o XTB')
+        expect(fetchPosts).toHaveBeenCalledTimes(2)
+      })
+
+      it.each([
+        ['filter', '/posts/2?page=1&direction=bullish'],
+        ['scope', '/posts/2?page=1&scope=all'],
+      ])('drops the step when the %s changes while its page loads, at the same post and page', async (_, edited) => {
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts)
+          .mockResolvedValueOnce(answer([post('1'), post('2')], 120))
+          .mockReturnValueOnce(next.promise)
+          .mockResolvedValueOnce(answer([post('2'), post('51')], 80, 1))
+        const { wrapper, router } = await mountFeed('/posts/2')
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        // The address edited by hand: the same post and page, another filter or scope.
+        await router.replace(edited)
+        await flushPromises()
+        next.resolve(answer([post('51'), post('52')], 120, 1))
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe(edited)
+        expect(panel(wrapper).attributes('data-stepping')).toBe('')
+      })
+
+      it('keeps the list and its page after a step’s page fails, sends one request and puts the address back', async () => {
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountFeed('/posts/2?direction=bullish', document.body)
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        next.reject(new TypeError('Failed to fetch'))
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts/2?direction=bullish')
+        expect(fetchPosts).toHaveBeenCalledTimes(2)
+        expect(wrapper.find('.posts [role="alert"]').exists()).toBe(false)
+        expect(wrapper.find('ol > li').text()).toContain('Wpis 1 o XTB')
+        expect(wrapper.find('.position').text()).toBe('Strona 1 z 3')
+        expect(wrapper.find('.posts').attributes('aria-busy')).toBeUndefined()
+        expect(panel(wrapper).attributes('data-stepping')).toBe('')
+        expect(panel(wrapper).attributes('data-step-error')).toBe('next')
+        expect(panel(wrapper).attributes('data-position')).toBe('2 z 120, true, true')
+        expect(window.scrollTo).not.toHaveBeenCalled()
+        expect(document.activeElement).not.toBe(wrapper.find('h1').element)
+
+        // The error goes with its address; the step can be asked for again.
+        vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('51'), post('52')], 120, 1))
+        askStep(wrapper, 'next')
+        await flushPromises()
+        expect(panel(wrapper).attributes('data-step-error')).toBe('')
+        expect(router.currentRoute.value.fullPath).toBe('/posts/51?direction=bullish&page=1')
+      })
     })
 
     it('puts the focus on the heading when the closed post is not on the page', async () => {
