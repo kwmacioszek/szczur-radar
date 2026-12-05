@@ -223,6 +223,152 @@ describe('PostPanel', () => {
     expect(dialogName()).toBe('Nie udało się wczytać posta')
   })
 
+  describe('steps to the previous and the next post', () => {
+    const at = (number: number, total: number) => ({ number, total, hasPrevious: number > 1, hasNext: number < total })
+
+    function status(): HTMLElement {
+      const found = dialog().querySelector<HTMLElement>('[role="status"]')
+      if (!found) throw new Error('no status region')
+      return found
+    }
+
+    it('shows the place in the list and asks FeedView for a step, with an empty status region from the opening', async () => {
+      const { wrapper } = await mountPanel('/posts/1', { items: [post('1'), post('2')] })
+      await wrapper.setProps({ position: at(1, 120) })
+      expect(dialog().querySelector('.position')?.textContent).toBe('Post 1 z 120')
+      expect(button('Poprzedni post').disabled).toBe(true)
+      expect(button('Następny post').disabled).toBe(false)
+      expect(status().textContent).toBe('')
+
+      button('Następny post').click()
+
+      expect(wrapper.emitted('step')).toEqual([['next']])
+    })
+
+    it('has no count and both steps off for a post off the page on screen', async () => {
+      await mountPanel('/posts/1', { items: [post('1')] })
+      expect(dialog().querySelector('.position')).toBeNull()
+      expect(button('Poprzedni post').disabled).toBe(true)
+      expect(button('Następny post').disabled).toBe(true)
+    })
+
+    it('keeps the focus on the pressed button after a step and announces the post it came to', async () => {
+      const items = [post('1'), post('2', { title: 'Orlen ogłasza buyback' }), post('3')]
+      const { wrapper, router } = await mountPanel('/posts/1', { items })
+      await wrapper.setProps({ position: at(1, 3) })
+      button('Następny post').focus()
+      button('Następny post').click()
+
+      void wrapper.setProps({ position: at(2, 3) })
+      await router.replace('/posts/2')
+      await flushPromises()
+
+      expect(dialogName()).toBe('Orlen ogłasza buyback')
+      expect(document.activeElement).toBe(button('Następny post'))
+      expect(status().textContent).toBe('Post 2 z 3: Orlen ogłasza buyback')
+      expect(fetchPost).not.toHaveBeenCalled()
+    })
+
+    it('puts the focus on the title when the pressed button is off after the step, at the end of the list', async () => {
+      const { wrapper, router } = await mountPanel('/posts/1', { items: [post('1'), post('2')] })
+      await wrapper.setProps({ position: at(1, 2) })
+      button('Następny post').click()
+
+      void wrapper.setProps({ position: at(2, 2) })
+      await router.replace('/posts/2')
+      await flushPromises()
+
+      expect(button('Następny post').disabled).toBe(true)
+      expect(document.activeElement).toBe(dialog().querySelector('h2'))
+      expect(status().textContent).toBe('Post 2 z 2: Wpis użytkownika uzytkownik2')
+    })
+
+    it('gives the focus to the pressed button once a crossing step ends, when its post opened while it was busy', async () => {
+      const { wrapper, router } = await mountPanel('/posts/1', { items: [post('1')] })
+      await wrapper.setProps({ position: at(50, 120) })
+      button('Następny post').click()
+      await wrapper.setProps({ stepping: 'next' })
+
+      // FeedView moves the address first and ends the step after it: the button is still busy when the post opens.
+      await wrapper.setProps({ items: [post('51', { title: 'Pierwszy post strony' })], position: at(51, 120) })
+      await router.replace('/posts/51')
+      await flushPromises()
+      expect(document.activeElement).not.toBe(button('Następny post'))
+
+      await wrapper.setProps({ stepping: null })
+      await flushPromises()
+
+      expect(dialogName()).toBe('Pierwszy post strony')
+      expect(document.activeElement).toBe(button('Następny post'))
+      expect(status().textContent).toBe('Post 51 z 120: Pierwszy post strony')
+    })
+
+    it('gives the focus back to the pressed button when a crossing step ends on the post shown', async () => {
+      // The list moved under the panel: the new page had no post after this one, so the address stayed.
+      const { wrapper } = await mountPanel('/posts/1', { items: [post('1', { title: 'Ten sam post' })] })
+      await wrapper.setProps({ position: at(50, 120) })
+      button('Następny post').click()
+      await wrapper.setProps({ stepping: 'next' })
+
+      await wrapper.setProps({ stepping: null, position: at(100, 170) })
+      await flushPromises()
+
+      expect(dialogName()).toBe('Ten sam post')
+      expect(document.activeElement).toBe(button('Następny post'))
+      expect(status().textContent).toBe('Post 100 z 170: Ten sam post')
+    })
+
+    it('makes the pressed step busy and both off while its page loads', async () => {
+      const { wrapper } = await mountPanel('/posts/1', { items: [post('1')] })
+      await wrapper.setProps({ position: at(50, 120), stepping: 'next' })
+      expect(button('Następny post').getAttribute('aria-busy')).toBe('true')
+      expect(button('Następny post').disabled).toBe(true)
+      expect(button('Poprzedni post').getAttribute('aria-busy')).toBeNull()
+      expect(button('Poprzedni post').disabled).toBe(true)
+    })
+
+    it('says a step’s page failed and gives the focus back to the pressed button, on the same post', async () => {
+      const { wrapper } = await mountPanel('/posts/1', { items: [post('1', { title: 'Ten sam post' })] })
+      await wrapper.setProps({ position: at(50, 120) })
+      button('Następny post').click()
+      await wrapper.setProps({ stepping: 'next' })
+
+      await wrapper.setProps({ stepping: null, stepError: 'next' })
+      await flushPromises()
+
+      expect(dialog().querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        'Nie udało się wczytać następnej strony listy.',
+      )
+      expect(dialogName()).toBe('Ten sam post')
+      expect(document.activeElement).toBe(button('Następny post'))
+      expect(status().textContent).toBe('')
+    })
+
+    it('gives the focus back to the pressed button when a step’s error comes before the step ends', async () => {
+      // FeedView puts the address back with the error, and ends the step after it: the button is busy until then.
+      const { wrapper } = await mountPanel('/posts/1', { items: [post('1')] })
+      await wrapper.setProps({ position: at(50, 120) })
+      button('Następny post').click()
+      await wrapper.setProps({ stepping: 'next' })
+      await wrapper.setProps({ stepError: 'next' })
+      await flushPromises()
+
+      await wrapper.setProps({ stepping: null })
+      await flushPromises()
+
+      expect(document.activeElement).toBe(button('Następny post'))
+      expect(status().textContent).toBe('')
+    })
+
+    it('names the previous page in the error of a step back', async () => {
+      const { wrapper } = await mountPanel('/posts/1', { items: [post('1')] })
+      await wrapper.setProps({ position: at(51, 120), stepError: 'previous' })
+      expect(dialog().querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        'Nie udało się wczytać poprzedniej strony listy.',
+      )
+    })
+  })
+
   describe('closing', () => {
     it('goes back in history when the entry before is the same list', async () => {
       const { router } = await mountPanel('/posts/1?page=1&direction=bullish', {

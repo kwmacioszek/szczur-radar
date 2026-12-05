@@ -1,0 +1,210 @@
+RECORDS 522 groups ['rec:deepseek-flash', 'rec:gemini-flash-lite', 'rec:luna', 'rec:luna-low', 'scenario:reddit', 'scenario:wykop-entry', 'scenario:wykop-link', 'web:contract', 'web:mock-api feed']
+prompt versions {'rec:deepseek-flash': {'v2.5': 120}, 'rec:gemini-flash-lite': {'v2.5': 120}, 'rec:luna-low': {'v2.5': 120}, 'rec:luna': {'v2.5': 120}}
+recordings w/o post []
+document values {'item': 1368}
+
+== anchors: group | total | a exact | b norm-only | c not found | d other field
+rec:deepseek-flash             126   126    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+rec:gemini-flash-lite          149   149    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+rec:luna                       161   161    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+rec:luna-low                   142   142    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+scenario:reddit                 76    75    0    1    0   a=98.7% b=0.0% c=1.3% d=0.0%
+scenario:wykop-entry            10    10    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+scenario:wykop-link             10    10    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+web:contract                     6     6    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+web:mock-api feed               11    11    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+TOTAL                          691   690    0    1    0   a=99.9% b=0.0% c=0.1% d=0.0%
+
+== evidences: group | total | a exact | b norm-only | c not found | d other field
+rec:deepseek-flash             137   134    3    0    0   a=97.8% b=2.2% c=0.0% d=0.0%
+rec:gemini-flash-lite          122   120    2    0    0   a=98.4% b=1.6% c=0.0% d=0.0%
+rec:luna                       170   170    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+rec:luna-low                   142   142    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+scenario:reddit                 66    64    1    1    0   a=97.0% b=1.5% c=1.5% d=0.0%
+scenario:wykop-entry            12    12    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+scenario:wykop-link              9     9    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+web:contract                     6     6    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+web:mock-api feed               13    13    0    0    0   a=100.0% b=0.0% c=0.0% d=0.0%
+TOTAL                          677   670    6    1    0   a=99.0% b=0.9% c=0.1% d=0.0%
+
+== per group other counters
+group | assessments_ok | recordings_not_ok | targets | targets_without_claims | claims | general_claims | anchor:field=title | anchor:field=body | evidence:field=title | evidence:field=body | anchor:occ>1 | evidence:occ>1 | anchor_with_claims | anchor_text_in_own_claim_evidence | anchor_text_in_any_claim_evidence | overlap:total | quotes_in_field_with_nonBMP
+rec:deepseek-flash [115, 5, 126, 42, 137, 3, 7, 119, 1, 136, 7, 0, 111, 99, 100, 105, 8]
+rec:gemini-flash-lite [120, 0, 149, 54, 122, 2, 4, 145, 2, 120, 21, 0, 115, 101, 101, 101, 8]
+rec:luna [120, 0, 161, 81, 170, 9, 5, 156, 3, 167, 24, 0, 154, 144, 144, 136, 9]
+rec:luna-low [118, 2, 142, 59, 142, 7, 6, 136, 3, 139, 11, 0, 130, 121, 121, 123, 8]
+scenario:reddit [20, 0, 76, 56, 66, 3, 21, 55, 6, 60, 12, 0, 69, 52, 52, 51, 0]
+scenario:wykop-entry [9, 0, 10, 5, 12, 0, 0, 10, 0, 12, 0, 0, 9, 8, 8, 8, 0]
+scenario:wykop-link [4, 0, 10, 9, 9, 0, 6, 4, 2, 7, 0, 0, 10, 5, 5, 5, 0]
+web:contract [4, 0, 6, 3, 6, 0, 0, 6, 0, 6, 0, 0, 6, 6, 6, 6, 0]
+web:mock-api feed [5, 0, 11, 2, 13, 2, 0, 11, 2, 11, 0, 0, 9, 8, 8, 8, 0]
+TOTAL [515, 7, 691, 311, 677, 26, 49, 642, 19, 658, 75, 0, 613, 544, 545, 543, 33]
+not-ok statuses {'rec:deepseek-flash': {'recordings_not_ok:failed': 5}, 'rec:luna-low': {'recordings_not_ok:failed': 2}}
+
+== b reasons
+{'b-reason:NBSP': 5, 'b-reason:lead/trail ws in quote': 1}
+B ('rec:deepseek-flash', 'gielda-2026-10-02-009.json', 'evidence', 'c2', 'body', 'czas dokupić, gorzej już nie będzie prawda?', ['NBSP'])
+B ('rec:deepseek-flash', 'gielda-2026-10-02-029.json', 'evidence', 'c1', 'body', 'Szczurek robi się buyable', ['NBSP'])
+B ('rec:deepseek-flash', 'gielda-2026-10-02-031.json', 'evidence', 'c1', 'body', 'Guru przemówił to teraz kababiarze wyciągają kurs', ['NBSP'])
+B ('rec:gemini-flash-lite', 'gielda-2026-10-02-031.json', 'evidence', 'c1', 'body', 'Guru przemówił to teraz kababiarze wyciągają kurs', ['NBSP'])
+B ('rec:gemini-flash-lite', 'gielda-2026-10-02-033.json', 'evidence', 'c1', 'body', 'Czego wy się znowu boicie? xD', ['NBSP'])
+B ('scenario:reddit', 'reddit-1xgn59l.json', 'evidence', 'c3', 'body', 'co musiałoby się wydarzyć, żebyście zrezygnowali z dalszego inwestowania w S&P 500 lub zaczęli go wyprzedawać? Spadek o 30%? Wojna? Kryzys związany z AI albo kryzys bankowy? Gdzie jest ta granica, po przekroczeniu której warto powiedzieć sobie „dość”? ', ['lead/trail ws in quote'])
+
+== overlap kinds
+{'overlap:anchor-evidence:nested': 530, 'overlap:evidence-evidence:partial': 2, 'overlap:evidence-evidence:nested': 5, 'overlap:anchor-evidence:identical': 5, 'overlap:anchor-anchor:nested': 1}
+
+== NOT FOUND (c/d) count 2
+('scenario:reddit', 'reddit-1xgnw3d.json', 'anchor', 't2', 'body', 'SPY', 'c', ['case'])
+('scenario:reddit', 'reddit-1xgnw3d.json', 'evidence', 'c1', 'body', 'Technical analysis (TA) uses historical price movements', 'c', ["closest: matched 32/55 chars; field around: 'chnical analysis (TA)** uses historical price movements, real tim'"])
+
+== casefold rescues [('scenario:reddit', 'reddit-1xgnw3d.json', 'SPY')]
+casefold adds occurrences / changes first occ: 25 5
+[('rec:deepseek-flash', 'gielda-2026-10-01-006.json', 'W', 1, 8), ('rec:deepseek-flash', 'gielda-2026-10-01-036.json', 'BYD', 1, 2), ('rec:gemini-flash-lite', 'gielda-2026-10-01-036.json', 'BYD', 1, 2), ('rec:gemini-flash-lite', 'gielda-2026-10-01-039.json', 'GPW', 4, 6), ('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'rynek pracy', 1, 2), ('rec:gemini-flash-lite', 'gielda-2026-10-02-056.json', 'USD', 6, 7), ('rec:gemini-flash-lite', 'gielda-2026-10-02-056.json', 'EUR', 3, 5), ('rec:luna-low', 'gielda-2026-10-01-006.json', 'W', 1, 8), ('rec:luna-low', 'gielda-2026-10-01-036.json', 'BYD', 1, 2), ('rec:luna-low', 'gielda-2026-10-01-039.json', 'GPW', 4, 6)]
+[('rec:deepseek-flash', 'gielda-2026-10-01-006.json', 'W'), ('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'rynek pracy'), ('rec:luna-low', 'gielda-2026-10-01-006.json', 'W'), ('scenario:reddit', 'reddit-1xgnw3d.json', 'Technical analysis (TA)'), ('scenario:reddit', 'reddit-1xgptmy.json', 'Intel')]
+
+== multiplicity 75
+('rec:deepseek-flash', 'gielda-2026-10-01-031.json', 'anchor', 't1', 'body', 'micrus', 2)
+('rec:deepseek-flash', 'gielda-2026-10-01-031.json', 'anchor', 't2', 'body', 'kibel', 2)
+('rec:deepseek-flash', 'gielda-2026-10-01-039.json', 'anchor', 't2', 'body', 'mBank', 2)
+('rec:deepseek-flash', 'gielda-2026-10-01-039.json', 'anchor', 't3', 'body', 'PKO', 2)
+('rec:deepseek-flash', 'gielda-2026-10-01-048.json', 'anchor', 't1', 'body', 'akcje', 2)
+('rec:deepseek-flash', 'gielda-2026-10-01-052.json', 'anchor', 't1', 'body', 'Orlenu', 2)
+('rec:deepseek-flash', 'gielda-2026-10-02-027.json', 'anchor', 't1', 'body', 'xtb', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-017.json', 'anchor', 't1', 'body', 'LLMy', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-031.json', 'anchor', 't1', 'body', 'micrus', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-039.json', 'anchor', 't1', 'body', 'GPW', 4)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-039.json', 'anchor', 't2', 'body', 'mBank', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-039.json', 'anchor', 't3', 'body', 'PKO', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-048.json', 'anchor', 't1', 'body', 'akcje', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-052.json', 'anchor', 't1', 'body', 'Orlenu', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-027.json', 'anchor', 't1', 'body', 'xtb', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't1', 'body', 'Amazon', 3)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't2', 'body', 'Google', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't3', 'body', 'Meta', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't4', 'body', 'Microsoft', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't5', 'body', 'Visa', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't6', 'body', 'Mastercard', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't7', 'body', 'Paramount', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't8', 'body', 'Warner Bros.', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't9', 'body', 'Target', 4)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't11', 'body', 'Nike', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-053.json', 'anchor', 't12', 'body', 'OpenAI', 2)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-056.json', 'anchor', 't1', 'body', 'USD', 6)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-056.json', 'anchor', 't2', 'body', 'EUR', 3)
+('rec:luna-low', 'gielda-2026-10-01-017.json', 'anchor', 't1', 'body', 'LLMy', 2)
+('rec:luna-low', 'gielda-2026-10-01-039.json', 'anchor', 't1', 'body', 'GPW', 4)
+('rec:luna-low', 'gielda-2026-10-01-039.json', 'anchor', 't2', 'body', 'WATS', 3)
+('rec:luna-low', 'gielda-2026-10-01-039.json', 'anchor', 't3', 'body', 'UTP', 4)
+('rec:luna-low', 'gielda-2026-10-01-039.json', 'anchor', 't4', 'body', 'WDO', 2)
+('rec:luna-low', 'gielda-2026-10-01-039.json', 'anchor', 't5', 'body', 'mBank', 2)
+('rec:luna-low', 'gielda-2026-10-01-048.json', 'anchor', 't1', 'body', 'akcje', 2)
+('rec:luna-low', 'gielda-2026-10-01-052.json', 'anchor', 't1', 'body', 'Orlenu', 2)
+('rec:luna-low', 'gielda-2026-10-02-027.json', 'anchor', 't1', 'body', 'xtb', 2)
+('rec:luna-low', 'gielda-2026-10-02-056.json', 'anchor', 't1', 'body', 'USD', 6)
+('rec:luna-low', 'gielda-2026-10-02-056.json', 'anchor', 't2', 'body', 'EUR', 3)
+('rec:luna', 'gielda-2026-10-01-017.json', 'anchor', 't1', 'body', 'LLMy', 2)
+('rec:luna', 'gielda-2026-10-01-031.json', 'anchor', 't1', 'body', 'micrus', 2)
+('rec:luna', 'gielda-2026-10-01-039.json', 'anchor', 't1', 'body', 'GPW', 4)
+('rec:luna', 'gielda-2026-10-01-039.json', 'anchor', 't2', 'body', 'UTP', 4)
+('rec:luna', 'gielda-2026-10-01-039.json', 'anchor', 't3', 'body', 'WATS', 3)
+('rec:luna', 'gielda-2026-10-01-039.json', 'anchor', 't4', 'body', 'WDO', 2)
+('rec:luna', 'gielda-2026-10-01-039.json', 'anchor', 't5', 'body', 'mBank', 2)
+('rec:luna', 'gielda-2026-10-01-048.json', 'anchor', 't1', 'body', 'akcje', 2)
+('rec:luna', 'gielda-2026-10-01-052.json', 'anchor', 't1', 'body', 'Orlenu', 2)
+('rec:luna', 'gielda-2026-10-02-027.json', 'anchor', 't1', 'body', 'xtb', 2)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't1', 'body', 'Amazon', 3)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't2', 'body', 'Google', 2)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't3', 'body', 'Meta', 2)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't4', 'body', 'Microsoft', 2)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't5', 'body', 'Visa', 2)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't6', 'body', 'Mastercard', 2)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't7', 'body', 'Paramount', 2)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't8', 'body', 'Warner Bros.', 2)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't10', 'body', 'Nike', 2)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't11', 'body', 'OpenAI', 2)
+('rec:luna', 'gielda-2026-10-02-053.json', 'anchor', 't12', 'body', 'SpaceX', 3)
+
+== anchor text inside own claim evidence 544
+('rec:deepseek-flash', 'gielda-2026-10-01-001.json', 't1', 'Microna', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-001.json', 't2', 'AMD', ['c2'])
+('rec:deepseek-flash', 'gielda-2026-10-01-002.json', 't1', 'hujnixa', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-005.json', 't1', 'krach', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-006.json', 't1', 'złoto', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-007.json', 't1', 'ropy', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-007.json', 't2', 'nasdaq', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-008.json', 't1', 'nie dogadali się z iranem', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-008.json', 't2', 'ogłoszenie pokoju', ['c2'])
+('rec:deepseek-flash', 'gielda-2026-10-01-009.json', 't1', 'Marvell', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-010.json', 't1', 'szczurze', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-011.json', 't1', 'mikrusami', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-011.json', 't2', 'hujnixy', ['c2'])
+('rec:deepseek-flash', 'gielda-2026-10-01-012.json', 't1', 'Rainbow', ['c1'])
+('rec:deepseek-flash', 'gielda-2026-10-01-014.json', 't1', 'dzien kibla', ['c1'])
+
+== overlaps 543
+{('anchor-evidence', 'nested'): 530, ('evidence-evidence', 'partial'): 2, ('evidence-evidence', 'nested'): 5, ('anchor-evidence', 'identical'): 5, ('anchor-anchor', 'nested'): 1}
+('rec:deepseek-flash', 'gielda-2026-10-01-001.json', 'anchor-evidence', 'nested', 't1', 'Microna', 'c1', '54,23 mld to przychody Microna za jeden kwartał')
+('rec:deepseek-flash', 'gielda-2026-10-01-001.json', 'anchor-evidence', 'nested', 't2', 'AMD', 'c2', 'a to co widzicie to wyniki AMD')
+('rec:deepseek-flash', 'gielda-2026-10-01-002.json', 'anchor-evidence', 'nested', 't1', 'hujnixa', 'c1', 'Dobieram hujnixa, jak dla mnie ten boczniak to okazja po tych wynikach')
+('rec:deepseek-flash', 'gielda-2026-10-01-005.json', 'anchor-evidence', 'nested', 't1', 'krach', 'c1', 'Z czego wynika dzisiejszy krach?')
+('rec:deepseek-flash', 'gielda-2026-10-01-039.json', 'evidence-evidence', 'partial', 'c2', 'sb–nd 3–4.10 migracja, serwisy maklerskie mogą nie działać', 'c11', 'serwisy maklerskie mogą nie działać (mBank, PKO już uprzedzają)')
+('rec:deepseek-flash', 'gielda-2026-10-02-026.json', 'evidence-evidence', 'nested', 'c1', 'Ciekawe, kto jest stratny na tym CFD, skoro na wykopie 99% chwali się tylko zyskami.', 'c2', 'na wykopie 99% chwali się tylko zyskami')
+('rec:deepseek-flash', 'gielda-2026-10-02-043.json', 'anchor-evidence', 'identical', 't2', 'Pompujemy', 'c2', 'Pompujemy')
+('rec:deepseek-flash', 'gielda-2026-10-02-059.json', 'anchor-evidence', 'identical', 't1', '31% w trochę ponad 60dni', 'c1', '31% w trochę ponad 60dni')
+('rec:gemini-flash-lite', 'gielda-2026-10-02-047.json', 'evidence-evidence', 'nested', 'c1', 'korłejw jest grany, siadł idealnie, 1k usd zysku i zamykam', 'c2', 'siadł idealnie')
+('rec:luna-low', 'gielda-2026-10-01-027.json', 'evidence-evidence', 'partial', 'c1', 'mam dosyć tego szczurzyska', 'c2', 'szczurzyska wychodzi na 0 i w---------m do śmieci')
+('rec:luna-low', 'gielda-2026-10-01-034.json', 'anchor-evidence', 'identical', 't1', 'Nic nie rośnie', 'c1', 'Nic nie rośnie')
+('rec:luna-low', 'gielda-2026-10-02-043.json', 'anchor-evidence', 'identical', 't2', 'Pompujemy', 'c2', 'Pompujemy')
+('rec:luna', 'gielda-2026-10-01-018.json', 'evidence-evidence', 'nested', 'c1', 'Inwestorki, co sądzicie o takim tworze jak ETFBNQ3LV dostępnym na XTB?', 'c2', 'ETFBNQ3LV dostępnym na XTB')
+('rec:luna', 'gielda-2026-10-01-052.json', 'evidence-evidence', 'nested', 'c1', 'Jako akcjonariusz Orlenu', 'c2', 'Jako akcjonariusz Orlenu uważam, że to dobrze że Pan Prezydent podpisał ustawę rządu o nadzwyczajnych zyskach Orlenu.')
+('scenario:reddit', 'reddit-1xgrbst.json', 'anchor-anchor', 'nested', 't3', 'PLTR', 't5', 'PL')
+
+== position mapping {'rec:deepseek-flash|ok': 263, 'rec:gemini-flash-lite|ok': 271, 'rec:luna-low|ok': 284, 'rec:luna|ok': 331, 'scenario:reddit|ok': 140, 'scenario:wykop-entry|ok': 22, 'scenario:wykop-link|ok': 19, 'web:contract|ok': 12, 'web:mock-api feed|ok': 24} failures []
+
+== non-BMP fields with quotes 33
+('rec:deepseek-flash', 'gielda-2026-10-01-016.json', 't1', 'body', 'ACN', 121, 124, 119, 122)
+('rec:deepseek-flash', 'gielda-2026-10-01-016.json', 't2', 'body', 'NKE', 154, 157, 151, 154)
+('rec:deepseek-flash', 'gielda-2026-10-01-016.json', 'c1', 'body', '[ACN](<url> (Accenture plc) — 🌅', 120, 152, 118, 149)
+('rec:deepseek-flash', 'gielda-2026-10-01-016.json', 'c2', 'body', '[NKE](<url> (Nike, Inc.) — 🌙', 153, 182, 150, 178)
+('rec:deepseek-flash', 'gielda-2026-10-02-049.json', 't1', 'body', 'Portfel USA', 24, 35, 24, 35)
+('rec:deepseek-flash', 'gielda-2026-10-02-049.json', 't2', 'body', 'portfel PL', 60, 70, 59, 69)
+('rec:deepseek-flash', 'gielda-2026-10-02-049.json', 'c1', 'body', 'Portfel USA 100tys zł zysku 🫡', 24, 54, 24, 53)
+('rec:deepseek-flash', 'gielda-2026-10-02-049.json', 'c2', 'body', 'a portfel PL to k---a szkoda gadać 😅', 58, 95, 57, 93)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-016.json', 't1', 'body', 'ACN', 121, 124, 119, 122)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-016.json', 't2', 'body', 'NKE', 154, 157, 151, 154)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-016.json', 'c1', 'body', '[ACN](<url> (Accenture plc) — 🌅', 120, 152, 118, 149)
+('rec:gemini-flash-lite', 'gielda-2026-10-01-016.json', 'c2', 'body', '[NKE](<url> (Nike, Inc.) — 🌙', 153, 182, 150, 178)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-049.json', 't1', 'body', 'Portfel USA', 24, 35, 24, 35)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-049.json', 't2', 'body', 'portfel PL', 60, 70, 59, 69)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-049.json', 'c1', 'body', 'Portfel USA 100tys zł zysku', 24, 51, 24, 51)
+('rec:gemini-flash-lite', 'gielda-2026-10-02-049.json', 'c2', 'body', 'a portfel PL to k---a szkoda gadać', 58, 92, 57, 91)
+('rec:luna-low', 'gielda-2026-10-01-016.json', 't1', 'body', 'ACN', 121, 124, 119, 122)
+('rec:luna-low', 'gielda-2026-10-01-016.json', 't2', 'body', 'NKE', 154, 157, 151, 154)
+('rec:luna-low', 'gielda-2026-10-01-016.json', 'c1', 'body', '[ACN](<url> (Accenture plc) — 🌅', 120, 152, 118, 149)
+('rec:luna-low', 'gielda-2026-10-01-016.json', 'c2', 'body', '[NKE](<url> (Nike, Inc.) — 🌙', 153, 182, 150, 178)
+assessments whose title/body contain non-BMP chars: 10 [('rec:deepseek-flash', 'gielda-2026-10-01-016.json'), ('rec:deepseek-flash', 'gielda-2026-10-02-049.json'), ('rec:gemini-flash-lite', 'gielda-2026-10-01-016.json'), ('rec:gemini-flash-lite', 'gielda-2026-10-02-049.json'), ('rec:luna-low', 'gielda-2026-10-01-016.json'), ('rec:luna-low', 'gielda-2026-10-02-049.json'), ('rec:luna', 'gielda-2026-10-01-016.json'), ('rec:luna', 'gielda-2026-10-02-049.json'), ('scenario:reddit', 'reddit-1xgto1s.json'), ('web:contract', 'posts-page.json')]
+
+== EXTRA {'anchors_found': 690, 'single_anchor_inside_own_evidence': 481, 'single_anchor_outside_own_evidence': 70, 'multi_anchors': 75, 'multi_anchor_first_occ_NOT_inside_but_another_is': 19, 'multi_anchor_first_occ_inside_own_evidence': 43, 'multi_anchor_no_claims': 13}
+('rec:deepseek-flash', 'gielda-2026-10-01-031.json', 't1', 'micrus', 2, [20, 215], [(39, 139), (162, 222)])
+('rec:gemini-flash-lite', 'gielda-2026-10-01-031.json', 't1', 'micrus', 2, [20, 215], [(81, 139), (162, 222)])
+('rec:luna', 'gielda-2026-10-01-031.json', 't1', 'micrus', 2, [20, 215], [(39, 139), (162, 222)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't1', 'Amazon', 3, [290, 519, 2661], [(414, 670)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't2', 'Google', 2, [298, 527], [(414, 670)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't3', 'Meta', 2, [306, 535], [(414, 670)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't4', 'Microsoft', 2, [313, 542], [(414, 670)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't5', 'Visa', 2, [1220, 1511], [(1500, 1595)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't6', 'Mastercard', 2, [1227, 1518], [(1500, 1595)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't7', 'Paramount', 2, [2842, 2964], [(2937, 3132)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't8', 'Warner Bros.', 2, [2854, 2976], [(2937, 3132)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't10', 'Nike', 2, [5175, 5278], [(5266, 5431)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't11', 'OpenAI', 2, [5913, 6158], [(5931, 6174)])
+('rec:luna', 'gielda-2026-10-02-053.json', 't12', 'SpaceX', 3, [5922, 6167, 6741], [(5931, 6174)])
+('rec:luna', 'gielda-2026-10-02-056.json', 't1', 'stocki z USA', 2, [353, 963], [(465, 582), (794, 983)])
+('rec:luna', 'gielda-2026-10-02-056.json', 't2', 'USD', 6, [387, 460, 826, 852, 872, 979], [(465, 582), (794, 983), (1100, 1286), (1535, 1678), (1947, 2248), (2473, 2612)])
+('rec:luna', 'gielda-2026-10-02-056.json', 't3', 'EUR', 3, [452, 924, 956], [(465, 582), (794, 983), (1100, 1286), (1535, 1678), (1947, 2248), (2473, 2612)])
+('scenario:reddit', 'reddit-1xgrblm.json', 't9', 'China', 2, [0, 385], [(385, 574)])
+('scenario:reddit', 'reddit-1xgriwj.json', 't4', 'banks', 4, [111, 761, 876, 1126], [(1010, 1247), (1248, 1483)])
+
+== nonBMP offset diffs: quotes where UTF-16 start!=cp start or length differs: 26 of 33
+[('rec:deepseek-flash', 'gielda-2026-10-01-016.json', 't1'), ('rec:deepseek-flash', 'gielda-2026-10-01-016.json', 't2'), ('rec:deepseek-flash', 'gielda-2026-10-01-016.json', 'c1'), ('rec:deepseek-flash', 'gielda-2026-10-01-016.json', 'c2'), ('rec:deepseek-flash', 'gielda-2026-10-02-049.json', 't2'), ('rec:deepseek-flash', 'gielda-2026-10-02-049.json', 'c1'), ('rec:deepseek-flash', 'gielda-2026-10-02-049.json', 'c2'), ('rec:gemini-flash-lite', 'gielda-2026-10-01-016.json', 't1'), ('rec:gemini-flash-lite', 'gielda-2026-10-01-016.json', 't2'), ('rec:gemini-flash-lite', 'gielda-2026-10-01-016.json', 'c1'), ('rec:gemini-flash-lite', 'gielda-2026-10-01-016.json', 'c2'), ('rec:gemini-flash-lite', 'gielda-2026-10-02-049.json', 't2'), ('rec:gemini-flash-lite', 'gielda-2026-10-02-049.json', 'c2'), ('rec:luna-low', 'gielda-2026-10-01-016.json', 't1'), ('rec:luna-low', 'gielda-2026-10-01-016.json', 't2'), ('rec:luna-low', 'gielda-2026-10-01-016.json', 'c1'), ('rec:luna-low', 'gielda-2026-10-01-016.json', 'c2'), ('rec:luna-low', 'gielda-2026-10-02-049.json', 't2'), ('rec:luna-low', 'gielda-2026-10-02-049.json', 'c2'), ('rec:luna', 'gielda-2026-10-01-016.json', 't1'), ('rec:luna', 'gielda-2026-10-01-016.json', 't2'), ('rec:luna', 'gielda-2026-10-01-016.json', 'c1'), ('rec:luna', 'gielda-2026-10-01-016.json', 'c2'), ('rec:luna', 'gielda-2026-10-01-016.json', 'c3'), ('rec:luna', 'gielda-2026-10-02-049.json', 't2'), ('rec:luna', 'gielda-2026-10-02-049.json', 'c2')]
+distinct assessments w/ nonBMP: 10

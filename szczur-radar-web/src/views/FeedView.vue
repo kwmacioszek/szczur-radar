@@ -10,6 +10,7 @@ import FilterChips from '../components/FilterChips.vue'
 import LoadingState from '../components/LoadingState.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PagerNav from '../components/PagerNav.vue'
+import type { PostPosition, StepDirection } from '../components/PostPanelBar.vue'
 import PostRow from '../components/PostRow.vue'
 import ScopeSwitch from '../components/ScopeSwitch.vue'
 import {
@@ -108,6 +109,141 @@ function panelOpen(): boolean {
   return openPostId.value !== null
 }
 
+/**
+ * The open post's place in the whole list with its filter, from the page on screen; null when it is not on that page
+ * (a link to a post off it), with no list on screen, and while a new filter loads (its rows would not be the list's).
+ */
+const position = computed<PostPosition | null>(() => {
+  if (!listOnScreen.value || !shown.value || loading.value?.kind === 'fresh' || openPostId.value === null) return null
+  const { page: shownPage, result } = shown.value
+  const index = result.items.findIndex((item) => item.id === openPostId.value)
+  if (index < 0) return null
+  return {
+    number: shownPage * FEED_PAGE_SIZE + index + 1,
+    total: result.total,
+    hasPrevious: index > 0 || shownPage > 0,
+    hasNext: index < result.items.length - 1 || shownPage < pages.value - 1,
+  }
+})
+
+/**
+ * A step of the panel across the edge of the page on screen: the address already has the post with the neighbouring
+ * page (`page`), which loads as any page change does (the list stays); once it is on screen the address moves to its
+ * first post (`next`) or its last one (`previous`). Any other navigation meanwhile drops it.
+ */
+let crossing: { direction: StepDirection; id: string; page: number; filter: PostFilter; scope: PostScope } | null = null
+/** The step whose page is loading: both steps are off, the pressed one busy. */
+const stepping = ref<StepDirection | null>(null)
+/** A step whose page failed, with the address it put back; it goes as soon as the address changes. */
+const stepFailure = ref<{ direction: StepDirection; path: string } | null>(null)
+const stepError = computed(() =>
+  stepFailure.value !== null && stepFailure.value.path === route.fullPath ? stepFailure.value.direction : null,
+)
+
+/** The address still is the one the crossing step went to: its post, its page, its filter and its scope. */
+function crossingCurrent(step: NonNullable<typeof crossing>): boolean {
+  return (
+    openPostId.value === step.id &&
+    page.value === step.page &&
+    sameFilter(filter.value, step.filter) &&
+    scope.value === step.scope
+  )
+}
+
+/** The list's query (its filter, and any other key) with the given page of the list. */
+function queryWithPage(target: number) {
+  return { ...route.query, page: target > 0 ? String(target) : undefined }
+}
+
+/**
+ * The previous or the next post of the list. On the page on screen the address moves to it at once, from that page (not
+ * from the address: a page may be loading under the panel); past the page's edge the neighbouring page loads first.
+ * Ignored while a step is under way or at an end of the list. `replace`: "back" and "Zamknij post" still close the panel.
+ */
+function step(direction: StepDirection): void {
+  const at = position.value
+  if (stepping.value !== null || !at || !shown.value) return
+  if (direction === 'previous' ? !at.hasPrevious : !at.hasNext) return
+  stepFailure.value = null
+  const { page: shownPage, result } = shown.value
+  const index = result.items.findIndex((item) => item.id === openPostId.value)
+  const neighbour = result.items[direction === 'next' ? index + 1 : index - 1]
+  if (neighbour) {
+    void router.replace({ name: 'post', params: { id: neighbour.id }, query: queryWithPage(shownPage) })
+    return
+  }
+  const target = direction === 'next' ? shownPage + 1 : shownPage - 1
+  crossing = { direction, id: openPostId.value!, page: target, filter: filter.value, scope: scope.value }
+  stepping.value = direction
+  void router.replace({ name: 'post', params: { id: crossing.id }, query: queryWithPage(target) })
+}
+
+/**
+ * The crossing step's page is on screen: the address moves to the post next to the one the step started from. Posts may
+ * have come or gone since the page on screen was read (the nightly run adds a day of the newest), so that post may be on
+ * the new page too; when it is not, the step goes to the page's first post (`next`) or its last one (`previous`). When
+ * there is none to go to the panel stays on its post. `stepping` ends only after the address has moved, so the panel
+ * tells a step that stayed (`stepping` back to null with the same post) from one that moved. False when there was none.
+ */
+function completeCrossing(): boolean {
+  const step = crossing
+  if (step === null || !crossingCurrent(step) || shown.value?.page !== step.page) return false
+  crossing = null
+  const items = shown.value.result.items
+  const from = items.findIndex((item) => item.id === step.id)
+  const target =
+    from >= 0
+      ? items[step.direction === 'next' ? from + 1 : from - 1]
+      : step.direction === 'next'
+        ? items[0]
+        : items.at(-1)
+  if (!target) {
+    stepping.value = null
+    return true
+  }
+  void router.replace({ name: 'post', params: { id: target.id }, query: route.query }).finally(() => {
+    stepping.value = null
+  })
+  return true
+}
+
+/** Set while a failed step puts the page on screen back into the address: there is nothing to load. */
+let restoringStep = false
+
+/**
+ * The crossing step's page failed: the list and the post stay, the address goes back to the page on screen, and the
+ * panel says so. False when there was no such step.
+ */
+async function failCrossing(): Promise<boolean> {
+  const step = crossing
+  if (step === null || !crossingCurrent(step) || !shown.value) return false
+  crossing = null
+  loading.value = null
+  const back = router.resolve({ name: 'post', params: { id: step.id }, query: queryWithPage(shown.value.page) })
+  stepFailure.value = { direction: step.direction, path: back.fullPath }
+  restoringStep = true
+  try {
+    await router.replace(back)
+  } finally {
+    restoringStep = false
+    // With the address back, so the panel sees the step's end together with its error.
+    stepping.value = null
+  }
+  return true
+}
+
+// Another navigation during a crossing step (closing, "back", another post) drops it; a step's error goes with its address.
+watch(
+  () => route.fullPath,
+  (path) => {
+    if (crossing !== null && !crossingCurrent(crossing)) {
+      crossing = null
+      stepping.value = null
+    }
+    if (stepFailure.value !== null && stepFailure.value.path !== path) stepFailure.value = null
+  },
+)
+
 // A post opened over the list (also by "back" or "forward") closes the filter's panel: it would stay over the scrim,
 // and one Escape would close both.
 watch(openPostId, (id) => {
@@ -175,12 +311,13 @@ async function load(target: number, conditions: PostFilter, within: PostScope, k
     shown.value = { page: target, filter: conditions, scope: within, result }
     failed.value = false
     loading.value = null
+    // The panel's new rows first, so the post the step comes to is one of them and opens without a request.
     await nextTick()
-    if (id !== latestLoad || panelOpen()) return
+    if (id !== latestLoad || completeCrossing() || panelOpen()) return
     if (after === 'top') window.scrollTo({ top: 0 })
     if (after !== 'none') header.value?.focus()
   } catch {
-    if (id !== latestLoad) return
+    if (id !== latestLoad || (await failCrossing())) return
     failed.value = true
     loading.value = null
     await nextTick()
@@ -307,11 +444,12 @@ watch(
     // Another query key changed (or none: the filter is recomputed for every change of the address).
     if (!first && !filterChanged && !pageChanged && !scopeChanged) return
     const pageOnly = pageChanged && !filterChanged && !scopeChanged && !fromForm
-    // Back to the page on screen while another one loads ("Starsze", then back): that load is dropped and nothing
-    // is fetched; the view goes to the top and the heading, as after any page change.
+    // Back to the page on screen while another one loads ("Starsze", then back), or after a step's page failed: that
+    // load is dropped and nothing is fetched; the view goes to the top and the heading, as after any page change, unless
+    // a post is open over it.
     if (
       pageOnly &&
-      loading.value?.kind === 'page' &&
+      (loading.value?.kind === 'page' || restoringStep) &&
       shown.value?.page === nextPage &&
       sameFilter(shown.value.filter, nextFilter) &&
       shown.value.scope === nextScope
@@ -319,6 +457,7 @@ watch(
       latestLoad++
       loading.value = null
       void nextTick(() => {
+        if (panelOpen()) return
         window.scrollTo({ top: 0 })
         header.value?.focus()
       })
@@ -423,7 +562,14 @@ watch(
       </div>
     </section>
     <!-- A post opened from the list, in a panel over it (views/PostPanel.vue), with the rows of the page on screen. -->
-    <RouterView :items="panelItems" @closed="onPanelClosed" />
+    <RouterView
+      :items="panelItems"
+      :position="position"
+      :stepping="stepping"
+      :step-error="stepError"
+      @closed="onPanelClosed"
+      @step="step"
+    />
   </div>
 </template>
 

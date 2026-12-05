@@ -17,6 +17,7 @@ import type {
   PostFilter,
   PostItem,
   PostScope,
+  QuoteField,
   ScopeCounts,
   Stance,
   Target,
@@ -39,7 +40,7 @@ import NotificationMenu from '../components/NotificationMenu.vue'
 import PagerNav from '../components/PagerNav.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PostInspector from '../components/PostInspector.vue'
-import PostPanelBar from '../components/PostPanelBar.vue'
+import PostPanelBar, { type PostPosition, type StepDirection } from '../components/PostPanelBar.vue'
 import PostRow from '../components/PostRow.vue'
 import ScopeSwitch from '../components/ScopeSwitch.vue'
 import SidePanel from '../components/SidePanel.vue'
@@ -503,9 +504,9 @@ const targetStances: { id: string; title: string; items: { target: string; kind?
 /** The name of a target that does not fit its box: the name is cut short, the stance stays. */
 const longTarget = 'Powszechny Zakład Ubezpieczeń Spółka Akcyjna'
 
-/** A quote from the post's body. */
-function quote(text: string): Claim['evidence'] {
-  return { document: 'item', field: 'body', quote: text }
+/** A quote from the post's body, or from its title. */
+function quote(text: string, field: QuoteField = 'body'): Claim['evidence'] {
+  return { document: 'item', field, quote: text }
 }
 
 function assessed(output: AssessmentOutput): NonNullable<PostItem['assessment']> {
@@ -638,22 +639,109 @@ const [generalClaims, mentionedTarget] = [
 ]
 
 /**
- * The panel of a post (PostInspector in SidePanel's frame, in place: no dialog, no layers) in its variants: a title, no
- * title, the prefilter's result, a target without claims, general claims. Each gets its own heading id.
+ * A link whose title is quoted by a claim, and whose target is named twice in its text: the title is highlighted, and of
+ * the target's two places only the one inside its claim's quote is (quoteRanges.ts), so the first "KGHM" stays plain.
  */
-const panelSamples: { id: string; title: string; post: PostItem }[] = [
-  { id: 'title', title: 'Z tytułem', post: posts[1]! },
-  { id: 'untitled', title: 'Bez tytułu (wpis): tytuł z typu i autora, zastrzeżenia', post: posts[0]! },
-  { id: 'prefilter', title: 'Prefiltr', post: posts[2]! },
+const titleQuote: PostItem = {
+  ...posts[1]!,
+  id: 'title-quote',
+  title: 'KGHM tnie dywidendę, akcjonariusze rozczarowani',
+  body: 'KGHM znowu rozczarował rynek. Zarząd tłumaczy to cenami miedzi, ale moim zdaniem KGHM po prostu przepłaca za projekty w Chile.',
+  assessment: assessed({
+    relevance: 'investment_related',
+    modifiers: [],
+    targets: [
+      {
+        id: 't1',
+        kind: 'company',
+        anchor: quote('KGHM'),
+        stance: { direction: 'bearish', assertiveness: 'unhedged', claim_ids: ['c1', 'c2'] },
+        reference: 'explicit',
+      },
+      {
+        id: 't2',
+        kind: 'asset',
+        anchor: quote('miedzi'),
+        stance: { direction: 'not_expressed', assertiveness: null, claim_ids: [] },
+        reference: 'explicit',
+      },
+    ],
+    claims: [
+      {
+        id: 'c1',
+        kind: 'factual_claim',
+        attribution: 'author',
+        target_ids: ['t1'],
+        evidence: quote('KGHM tnie dywidendę', 'title'),
+        statement: 'KGHM obniża dywidendę.',
+      },
+      {
+        id: 'c2',
+        kind: 'opinion',
+        attribution: 'author',
+        target_ids: ['t1'],
+        evidence: quote('moim zdaniem KGHM po prostu przepłaca za projekty w Chile'),
+        statement: 'KGHM przepłaca za projekty w Chile.',
+      },
+    ],
+    flags: [],
+  }),
+}
+
+/**
+ * The panel of a post (PostInspector in SidePanel's frame, in place: no dialog, no layers) in its variants: a title, no
+ * title, the prefilter's result (nothing to highlight: no box), a quote from the title with a target named twice, a
+ * target without claims, general claims. Each gets its own heading id. The box "Podświetl fragmenty, na których oparto
+ * ocenę" is the app's one choice: unchecking it in one sample turns the highlight off in all of them.
+ * Each bar shows one state of the steps through the list: the middle of the list, its first post ("Poprzedni post" off),
+ * its last one ("Następny post" off), no place (a post off the page on screen: no count, both off), a step loading the
+ * next page (busy, both off) and a step whose previous page failed.
+ */
+const panelSamples: {
+  id: string
+  title: string
+  post: PostItem
+  position: PostPosition | null
+  stepping?: StepDirection
+  stepError?: StepDirection
+}[] = [
+  {
+    id: 'title',
+    title: 'Z tytułem; pasek: środek listy',
+    post: posts[1]!,
+    position: { number: 4, total: 128, hasPrevious: true, hasNext: true },
+  },
+  {
+    id: 'untitled',
+    title: 'Bez tytułu (wpis): tytuł z typu i autora, zastrzeżenia; pasek: pierwszy post listy',
+    post: posts[0]!,
+    position: { number: 1, total: 128, hasPrevious: false, hasNext: true },
+  },
+  {
+    id: 'prefilter',
+    title: 'Prefiltr: nic do podświetlenia, bez pola wyboru; pasek: ostatni post listy',
+    post: posts[2]!,
+    position: { number: 128, total: 128, hasPrevious: true, hasNext: false },
+  },
+  {
+    id: 'title-quote',
+    title: 'Cytat z tytułu i cel nazwany dwa razy; pasek: post spoza strony listy, bez licznika',
+    post: titleQuote,
+    position: null,
+  },
   {
     id: 'mentioned',
-    title: 'Cel bez twierdzeń, modyfikatory i cel nieokreślony',
+    title: 'Cel bez twierdzeń, modyfikatory i cel nieokreślony; pasek: krok wczytuje następną stronę',
     post: { ...posts[4]!, id: 'mentioned', assessment: mentionedTarget!.assessment },
+    position: { number: 50, total: 128, hasPrevious: true, hasNext: true },
+    stepping: 'next',
   },
   {
     id: 'general',
-    title: 'Tezy ogólne i teza o dwóch celach',
+    title: 'Tezy ogólne i teza o dwóch celach; pasek: błąd wczytania poprzedniej strony',
     post: { ...posts[0]!, id: 'general', assessment: generalClaims!.assessment },
+    position: { number: 51, total: 128, hasPrevious: true, hasNext: true },
+    stepError: 'previous',
   },
 ]
 /** The admin panel's parts: the first is current and has the count of failed posts, the second none (0 hides it). */
@@ -1180,7 +1268,14 @@ const scopes = reactive<Record<string, PostScope>>(Object.fromEntries(scopeSampl
         <li v-for="sample in panelSamples" :key="sample.id" class="variant">
           <p class="sample-title">{{ sample.title }}</p>
           <SidePanel inline :labelledby="`panel-${sample.id}`">
-            <template #bar><PostPanelBar :post="sample.post" /></template>
+            <template #bar>
+              <PostPanelBar
+                :post="sample.post"
+                :position="sample.position"
+                :stepping="sample.stepping"
+                :step-error="sample.stepError"
+              />
+            </template>
             <PostInspector :post="sample.post" :heading-id="`panel-${sample.id}`" />
           </SidePanel>
         </li>

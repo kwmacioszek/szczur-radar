@@ -3,10 +3,15 @@
 // title (or "{Typ} użytkownika {autor}"), its author, the link to the original and its text — then its assessment under
 // "Ocena", and at the end the source's raw data, fetched only once "Surowe dane" first opens them. The panel's frame and
 // bar are SidePanel's and PostPanelBar's. The title is the `headingId` heading, focusable by script: the panel's name
-// and where its focus goes once the post is there.
+// and where its focus goes once the post is there. The places of the title and the text that the assessment rests on
+// are `mark`s ("Cytat w treści", quoteRanges.ts) while the box under the text is checked (quoteHighlight.ts); the
+// text is the post's own, interpolated, never HTML; its segments stand on one line of the template, since white space
+// between them would be text of the title and the body.
 import { computed, ref, useId, useTemplateRef } from 'vue'
 import { type PostItem, fetchPostRaw } from '../api/posts'
 import { formatDateTime, label, originalUrl, postTitle } from '../labels'
+import { quoteHighlight } from '../quoteHighlight'
+import { highlights } from '../quoteRanges'
 import AppButton from './AppButton.vue'
 import AppIcon from './AppIcon.vue'
 import ErrorState from './ErrorState.vue'
@@ -29,6 +34,17 @@ const rawId = `${id}-raw`
 const rawButton = useTemplateRef<InstanceType<typeof AppButton>>('raw-button')
 
 const title = computed(() => postTitle(props.post))
+
+/** The title's and the text's segments; a post without a title has none there, and its title from its type is text. */
+const marks = computed(() => highlights(props.post.title, props.post.body, props.post.assessment?.output ?? null))
+
+/** The box "Podświetl fragmenty, na których oparto ocenę": the choice of the whole app, not of this post. */
+const highlighted = computed({
+  get: () => quoteHighlight.value,
+  set: (on: boolean) => {
+    quoteHighlight.value = on
+  },
+})
 
 /** The original on the source's site: only an http(s) address becomes a link. */
 const original = computed(() => originalUrl(props.post.webUrl))
@@ -85,7 +101,10 @@ function retryRaw(): void {
 <template>
   <div class="post-inspector">
     <article class="reading">
-      <h2 :id="titleId" class="reading-title" tabindex="-1">{{ title }}</h2>
+      <h2 :id="titleId" class="reading-title" tabindex="-1">
+        <template v-if="post.title"><template v-for="(segment, index) in marks.title" :key="index"><mark v-if="segment.marked && highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></template>
+        <template v-else>{{ title }}</template>
+      </h2>
       <p v-if="post.author || original" class="byline">
         <span v-if="post.author" class="author">{{ post.author }}</span>
         <a
@@ -98,7 +117,11 @@ function retryRaw(): void {
           >Otwórz oryginał<AppIcon name="i-external-link"
         /></a>
       </p>
-      <p v-if="post.body" class="body">{{ post.body }}</p>
+      <p v-if="post.body" class="body"><template v-for="(segment, index) in marks.body" :key="index"><mark v-if="segment.marked && highlighted">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></p>
+      <label v-if="marks.any" class="marks-toggle">
+        <input v-model="highlighted" type="checkbox" />
+        Podświetl fragmenty, na których oparto ocenę
+      </label>
     </article>
 
     <section class="assessment" :aria-labelledby="assessmentId">
@@ -193,6 +216,18 @@ p {
   line-height: var(--leading-relaxed);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Under the text, small and quiet: it changes how the post is read, not what it says. The box's own look is the global
+   one (style.css). */
+.marks-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
 }
 
 .assessment {
