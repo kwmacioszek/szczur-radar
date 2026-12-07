@@ -517,22 +517,22 @@ Brak migracji schematu i danych. Nowe parametry są opcjonalne, więc stare SPA 
 
 #### Automated
 
-- [x] 3.1 Testy jednostkowe przechodzą, w tym `FeedFilter.test.ts`, `FilterChips.test.ts` i `styleContract.test.ts`: `cd szczur-radar-web && npm test`
-- [x] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [x] 3.3 Testy E2E przechodzą, w tym nowe przepływy zakresu dat: `cd szczur-radar-web && npm run e2e`
-- [x] 3.4 Każdy nowy test E2E jest czerwony na swoim złamaniu (`evidence/e2e-breaks.md`)
-- [x] 3.5 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker`
-- [x] 3.6 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app`
-- [x] 3.7 Przy 320 px `/posts?q=orlen&from=2026-10-11&to=2026-10-12` z otwartym panelem nie przewija się w poziomie (test E2E w bloku 320 px `e2e/feed.spec.ts`)
+- [x] 3.1 Testy jednostkowe przechodzą, w tym `FeedFilter.test.ts`, `FilterChips.test.ts` i `styleContract.test.ts`: `cd szczur-radar-web && npm test` — d8588f1
+- [x] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build` — d8588f1
+- [x] 3.3 Testy E2E przechodzą, w tym nowe przepływy zakresu dat: `cd szczur-radar-web && npm run e2e` — d8588f1
+- [x] 3.4 Każdy nowy test E2E jest czerwony na swoim złamaniu (`evidence/e2e-breaks.md`) — d8588f1
+- [x] 3.5 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker` — d8588f1
+- [x] 3.6 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app` — d8588f1
+- [x] 3.7 Przy 320 px `/posts?q=orlen&from=2026-10-11&to=2026-10-12` z otwartym panelem nie przewija się w poziomie (test E2E w bloku 320 px `e2e/feed.spec.ts`) — d8588f1
 
 ### Phase 4: Domknięcie i weryfikacja
 
 #### Automated
 
-- [ ] 4.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify`
-- [ ] 4.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker`
-- [ ] 4.3 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke`: `gh pr checks`
-- [ ] 4.4 W PR env filtr dat działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`)
+- [x] 4.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify`
+- [x] 4.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker`
+- [x] 4.3 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke`: `gh pr checks`
+- [x] 4.4 W PR env filtr dat działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`)
 
 #### Manual
 
