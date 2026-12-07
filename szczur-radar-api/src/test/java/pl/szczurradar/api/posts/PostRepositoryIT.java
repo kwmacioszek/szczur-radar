@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import jakarta.persistence.EntityManager;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +40,8 @@ import pl.szczurradar.api.user.UserRepository;
 
 /**
  * The queries of {@link PostRepository} and {@link AssessmentRepository} on Postgres: dedup keys,
- * leftovers (without posts on hold), the feed's newest-first pages with both scopes' counts and the latest attempt with its tie rule; and the
+ * leftovers (without posts on hold), the feed's newest-first pages with both scopes' counts, its publication
+ * bounds, and the latest attempt with its tie rule; and the
  * conditional writes of {@link PostTransitions}: taking a post, putting a run's posts or orphans back, the
  * technical failures counted on a post, restoring a dead post. Each test rolls back.
  */
@@ -354,7 +356,7 @@ class PostRepositoryIT {
 		List.of(older, tieA, tieB).forEach(post -> assess(post, ok(at)));
 		assess(prefiltered, prefiltered(at));
 		List<UUID> ties = greater(tieA, tieB) == tieA ? List.of(tieA, tieB) : List.of(tieB, tieA);
-		PostFilter none = new PostFilter(null, null, null);
+		PostFilter none = new PostFilter(null, null, null, null, null);
 
 		FeedPage first = posts.findAssessedPage(none, PostScope.INVESTMENT, 0, 2);
 		FeedPage second = posts.findAssessedPage(none, PostScope.INVESTMENT, 1, 2);
@@ -366,6 +368,41 @@ class PostRepositoryIT {
 		assertThat(second.counts()).isEqualTo(first.counts());
 		assertThat(all.posts()).extracting(Post::getId).containsExactly(prefiltered, ties.getFirst());
 		assertThat(all.counts()).isEqualTo(first.counts());
+	}
+
+	/**
+	 * FR-035: the bounds are {@code timestamptz} — the one from inclusive, the one before exclusive, to the
+	 * microsecond — and narrow the page and both counts; each alone is a bound, a {@code null} none.
+	 */
+	@Test
+	void publicationBoundsNarrowTheFeedPageAndBothCountsToTheMicrosecond() {
+		Instant at = Instant.parse("2026-10-12T10:00:00Z");
+		Instant from = Instant.parse("2026-10-10T22:00:00Z");
+		Instant before = Instant.parse("2026-10-11T22:00:00Z");
+		UUID justBefore = stage(post(ItemType.POST, "80211", "2026-10-10T21:59:59.999999Z"), PostStage.ASSESSED, 0);
+		UUID atFrom = stage(post(ItemType.POST, "80212", "2026-10-10T22:00:00Z"), PostStage.ASSESSED, 0);
+		UUID prefiltered = stage(post(ItemType.POST, "80213", "2026-10-11T12:00:00Z"), PostStage.ASSESSED, 0);
+		UUID lastIn = stage(post(ItemType.POST, "80214", "2026-10-11T21:59:59.999999Z"), PostStage.ASSESSED, 0);
+		UUID atBefore = stage(post(ItemType.POST, "80215", "2026-10-11T22:00:00Z"), PostStage.ASSESSED, 0);
+		List.of(justBefore, atFrom, lastIn, atBefore).forEach(post -> assess(post, ok(at)));
+		assess(prefiltered, prefiltered(at));
+
+		FeedPage both = posts.findAssessedPage(bounds(from, before), PostScope.INVESTMENT, 0, 10);
+		FeedPage bothAll = posts.findAssessedPage(bounds(from, before), PostScope.ALL, 0, 10);
+		FeedPage onlyFrom = posts.findAssessedPage(bounds(from, null), PostScope.ALL, 0, 10);
+		FeedPage onlyBefore = posts.findAssessedPage(bounds(null, before), PostScope.ALL, 0, 10);
+		FeedPage neither = posts.findAssessedPage(bounds(null, null), PostScope.ALL, 0, 10);
+
+		assertThat(both.posts()).extracting(Post::getId).containsExactly(lastIn, atFrom);
+		assertThat(both.counts()).isEqualTo(new ScopeCounts(2, 3));
+		assertThat(bothAll.posts()).extracting(Post::getId).containsExactly(lastIn, prefiltered, atFrom);
+		assertThat(bothAll.counts()).isEqualTo(both.counts());
+		assertThat(onlyFrom.posts()).extracting(Post::getId).containsExactly(atBefore, lastIn, prefiltered, atFrom);
+		assertThat(onlyFrom.counts()).isEqualTo(new ScopeCounts(3, 4));
+		assertThat(onlyBefore.posts()).extracting(Post::getId).containsExactly(lastIn, prefiltered, atFrom, justBefore);
+		assertThat(onlyBefore.counts()).isEqualTo(new ScopeCounts(3, 4));
+		assertThat(neither.posts()).hasSize(5);
+		assertThat(neither.counts()).isEqualTo(new ScopeCounts(4, 5));
 	}
 
 	@Test
@@ -431,6 +468,11 @@ class PostRepositoryIT {
 	 */
 	private static UUID greater(UUID a, UUID b) {
 		return a.toString().compareTo(b.toString()) > 0 ? a : b;
+	}
+
+	/** A filter of publication bounds alone. */
+	private static PostFilter bounds(@Nullable Instant publishedFrom, @Nullable Instant publishedBefore) {
+		return new PostFilter(null, null, null, publishedFrom, publishedBefore);
 	}
 
 	private UUID post(ItemType itemType, String sourceItemId, String publishedAt) {
