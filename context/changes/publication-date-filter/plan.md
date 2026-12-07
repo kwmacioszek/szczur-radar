@@ -529,10 +529,10 @@ Brak migracji schematu i danych. Nowe parametry są opcjonalne, więc stare SPA 
 
 #### Automated
 
-- [x] 4.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 4.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker`
-- [x] 4.3 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke`: `gh pr checks`
-- [x] 4.4 W PR env filtr dat działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`)
+- [x] 4.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify` — 88bb788
+- [x] 4.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker` — 88bb788
+- [x] 4.3 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke`: `gh pr checks` — 88bb788
+- [x] 4.4 W PR env filtr dat działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`) — 88bb788
 
 #### Manual
 
