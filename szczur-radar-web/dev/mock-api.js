@@ -137,7 +137,12 @@
  * condition), its kind, its stance's direction (an empty kind or direction = no condition); total and scopeCounts
  * count them; an unknown kind or direction, or a q over 100 characters or with a NUL, is 400 invalid_request.
  * E.g. /posts?q=orlen&direction=bullish (24 posts in both scopes), /posts?kind=macro_topic, and an empty filter
- * result: /posts?q=zzz. In 'empty' mode total and both counts are 0 with or without a filter.
+ * result: /posts?q=zzz. from and to (FR-035) are days of publication in the Warsaw calendar (yyyy-MM-dd, a real day,
+ * a year 0001–9999), both inclusive, each optional (an empty one = no bound): publishedAt from the start of from to the
+ * start of the day after to, before total and scopeCounts are counted; any other day, or from after to, is 400
+ * invalid_request. The posts' Warsaw days: 12.10.2026 (78 posts), 11.10 (85) and 10.10 (2), e.g.
+ * /posts?from=2026-10-11&to=2026-10-11, /posts?to=2026-10-10. In 'empty' mode total and both counts are 0 with or
+ * without a filter.
  * Only paths starting with /api/ are mocked — a '**\/api/**' glob would also catch Vite's /src/api/*.ts modules.
  * failureClass values are the API's FailureClass (agents/assessor/validation/FailureClass.java), lower case.
  * With AUTH 'admin' the app bar of the shell shows "Panel admina" and the notification bell on every logged-in view.
@@ -795,14 +800,31 @@ async (page, modes = {}) => {
       const direction = url.searchParams.get('direction') || null
       // Like the API: no scope (or an empty one) is the default.
       const scope = url.searchParams.get('scope') || 'investment'
+      // Like the API: an empty day is no bound; a day is yyyy-MM-dd of a year 0001–9999, and from comes before to.
+      const from = url.searchParams.get('from') || null
+      const to = url.searchParams.get('to') || null
+      const feedDay = (v) => isDay(v) && !v.startsWith('0000')
       if ((kind !== null && !KINDS.includes(kind)) || (direction !== null && !DIRECTIONS.includes(direction))
-        || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0'))) || !SCOPES.includes(scope)) return invalid(route)
+        || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0'))) || !SCOPES.includes(scope)
+        || (from !== null && !feedDay(from)) || (to !== null && !feedDay(to)) || (from !== null && to !== null && from > to)) {
+        return invalid(route)
+      }
       const WS = '\\t-\\r\\x1C-\\x20\\x85\\xA0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000'
       const stripped = rawQ === null ? '' : rawQ.replace(new RegExp(`^[${WS}]+|[${WS}]+$`, 'g'), '')
       const q = stripped === '' ? null : stripped.toLocaleLowerCase('pl')
       const all = []
       for (let n = 0; n < (MODE === 'empty' ? 0 : FEED_TOTAL); n++) all.push(feedItem(n))
-      const filtered = q === null && kind === null && direction === null ? all : all.filter((item) => matches(item, q, kind, direction))
+      // Like the API's PostController: the days' bounds in the Warsaw calendar, [start of from, start of the day after to).
+      const after = from === null ? null : warsawStart(from)
+      // The day after 9999-12-31 has no yyyy-MM-dd: it is past every post, so no bound.
+      const before = to === null || to === '9999-12-31' ? null
+        : warsawStart(new Date(Date.parse(`${to}T00:00:00Z`) + 24 * 60 * MIN).toISOString().slice(0, 10))
+      const published = after === null && before === null ? all : all.filter((item) => {
+        const at = Date.parse(item.publishedAt)
+        return (after === null || at >= after) && (before === null || at < before)
+      })
+      const filtered = q === null && kind === null && direction === null ? published
+        : published.filter((item) => matches(item, q, kind, direction))
       // Like posts/PostRepository.INVESTMENT: neither the prefilter's nor not investment related.
       const investment = filtered.filter((item) => item.assessment.resultSource !== 'prefilter'
         && item.assessment.output.relevance !== 'not_investment_related')

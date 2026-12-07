@@ -1,6 +1,6 @@
-// The feed filter in the address (`/?q=cdr&kind=company&direction=bullish`), so a refresh, a link and
-// back/forward keep it. Read leniently: a hand-made link drops what the API would refuse with a 400 (an
-// unknown value, a U+0000 in the text, a page above the API's largest).
+// The feed filter in the address (`/?q=cdr&kind=company&direction=bullish&from=2026-10-11&to=2026-10-12`), so a
+// refresh, a link and back/forward keep it. Read leniently: a hand-made link drops what the API would refuse with a 400
+// (an unknown value, a U+0000 in the text, a page above the API's largest, a day that is none, a reversed range).
 import type { LocationQuery, LocationQueryValue } from 'vue-router'
 import { DIRECTIONS, MAX_PAGE, type PostFilter, type PostScope, TARGET_KINDS } from './api/posts'
 import { WHITE_SPACE } from './whitespace'
@@ -39,21 +39,57 @@ export function normalizeQuery(text: string | undefined): string | undefined {
   return trimmed ? trimmed : undefined
 }
 
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+function daysInMonth(year: number, month: number): number {
+  if (month === 2) return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28
+  return [4, 6, 9, 11].includes(month) ? 30 : 31
+}
+
+/**
+ * A day of the range of publication (`from`, `to`) as the API reads it (`PostController`): exactly `yyyy-MM-dd`, a real
+ * day of the calendar, a year from 0001 to 9999.
+ */
+export function isDay(value: string | null | undefined): value is string {
+  const match = value === null || value === undefined ? null : DAY.exec(value)
+  if (!match) return false
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month)
+}
+
+/**
+ * What is wrong with a range of days: `reversed` when both are days and `from` comes after `to` (the API's 400), else
+ * nothing; an absent bound is none. Days `yyyy-MM-dd` of four-digit years compare as text.
+ */
+export function dateRangeError(from: string | undefined, to: string | undefined): 'reversed' | null {
+  return isDay(from) && isDay(to) && from > to ? 'reversed' : null
+}
+
 /** A filter without the absent keys, so two equal filters have the same keys. */
 function compact(filter: PostFilter): PostFilter {
   const result: PostFilter = {}
   if (filter.q) result.q = filter.q
   if (filter.kind) result.kind = filter.kind
   if (filter.direction) result.direction = filter.direction
+  if (filter.from) result.from = filter.from
+  if (filter.to) result.to = filter.to
   return result
 }
 
-/** The filter in the address; unknown values are dropped, never sent. */
+/**
+ * The filter in the address; unknown values are dropped, never sent. A day that is none is dropped, and a reversed
+ * range as a whole: half of it would be a range nobody asked for.
+ */
 export function filterFromQuery(query: LocationQuery): PostFilter {
+  const from = first(query.from)
+  const to = first(query.to)
+  const range = dateRangeError(from, to) === null
   return compact({
     q: normalizeQuery(first(query.q)),
     kind: oneOf(TARGET_KINDS, first(query.kind)),
     direction: oneOf(DIRECTIONS, first(query.direction)),
+    from: range && isDay(from) ? from : undefined,
+    to: range && isDay(to) ? to : undefined,
   })
 }
 
@@ -74,28 +110,43 @@ export function filterToQuery(filter: PostFilter): Record<string, string> {
 }
 
 export function isFilterActive(filter: PostFilter): boolean {
-  return Boolean(filter.q || filter.kind || filter.direction)
+  return Boolean(filter.q || filter.kind || filter.direction || filter.from || filter.to)
 }
 
-/** The filter's keys in the order of the form and of the markers over the list. */
-export const FILTER_KEYS = ['q', 'kind', 'direction'] as const satisfies readonly (keyof PostFilter)[]
+/**
+ * The filter's keys in the order of the form and of the markers over the list. `date` is the range of publication, its
+ * two address keys `from` and `to` as one filter: counted once in "Filtry: N", one marker, taken off whole. It is no key
+ * of `PostFilter`, of the address or of the API.
+ */
+export const FILTER_KEYS = ['q', 'kind', 'direction', 'date'] as const
 
 export type FilterKey = (typeof FILTER_KEYS)[number]
 
 /** The keys with a value, in the order of `FILTER_KEYS`: an empty key is no filter, and is not counted. */
 export function activeFilterKeys(filter: PostFilter): FilterKey[] {
-  return FILTER_KEYS.filter((key) => Boolean(filter[key]))
+  return FILTER_KEYS.filter((key) => (key === 'date' ? Boolean(filter.from || filter.to) : Boolean(filter[key])))
 }
 
-/** The filter without one of its keys; the others stay as they are. */
+/** The filter without one of its keys; the others stay as they are. `date` takes off both days of the range. */
 export function withoutFilterKey(filter: PostFilter, key: FilterKey): PostFilter {
   const rest = compact(filter)
-  delete rest[key]
+  if (key === 'date') {
+    delete rest.from
+    delete rest.to
+  } else {
+    delete rest[key]
+  }
   return rest
 }
 
 export function sameFilter(a: PostFilter, b: PostFilter): boolean {
-  return (a.q ?? '') === (b.q ?? '') && a.kind === b.kind && a.direction === b.direction
+  return (
+    (a.q ?? '') === (b.q ?? '') &&
+    a.kind === b.kind &&
+    a.direction === b.direction &&
+    (a.from ?? '') === (b.from ?? '') &&
+    (a.to ?? '') === (b.to ?? '')
+  )
 }
 
 /**

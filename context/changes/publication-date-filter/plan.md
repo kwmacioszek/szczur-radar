@@ -501,17 +501,17 @@ Brak migracji schematu i danych. Nowe parametry są opcjonalne, więc stare SPA 
 
 #### Automated
 
-- [x] 1.1 Backend przechodzi w całości, w tym `PostsApiIT`, `PostRepositoryIT`, `PrEnvScenariosIT`, `ContractRoutesIT` i `SpaRulesTest`: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 1.2 Testy mutacyjne rdzenia przechodzą bez nowych wpisów w `AcceptedMutants`: `cd szczur-radar-api && ./mvnw -B -Pmutation test`
-- [x] 1.3 Test granicy dnia warszawskiego jest czerwony na swoim złamaniu, czyli granicy liczonej w UTC (`evidence/breaks.md`)
+- [x] 1.1 Backend przechodzi w całości, w tym `PostsApiIT`, `PostRepositoryIT`, `PrEnvScenariosIT`, `ContractRoutesIT` i `SpaRulesTest`: `cd szczur-radar-api && ./mvnw -B verify` — a72c720
+- [x] 1.2 Testy mutacyjne rdzenia przechodzą bez nowych wpisów w `AcceptedMutants`: `cd szczur-radar-api && ./mvnw -B -Pmutation test` — a72c720
+- [x] 1.3 Test granicy dnia warszawskiego jest czerwony na swoim złamaniu, czyli granicy liczonej w UTC (`evidence/breaks.md`) — a72c720
 
 ### Phase 2: Model filtra w SPA i atrapa
 
 #### Automated
 
-- [ ] 2.1 Testy jednostkowe SPA przechodzą, w tym `mockApi.test.ts`, `rules.test.ts`, `shapes.test.ts` i `responseTypes.test.ts`: `cd szczur-radar-web && npm test`
-- [ ] 2.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [ ] 2.3 Istniejące E2E przechodzą bez zmian: `cd szczur-radar-web && npm run e2e`
+- [x] 2.1 Testy jednostkowe SPA przechodzą, w tym `mockApi.test.ts`, `rules.test.ts`, `shapes.test.ts` i `responseTypes.test.ts`: `cd szczur-radar-web && npm test`
+- [x] 2.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
+- [x] 2.3 Istniejące E2E przechodzą bez zmian: `cd szczur-radar-web && npm run e2e`
 
 ### Phase 3: Panel, znaczniki i ekran
 

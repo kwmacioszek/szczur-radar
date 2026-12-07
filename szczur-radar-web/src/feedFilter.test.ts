@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   activeFilterKeys,
+  dateRangeError,
   filterFromQuery,
   filterToQuery,
+  isDay,
   isFilterActive,
   normalizeQuery,
   pageFromQuery,
@@ -100,6 +102,113 @@ describe('feed filter in the address', () => {
     expect(sameFilter({ q: 'cdr', kind: 'company' }, { kind: 'company', q: 'cdr' })).toBe(true)
     expect(sameFilter({ q: 'cdr' }, { q: 'xtb' })).toBe(false)
     expect(sameFilter({ direction: 'bullish' }, {})).toBe(false)
+  })
+})
+
+describe('range of days of publication in the address', () => {
+  it('takes a day exactly as yyyy-MM-dd of a real day of a year 0001–9999, as the API does', () => {
+    for (const day of ['2026-10-11', '2028-02-29', '2000-02-29', '0001-01-01', '9999-12-31']) expect(isDay(day), day).toBe(true)
+    for (const value of [
+      '2026-13-01',
+      '2026-02-29',
+      '1900-02-29',
+      '2026-02-31',
+      '2026-04-31',
+      '2026-10-00',
+      '0000-12-31',
+      '+10000-01-01',
+      '2026-2-01',
+      '2026-10-11Z',
+      '11.10.2026',
+      '2026-10-11T00:00',
+      '',
+      null,
+      undefined,
+    ]) {
+      expect(isDay(value), String(value)).toBe(false)
+    }
+  })
+
+  it('says a range is reversed only when both are days and from comes after to', () => {
+    expect(dateRangeError('2026-10-12', '2026-10-11')).toBe('reversed')
+    expect(dateRangeError('2026-12-31', '2027-01-01')).toBeNull()
+    expect(dateRangeError('2026-10-11', '2026-10-11')).toBeNull()
+    expect(dateRangeError('2026-10-12', undefined)).toBeNull()
+    expect(dateRangeError(undefined, '2026-10-11')).toBeNull()
+    expect(dateRangeError('2026-10-12', '2026-13-01')).toBeNull()
+  })
+
+  it('reads and writes from and to', () => {
+    expect(filterFromQuery({ from: '2026-10-11', to: '2026-10-12' })).toEqual({ from: '2026-10-11', to: '2026-10-12' })
+    expect(filterFromQuery({ to: '2026-10-10' })).toEqual({ to: '2026-10-10' })
+    expect(filterToQuery({ q: 'orlen', from: '2026-10-11', to: '2026-10-12' })).toEqual({
+      q: 'orlen',
+      from: '2026-10-11',
+      to: '2026-10-12',
+    })
+    expect(filterToQuery({ from: '2026-10-11', to: '' })).toEqual({ from: '2026-10-11' })
+    const filter = { q: 'orlen', kind: 'company', from: '2026-10-11', to: '2026-10-12' } as const
+    expect(filterFromQuery(filterToQuery(filter))).toEqual(filter)
+  })
+
+  it('never writes the filter key date into the address', () => {
+    expect(Object.keys(filterToQuery({ from: '2026-10-11', to: '2026-10-12' }))).toEqual(['from', 'to'])
+    expect(filterFromQuery({ date: '2026-10-11' })).toEqual({})
+  })
+
+  it('drops a day that is none, and keeps the other bound', () => {
+    expect(filterFromQuery({ from: '2026-13-01', to: '2026-10-12' })).toEqual({ to: '2026-10-12' })
+    expect(filterFromQuery({ from: '2026-02-31' })).toEqual({})
+    expect(filterFromQuery({ to: '0000-12-31' })).toEqual({})
+    expect(filterFromQuery({ from: '11.10.2026', q: 'cdr' })).toEqual({ q: 'cdr' })
+    expect(filterFromQuery({ from: '', to: null })).toEqual({})
+  })
+
+  it('drops a reversed range as a whole', () => {
+    expect(filterFromQuery({ q: 'cdr', from: '2026-10-12', to: '2026-10-11' })).toEqual({ q: 'cdr' })
+  })
+
+  it('takes the first value of a repeated key', () => {
+    expect(filterFromQuery({ from: ['2026-10-11', '2026-10-01'], to: ['2026-10-12', 'x'] })).toEqual({
+      from: '2026-10-11',
+      to: '2026-10-12',
+    })
+  })
+
+  it('is active with either bound', () => {
+    expect(isFilterActive({ from: '2026-10-11' })).toBe(true)
+    expect(isFilterActive({ to: '2026-10-11' })).toBe(true)
+    expect(isFilterActive({ from: '', to: '' })).toBe(false)
+  })
+
+  it('tells filters apart by their days', () => {
+    expect(sameFilter({ from: '2026-10-11', to: '2026-10-12' }, { to: '2026-10-12', from: '2026-10-11' })).toBe(true)
+    expect(sameFilter({ from: '2026-10-11' }, { from: '2026-10-12' })).toBe(false)
+    expect(sameFilter({ to: '2026-10-11' }, { to: '2026-10-12' })).toBe(false)
+    expect(sameFilter({ q: 'cdr', from: '2026-10-11' }, { q: 'cdr' })).toBe(false)
+    expect(sameFilter({ to: '2026-10-11' }, { from: '2026-10-11' })).toBe(false)
+    expect(sameFilter({ from: '' }, {})).toBe(true)
+  })
+
+  it('counts the range once, after the other keys, with either bound', () => {
+    expect(activeFilterKeys({ from: '2026-10-11', to: '2026-10-12' })).toEqual(['date'])
+    expect(activeFilterKeys({ to: '2026-10-12', q: 'orlen' })).toEqual(['q', 'date'])
+    expect(activeFilterKeys({ from: '2026-10-11', direction: 'bullish', kind: 'asset', q: 'xtb' })).toEqual([
+      'q',
+      'kind',
+      'direction',
+      'date',
+    ])
+    expect(activeFilterKeys({ from: '', to: '' })).toEqual([])
+  })
+
+  it('takes both days off with the key date, and keeps them when another key goes', () => {
+    expect(withoutFilterKey({ q: 'orlen', from: '2026-10-11', to: '2026-10-12' }, 'date')).toEqual({ q: 'orlen' })
+    expect(withoutFilterKey({ to: '2026-10-12' }, 'date')).toEqual({})
+    expect(withoutFilterKey({ q: 'orlen', from: '2026-10-11', to: '2026-10-12' }, 'q')).toEqual({
+      from: '2026-10-11',
+      to: '2026-10-12',
+    })
   })
 })
 
