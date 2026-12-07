@@ -23,6 +23,7 @@ import type {
   Target,
   TargetKind,
 } from '../api/posts'
+import type { TargetPeriod } from '../api/targets'
 import AdminPartsNav, { type AdminPart } from '../components/AdminPartsNav.vue'
 import AppBar, { type NavItem } from '../components/AppBar.vue'
 import AppBrand from '../components/AppBrand.vue'
@@ -37,11 +38,13 @@ import FormField from '../components/FormField.vue'
 import { ICON_NAMES } from '../components/iconNames'
 import LoadingState from '../components/LoadingState.vue'
 import NotificationMenu from '../components/NotificationMenu.vue'
+import OptionGroup, { type GroupOption } from '../components/OptionGroup.vue'
 import PagerNav from '../components/PagerNav.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PostInspector from '../components/PostInspector.vue'
 import PostPanelBar, { type PostPosition, type StepDirection } from '../components/PostPanelBar.vue'
 import PostRow from '../components/PostRow.vue'
+import ProportionBar from '../components/ProportionBar.vue'
 import ScopeSwitch from '../components/ScopeSwitch.vue'
 import SidePanel from '../components/SidePanel.vue'
 import StanceText from '../components/StanceText.vue'
@@ -878,6 +881,27 @@ const scopeSamples: { title: string; label: string; scope: PostScope; counts: Sc
 
 /** The chosen scope of each sample, by its group name: the catalogue's switches work. */
 const scopes = reactive<Record<string, PostScope>>(Object.fromEntries(scopeSamples.map((sample) => [sample.label, sample.scope])))
+
+/** The catalogue's periods as the options of a group, with their labels. */
+const periodOptions: GroupOption<TargetPeriod>[] = (['yesterday', '7d', '30d'] as const).map((value) => ({
+  value,
+  label: label('targetPeriod', value),
+}))
+
+/** The chosen period of the working group „Okres”: its options work. */
+const period = ref<TargetPeriod>('7d')
+
+/**
+ * The share of the stances on a target in the variants of the design's sheet: either side ahead, only other stances,
+ * a single post, and a target without stances (an empty bar and „Brak stanowisk”).
+ */
+const proportionSamples: { title: string; target: string; bullish: number; bearish: number; other: number }[] = [
+  { title: 'Przewaga wzrostowych: 33, 17, 11', target: 'Orlen', bullish: 33, bearish: 17, other: 11 },
+  { title: 'Przewaga spadkowych: 12, 19, 7', target: 'CDR', bullish: 12, bearish: 19, other: 7 },
+  { title: 'Same pozostałe: 0, 0, 4', target: 'PKN', bullish: 0, bearish: 0, other: 4 },
+  { title: 'Jeden post: 0, 1, 0', target: 'Tauron', bullish: 0, bearish: 1, other: 0 },
+  { title: 'Bez stanowisk: 0, 0, 0', target: 'stopy procentowe', bullish: 0, bearish: 0, other: 0 },
+]
 </script>
 
 <template>
@@ -1425,6 +1449,32 @@ const scopes = reactive<Record<string, PostScope>>(Object.fromEntries(scopeSampl
               </tr>
             </tbody>
           </DataTable>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="option-group-title">
+      <h2 id="option-group-title">Grupa opcji</h2>
+      <p>Jedna z kilku wartości, w wyglądzie przełącznika zakresu, bez liczb. Każdy wariant ma własną nazwę grupy.</p>
+      <ul class="samples">
+        <li class="variant">
+          <p class="sample-title">Okres: wybrane „7 dni”</p>
+          <OptionGroup v-model="period" :options="periodOptions" label="Okres" />
+        </li>
+        <li class="variant">
+          <p class="sample-title">Wyłączona</p>
+          <OptionGroup model-value="7d" :options="periodOptions" label="Okres, wyłączony" disabled />
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="proportion-title">
+      <h2 id="proportion-title">Pasek proporcji</h2>
+      <p>Udział stanowisk wzrostowych, spadkowych i pozostałych wobec celu. Pozostałe to stanowiska neutralne, mieszane, niejasne i brak stanowiska; liczby z tytułu wariantu stoją obok jako tekst.</p>
+      <ul class="samples">
+        <li v-for="sample in proportionSamples" :key="sample.target" class="variant">
+          <p class="sample-title">{{ sample.title }}</p>
+          <ProportionBar :bullish="sample.bullish" :bearish="sample.bearish" :other="sample.other" :target="sample.target" />
         </li>
       </ul>
     </section>

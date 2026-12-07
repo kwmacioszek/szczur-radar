@@ -613,22 +613,22 @@ Brak migracji schematu i danych. Nowa trasa niczego nie zmienia w istniejących 
 
 #### Automated
 
-- [x] 1.1 Backend przechodzi w całości, w tym nowe testy, `ContractRoutesIT`, `ContractVariantsTest`, `SpaRulesTest`, `AuthorizationCompletenessIT` i `PrEnvScenariosIT`
-- [x] 1.2 Testy mutacyjne przechodzą z `TargetTally` w `targetClasses`
-- [x] 1.3 Testy jednostkowe SPA przechodzą, w tym `shapes.test.ts`, `rules.test.ts`, `mockApi.test.ts` i `responseTypes.test.ts`
-- [x] 1.4 Typy i build SPA przechodzą
-- [x] 1.5 Pomiar kosztu jest zapisany z liczbami dla 20 tys. i 100 tys. postów
-- [x] 1.6 Test reguły różnych koszyków w `TargetTallyTest` jest czerwony na swoim złamaniu
-- [x] 1.7 Koszt całego żądania dla okna 30 dni przy 20 tys. postów mieści się w progu 300 ms
+- [x] 1.1 Backend przechodzi w całości, w tym nowe testy, `ContractRoutesIT`, `ContractVariantsTest`, `SpaRulesTest`, `AuthorizationCompletenessIT` i `PrEnvScenariosIT` — e53de7a
+- [x] 1.2 Testy mutacyjne przechodzą z `TargetTally` w `targetClasses` — e53de7a
+- [x] 1.3 Testy jednostkowe SPA przechodzą, w tym `shapes.test.ts`, `rules.test.ts`, `mockApi.test.ts` i `responseTypes.test.ts` — e53de7a
+- [x] 1.4 Typy i build SPA przechodzą — e53de7a
+- [x] 1.5 Pomiar kosztu jest zapisany z liczbami dla 20 tys. i 100 tys. postów — e53de7a
+- [x] 1.6 Test reguły różnych koszyków w `TargetTallyTest` jest czerwony na swoim złamaniu — e53de7a
+- [x] 1.7 Koszt całego żądania dla okna 30 dni przy 20 tys. postów mieści się w progu 300 ms — e53de7a
 
 ### Phase 2: Komponenty: pasek proporcji i grupa opcji
 
 #### Automated
 
-- [ ] 2.1 Testy jednostkowe SPA przechodzą, w tym `ProportionBar.test.ts`, `OptionGroup.test.ts` i `styleContract.test.ts`
-- [ ] 2.2 Typy i build przechodzą
-- [ ] 2.3 Testy wizualne i axe przechodzą z nowymi wzorcami sekcji „Pasek proporcji” i „Grupa opcji”
-- [ ] 2.4 Kontrast nowych par przechodzi, gdy doszła rola koloru
+- [x] 2.1 Testy jednostkowe SPA przechodzą, w tym `ProportionBar.test.ts`, `OptionGroup.test.ts` i `styleContract.test.ts`
+- [x] 2.2 Typy i build przechodzą
+- [x] 2.3 Testy wizualne i axe przechodzą z nowymi wzorcami sekcji „Pasek proporcji” i „Grupa opcji”
+- [x] 2.4 Kontrast nowych par przechodzi, gdy doszła rola koloru
 
 ### Phase 3: Ekran „Cele”
 

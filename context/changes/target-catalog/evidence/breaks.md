@@ -10,3 +10,10 @@ Każdy wpis to celowe złamanie kodu produkcyjnego tylko w drzewie roboczym, uru
   `Tests run: 41, Failures: 3, Errors: 0` — `TargetTallyTest.twoTargetsOfAPostInDifferentStancesAreOther:75` (asercje w :77 i :78, obie kolejności celów).
 - **Odtworzenie:** `git checkout -- szczur-radar-api/src/main/java/pl/szczurradar/api/posts/TargetTally.java`, potem `git diff --quiet` na tym pliku: bez różnic.
 - Testy mutacyjne niezależnie zabijają mutanty `Stance.merge` (`./mvnw -B -Pmutation test`, 2026-12-07: wszystkie 43 mutanty `TargetTally*` zabite).
+
+## Faza 2 — opis paska proporcji liczbami
+
+- **Złamanie:** `szczur-radar-web/src/components/ProportionBar.vue`: w `aria-label` liczba spadkowych zastąpiona liczbą pozostałych (`${props.bearish}` → `${props.other}`).
+- **Polecenie:** `cd szczur-radar-web && npx vitest run src/components/ProportionBar.test.ts`
+- **Wynik na złamanym kodzie:** czerwony, kod wyjścia 1, `Failed Tests 4`: „is an image described by the target and its three counts” i trzy przypadki „writes each count in its Polish form”.
+- **Odtworzenie:** `git checkout -- szczur-radar-web/src/components/ProportionBar.vue`, potem `git diff --quiet` na tym pliku: bez różnic.

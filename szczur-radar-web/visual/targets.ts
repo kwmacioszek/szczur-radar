@@ -526,6 +526,14 @@ function scopeOption(region: Locator): Locator {
 }
 
 /**
+ * The option not chosen in the working group of „Grupa opcji”: the section's groups share their option names, so the
+ * group is found by its own name.
+ */
+function groupOption(region: Locator): Locator {
+  return region.getByRole('group', { name: 'Okres', exact: true }).getByRole('button', { name: '30 dni', exact: true })
+}
+
+/**
  * A cell of a run's row in the runs table of „Tabela”, in its second column, which is in the frame at 375 px: the
  * pointer over it is over the row, and the frame does not scroll sideways to bring it into view.
  */
@@ -537,7 +545,7 @@ function runRowCell(region: Locator): Locator {
 
 // The catalogue gives each control of a state its own accessible name within its region (no `nth`): the primary and the
 // plain button, the icon-only one, the link, the e-mail and search fields, the theme toggle and (below) the scope
-// switch's option, the bar's link, the admin panel's parts and a cell of a table's row.
+// switch's option, the option group's option, the bar's link, the admin panel's parts and a cell of a table's row.
 export const STATES: readonly State[] = [
   {
     name: 'state-przycisk-primary-hover',
@@ -644,6 +652,20 @@ export const STATES: readonly State[] = [
     risk: 'pierścień fokusu niewybranej opcji przełącznika zakresu nie zmienia wyglądu',
     region: 'Przełącznik zakresu',
     control: scopeOption,
+    state: 'focus',
+  },
+  {
+    name: 'state-grupa-opcji-hover',
+    risk: 'hover niewybranej opcji grupy opcji nie zmienia wyglądu',
+    region: 'Grupa opcji',
+    control: groupOption,
+    state: 'hover',
+  },
+  {
+    name: 'state-grupa-opcji-focus',
+    risk: 'pierścień fokusu niewybranej opcji grupy opcji nie zmienia wyglądu',
+    region: 'Grupa opcji',
+    control: groupOption,
     state: 'focus',
   },
   {
