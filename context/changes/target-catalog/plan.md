@@ -634,18 +634,18 @@ Brak migracji schematu i danych. Nowa trasa niczego nie zmienia w istniejących 
 
 #### Automated
 
-- [x] 3.1 Testy jednostkowe SPA przechodzą, w tym `targetsQuery.test.ts`, `TargetsView.test.ts`, `index.test.ts`, `AppShell.test.ts` i `styleContract.test.ts`
-- [x] 3.2 Typy i build przechodzą
-- [x] 3.3 Testy E2E przechodzą, w tym `targets.spec.ts` i `shell.spec.ts`
-- [x] 3.4 Testy wizualne i axe przechodzą z nowymi wzorcami `view-targets*` i zaktualizowanym paskiem
-- [x] 3.5 Test E2E przejścia do postów celu jest czerwony na swoim złamaniu
+- [x] 3.1 Testy jednostkowe SPA przechodzą, w tym `targetsQuery.test.ts`, `TargetsView.test.ts`, `index.test.ts`, `AppShell.test.ts` i `styleContract.test.ts` — d17178d
+- [x] 3.2 Typy i build przechodzą — d17178d
+- [x] 3.3 Testy E2E przechodzą, w tym `targets.spec.ts` i `shell.spec.ts` — d17178d
+- [x] 3.4 Testy wizualne i axe przechodzą z nowymi wzorcami `view-targets*` i zaktualizowanym paskiem — d17178d
+- [x] 3.5 Test E2E przejścia do postów celu jest czerwony na swoim złamaniu — d17178d
 
 ### Phase 4: Domknięcie i weryfikacja
 
 #### Automated
 
-- [ ] 4.1 Backend przechodzi
-- [ ] 4.2 Testy jednostkowe, E2E i wizualne przechodzą
+- [x] 4.1 Backend przechodzi
+- [x] 4.2 Testy jednostkowe, E2E i wizualne przechodzą
 - [ ] 4.3 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke`
 - [ ] 4.4 W PR env katalog działa na prawdziwym API (kontrola agenta przez `playwright-cli`)
 
