@@ -644,10 +644,10 @@ Brak migracji schematu i danych. Nowa trasa niczego nie zmienia w istniejących 
 
 #### Automated
 
-- [x] 4.1 Backend przechodzi
-- [x] 4.2 Testy jednostkowe, E2E i wizualne przechodzą
-- [ ] 4.3 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke`
-- [ ] 4.4 W PR env katalog działa na prawdziwym API (kontrola agenta przez `playwright-cli`)
+- [x] 4.1 Backend przechodzi — d766a77
+- [x] 4.2 Testy jednostkowe, E2E i wizualne przechodzą — d766a77
+- [x] 4.3 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke` — d766a77
+- [x] 4.4 W PR env katalog działa na prawdziwym API (kontrola agenta przez `playwright-cli`) — d766a77
 
 #### Manual
 
