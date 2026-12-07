@@ -42,6 +42,7 @@ import kitchenSinkView from './views/KitchenSinkView.vue?raw'
 import loginView from './views/LoginView.vue?raw'
 import postPanel from './views/PostPanel.vue?raw'
 import runDetailView from './views/RunDetailView.vue?raw'
+import targetsView from './views/TargetsView.vue?raw'
 
 type Theme = 'light' | 'dark'
 
@@ -183,6 +184,7 @@ const CLEANED: Record<string, string> = {
   'src/components/ScopeSwitch.vue': scopeSwitch,
   'src/components/ProportionBar.vue': proportionBar,
   'src/components/OptionGroup.vue': optionGroup,
+  'src/views/TargetsView.vue': targetsView,
 }
 
 /** The hardcoded-value scan of /10x-ui: colour literals, arbitrary values and palette classes. */

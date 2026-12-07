@@ -625,20 +625,20 @@ Brak migracji schematu i danych. Nowa trasa niczego nie zmienia w istniejących 
 
 #### Automated
 
-- [x] 2.1 Testy jednostkowe SPA przechodzą, w tym `ProportionBar.test.ts`, `OptionGroup.test.ts` i `styleContract.test.ts`
-- [x] 2.2 Typy i build przechodzą
-- [x] 2.3 Testy wizualne i axe przechodzą z nowymi wzorcami sekcji „Pasek proporcji” i „Grupa opcji”
-- [x] 2.4 Kontrast nowych par przechodzi, gdy doszła rola koloru
+- [x] 2.1 Testy jednostkowe SPA przechodzą, w tym `ProportionBar.test.ts`, `OptionGroup.test.ts` i `styleContract.test.ts` — 28ca680
+- [x] 2.2 Typy i build przechodzą — 28ca680
+- [x] 2.3 Testy wizualne i axe przechodzą z nowymi wzorcami sekcji „Pasek proporcji” i „Grupa opcji” — 28ca680
+- [x] 2.4 Kontrast nowych par przechodzi, gdy doszła rola koloru — 28ca680
 
 ### Phase 3: Ekran „Cele”
 
 #### Automated
 
-- [ ] 3.1 Testy jednostkowe SPA przechodzą, w tym `targetsQuery.test.ts`, `TargetsView.test.ts`, `index.test.ts`, `AppShell.test.ts` i `styleContract.test.ts`
-- [ ] 3.2 Typy i build przechodzą
-- [ ] 3.3 Testy E2E przechodzą, w tym `targets.spec.ts` i `shell.spec.ts`
-- [ ] 3.4 Testy wizualne i axe przechodzą z nowymi wzorcami `view-targets*` i zaktualizowanym paskiem
-- [ ] 3.5 Test E2E przejścia do postów celu jest czerwony na swoim złamaniu
+- [x] 3.1 Testy jednostkowe SPA przechodzą, w tym `targetsQuery.test.ts`, `TargetsView.test.ts`, `index.test.ts`, `AppShell.test.ts` i `styleContract.test.ts`
+- [x] 3.2 Typy i build przechodzą
+- [x] 3.3 Testy E2E przechodzą, w tym `targets.spec.ts` i `shell.spec.ts`
+- [x] 3.4 Testy wizualne i axe przechodzą z nowymi wzorcami `view-targets*` i zaktualizowanym paskiem
+- [x] 3.5 Test E2E przejścia do postów celu jest czerwony na swoim złamaniu
 
 ### Phase 4: Domknięcie i weryfikacja
 

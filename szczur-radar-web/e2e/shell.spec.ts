@@ -1,6 +1,7 @@
-// The app shell (S-47): the bar every logged-in page shares — the main navigation with the page's section marked, the
-// date of the data per source and the one banner, main and heading 1 of each page. Signing out, the theme, a user
-// without "Panel admina" and the bell have their tests in auth.spec.ts, theme.spec.ts and admin.spec.ts.
+// The app shell (S-47): the bar every logged-in page shares — the main navigation (Posty, Cele since S-57, Panel admina)
+// with the page's section marked, the date of the data per source and the one banner, main and heading 1 of each page.
+// Signing out, the theme, a user without "Panel admina" and the bell have their tests in auth.spec.ts, theme.spec.ts
+// and admin.spec.ts.
 import { expect, test } from './fixtures.ts'
 
 const POST_0 = '/posts/00000000-0000-4000-8000-000400000000'
@@ -14,9 +15,19 @@ test('pozycja nawigacji otwiera swój ekran i przenosi zaznaczenie', async ({ pa
   const nav = page.getByRole('banner').getByRole('navigation', { name: 'Główna', exact: true })
   const main = page.getByRole('main')
   const posts = nav.getByRole('link', { name: 'Posty', exact: true })
+  const targets = nav.getByRole('link', { name: 'Cele', exact: true })
   const admin = nav.getByRole('link', { name: 'Panel admina', exact: true })
+  await expect(nav.getByRole('link')).toHaveText(['Posty', 'Cele', 'Panel admina'])
   await expect(main.getByRole('heading', { level: 1, name: 'Posty' })).toBeVisible()
   await expect(posts).toHaveAttribute('aria-current', 'page')
+  await expect(admin).not.toHaveAttribute('aria-current', 'page')
+
+  await targets.click()
+
+  await expect(page).toHaveURL('/targets')
+  await expect(main.getByRole('heading', { level: 1, name: 'Cele' })).toBeVisible()
+  await expect(targets).toHaveAttribute('aria-current', 'page')
+  await expect(posts).not.toHaveAttribute('aria-current', 'page')
   await expect(admin).not.toHaveAttribute('aria-current', 'page')
 
   await admin.click()
@@ -25,6 +36,7 @@ test('pozycja nawigacji otwiera swój ekran i przenosi zaznaczenie', async ({ pa
   await expect(main.getByRole('heading', { level: 1, name: 'Panel admina' })).toBeVisible()
   await expect(admin).toHaveAttribute('aria-current', 'page')
   await expect(posts).not.toHaveAttribute('aria-current', 'page')
+  await expect(targets).not.toHaveAttribute('aria-current', 'page')
 
   // A run's page is still the admin's section, though its address is not the item's.
   await main
@@ -59,6 +71,7 @@ test.describe('każdy ekran po zalogowaniu ma jeden pasek, jedną treść i jede
     { name: 'lista postów', path: '/posts', title: 'Posty', section: 'Posty' },
     // The post is a panel over the list: the page is still the list's, with its heading.
     { name: 'post', path: POST_0, title: 'Posty', section: 'Posty' },
+    { name: 'cele', path: '/targets', title: 'Cele', section: 'Cele' },
     { name: 'panel admina', path: '/admin', title: 'Panel admina', section: 'Panel admina' },
     { name: 'jakość ocen', path: '/admin/quality', title: 'Panel admina', section: 'Panel admina' },
     { name: 'nieudane posty', path: '/admin/posts', title: 'Panel admina', section: 'Panel admina' },
@@ -76,7 +89,7 @@ test.describe('każdy ekran po zalogowaniu ma jeden pasek, jedną treść i jede
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
       // Exactly one item of the navigation is the current page: the screen's section.
       const nav = page.getByRole('banner').getByRole('navigation', { name: 'Główna', exact: true })
-      for (const item of ['Posty', 'Panel admina']) {
+      for (const item of ['Posty', 'Cele', 'Panel admina']) {
         const link = nav.getByRole('link', { name: item, exact: true })
         if (item === screen.section) await expect(link).toHaveAttribute('aria-current', 'page')
         else await expect(link).not.toHaveAttribute('aria-current', 'page')

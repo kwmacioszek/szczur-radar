@@ -51,6 +51,15 @@ function feedScopeOption(main: Locator, name: string): Locator {
   return main.getByRole('group', { name: 'Zakres postów', exact: true }).getByRole('button', { name, exact: true })
 }
 
+// dev/mock-api.js: with the tests' stopped clock only the period "30 dni" has targets, 11 of them on one page; the
+// default "7 dni" has none (e2e/targets.spec.ts).
+const TARGETS_30D = 11
+
+/** The links of the catalogue's targets: each the header of its row. */
+function targetLinks(main: Locator): Locator {
+  return main.getByRole('table').getByRole('rowheader').getByRole('link')
+}
+
 /** The rows of the list of posts: each row is one link in an item of its day's list. */
 export function postRows(main: Locator): Locator {
   return main.getByRole('listitem').getByRole('link')
@@ -285,6 +294,60 @@ export const VIEWS: readonly View[] = [
       await freshnessLoaded(page)
     },
     viewportOnly: true,
+  },
+  {
+    name: 'view-targets',
+    risk: 'katalog celów z tabelą i paskami proporcji nie zmienia wyglądu i nie łamie dostępności',
+    path: '/targets?period=30d',
+    modes: { AUTH: 'user' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(targetLinks(main)).toHaveCount(TARGETS_30D)
+      await expect(feedScopeOption(main, 'Inwestycyjne 128')).toHaveAttribute('aria-pressed', 'true')
+      await expect(feedScopeOption(main, 'Wszystkie 165')).toBeVisible()
+      await expect(main.getByText(`${TARGETS_30D} celów w postach z ostatnich 30 dni`, { exact: true })).toBeVisible()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-targets-empty',
+    risk: 'pusty katalog celów domyślnego okresu nie zmienia wyglądu i nie łamie dostępności',
+    path: '/targets',
+    modes: { AUTH: 'user' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(main.getByRole('heading', { level: 2, name: 'Brak celów w tym okresie', exact: true })).toBeVisible()
+      await expect(main.getByRole('button', { name: 'Pokaż 30 dni', exact: true })).toBeVisible()
+      await expect(feedScopeOption(main, 'Inwestycyjne 0')).toBeEnabled()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-targets-loading',
+    risk: 'szkielet ładowania katalogu celów nie zmienia wyglądu i nie łamie dostępności',
+    path: '/targets?period=30d',
+    modes: { AUTH: 'user', MODE: 'loading' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(main.getByText('Wczytywanie…', { exact: true })).toBeVisible()
+      // The switch has no counts until the catalogue is there.
+      await expect(feedScopeOption(main, 'Inwestycyjne')).toBeDisabled()
+      await expect(feedScopeOption(main, 'Wszystkie')).toBeDisabled()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-targets-error',
+    risk: 'błąd katalogu celów z ponowieniem nie zmienia wyglądu i nie łamie dostępności',
+    path: '/targets?period=30d',
+    modes: { AUTH: 'user', MODE: 'error' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(
+        main.getByRole('alert').getByRole('heading', { level: 2, name: 'Nie udało się wczytać celów', exact: true }),
+      ).toBeVisible()
+      await freshnessLoaded(page)
+    },
   },
   {
     name: 'view-admin',

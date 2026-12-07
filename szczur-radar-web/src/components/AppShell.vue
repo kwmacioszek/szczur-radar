@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The shell of the logged-in pages, the parent route of the list of posts (with a post over it), /admin and a run
+// The shell of the logged-in pages, the parent route of the list of posts (with a post over it), the targets, /admin and a run
 // (router/index.ts): it is mounted once and stays while the child pages change, so the bar does not blink and keeps its
 // data. It joins the session, the router and /api/freshness to AppBar and gives the page its column.
 // The main navigation's item is the page's section (`meta.section`), not the exact address: a run's page is still
@@ -32,6 +32,7 @@ const isAdmin = computed(() => currentUser.value?.role === 'admin')
 const items = computed<NavItem[]>(() => {
   const entries: { label: string; name: string; section: AppSection }[] = [
     { label: 'Posty', name: 'posts', section: 'posts' },
+    { label: 'Cele', name: 'targets', section: 'targets' },
   ]
   if (isAdmin.value) entries.push({ label: 'Panel admina', name: 'admin', section: 'admin' })
   return entries.map((entry) => ({

@@ -155,7 +155,8 @@
  * now (2026-10-20T10:00:00Z) only 30d has data: 11 targets, e.g. orlen with 24 posts; yesterday and 7d are empty.
  * Only paths starting with /api/ are mocked — a '**\/api/**' glob would also catch Vite's /src/api/*.ts modules.
  * failureClass values are the API's FailureClass (agents/assessor/validation/FailureClass.java), lower case.
- * With AUTH 'admin' the app bar of the shell shows "Panel admina" and the notification bell on every logged-in view.
+ * The app bar of the shell shows "Posty" and "Cele" (/targets, the catalogue of targets) to every account; with AUTH
+ * 'admin' also "Panel admina" and the notification bell, on every logged-in view.
  * /kitchen-sink needs no mock: dev only, no session, fixed data.
  *
  *   cd szczur-radar-web && npx vite --port 5173 --strictPort &
@@ -169,6 +170,7 @@
  *                                                    # a run: http://localhost:5173/admin/runs/00000000-0000-4000-8000-000100000001;
  *                                                    # a post in its panel: http://localhost:5173/posts/00000000-0000-4000-8000-000400000005
  *                                                    # (a Reddit one: post 2, …000400000002);
+ *                                                    # the catalogue of targets with data: http://localhost:5173/targets?period=30d;
  *                                                    # /activate#token with { AUTH: 'anonymous' }
  *   playwright-cli set-color-scheme light|dark && playwright-cli screenshot --full-page --filename=<png>
  */

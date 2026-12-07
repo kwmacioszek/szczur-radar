@@ -47,6 +47,7 @@ vi.mock('../views/admin/AdminRunsView.vue', () => ({ default: emptyPage }))
 vi.mock('../views/admin/AdminQualityView.vue', () => ({ default: emptyPage }))
 vi.mock('../views/admin/AdminFailedPostsView.vue', () => ({ default: emptyPage }))
 vi.mock('../views/RunDetailView.vue', () => ({ default: emptyPage }))
+vi.mock('../views/TargetsView.vue', () => ({ default: emptyPage }))
 
 const ADMIN: User = { id: '1', email: 'admin@example.com', role: 'admin' }
 
@@ -114,6 +115,16 @@ describe('route guard', () => {
     await router.push('/posts/x')
     expect(router.currentRoute.value.name).toBe('post')
     expect(router.currentRoute.value.params.id).toBe('x')
+  })
+
+  it('lets a logged-in user into the catalogue of targets', async () => {
+    vi.mocked(fetchMe).mockResolvedValue({ ...ADMIN, role: 'user' })
+    expect(await navigate('/targets?period=30d')).toBe('/targets?period=30d')
+  })
+
+  it('sends an anonymous visitor on the catalogue of targets to /login with a redirect back', async () => {
+    vi.mocked(fetchMe).mockRejectedValue(new ApiError(401, 'not_authenticated'))
+    expect(await navigate('/targets')).toBe('/login?redirect=/targets')
   })
 
   it('lets an admin into /admin', async () => {
@@ -205,6 +216,7 @@ describe('shell', () => {
   it.each([
     ['/posts', 'posts', 'posts', 2],
     ['/posts/x', 'post', 'posts', 3],
+    ['/targets', 'targets', 'targets', 2],
     ['/admin', 'admin', 'admin', 3],
     ['/admin/quality', 'admin-quality', 'admin', 3],
     ['/admin/posts', 'admin-posts', 'admin', 3],
@@ -229,6 +241,7 @@ describe('shell', () => {
   })
 
   it.each([
+    ['/targets', 'wide'],
     ['/admin', 'wide'],
     ['/admin/quality', 'wide'],
     ['/admin/posts', 'wide'],
@@ -275,6 +288,7 @@ describe('shell', () => {
     expect(mounted.shell).toBe(1)
 
     await router.push('/posts/x')
+    await router.push('/targets')
     await router.push('/admin')
     await router.push('/admin/runs/x')
     await router.push('/posts')

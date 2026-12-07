@@ -201,8 +201,9 @@ const bellOpen = reactive<Record<string, boolean>>(
   Object.fromEntries(bells.map((bell) => [bell.id, bell.id.startsWith('open')])),
 )
 
-/** The two items of an admin's navigation; the user has the first. The page belongs to "Posty". */
+/** The three items of an admin's navigation; the user has the first two. The page belongs to "Posty". */
 const postsItem: NavItem = { label: 'Posty', to: { name: 'posts' }, current: true }
+const targetsItem: NavItem = { label: 'Cele', to: { name: 'targets' }, current: false }
 const adminItem: NavItem = { label: 'Panel admina', to: { name: 'admin' }, current: false }
 
 /** One source per day and hour, the older one a few days back: the label shows the day, not only the hour. */
@@ -225,7 +226,7 @@ const bars: {
   {
     id: 'admin',
     title: 'Administrator z dzwonkiem, dwa źródła, zaznaczone Posty',
-    items: [postsItem, adminItem],
+    items: [postsItem, targetsItem, adminItem],
     freshness: barFreshness,
     email: 'admin@szczur-radar.example',
     bell: true,
@@ -233,21 +234,21 @@ const bars: {
   {
     id: 'user',
     title: 'Użytkownik, zaznaczone Posty',
-    items: [postsItem],
+    items: [postsItem, targetsItem],
     freshness: barFreshness,
     email: 'jan.kowalski@szczur-radar.example',
   },
   {
     id: 'none',
     title: 'Bez żadnej aktualizacji',
-    items: [postsItem],
+    items: [postsItem, targetsItem],
     freshness: { sources: [] },
     email: 'jan.kowalski@szczur-radar.example',
   },
   {
     id: 'error',
     title: 'Bez etykiety daty (błąd odczytu)',
-    items: [postsItem],
+    items: [postsItem, targetsItem],
     freshness: null,
     email: 'jan.kowalski@szczur-radar.example',
   },
