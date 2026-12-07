@@ -1,6 +1,6 @@
 /*
  * Mock /api/* for screenshots of /admin, a run (/admin/runs/:id), the list of posts (/posts), a post in its panel over
- * the list (/posts/:id) and /activate without a running API (playwright-cli run-code), kept for /10x-ui changes and
+ * the list (/posts/:id), the catalogue of targets (/api/targets) and /activate without a running API (playwright-cli run-code), kept for /10x-ui changes and
  * the browser tests. The file is one expression, the function `async (page, modes = {}) => control` (no export, no
  * trailing semicolon, no code outside it): `playwright-cli run-code`, the guard (src/contract/mockApi.ts) and the E2E
  * fixture all evaluate this text.
@@ -24,9 +24,11 @@
  * 00000000-0000-4000-8000-0001 followed by N as 8 digits (run 1 = 00000000-0000-4000-8000-000100000001).
  * MODE: 'data'         runs + failed posts; the feed has 165 posts, 128 of them investment posts (the default scope: 3
  *                      pages of 50; the scope all: 4), each with its page and raw data,
- *       'loading'      admin calls (the notification bell's too), /api/posts and /api/posts/:id (with /raw) hang 60 s,
- *       'error'        admin calls (the bell's too), /api/posts and /api/posts/:id (with /raw) answer 500,
- *       'empty'        no runs, no failed posts, the feed's total is 0, every post id and run id is 404,
+ *       'loading'      admin calls (the notification bell's too), /api/posts, /api/posts/:id (with /raw) and
+ *                      /api/targets hang 60 s,
+ *       'error'        admin calls (the bell's too), /api/posts, /api/posts/:id (with /raw) and /api/targets answer 500,
+ *       'empty'        no runs, no failed posts, the feed's total is 0, every post id and run id is 404, the catalogue of
+ *                      targets has no target and counts no post,
  *       'loading-next' feed page 0 answers, later pages hang 60 s (admin as in 'data'),
  *       'error-next'   feed page 0 answers, later pages answer 500 (admin as in 'data'),
  *       'raw-loading'  /api/posts/:id/raw hangs 60 s (the rest as in 'data'),
@@ -138,6 +140,19 @@
  * count them; an unknown kind or direction, or a q over 100 characters or with a NUL, is 400 invalid_request.
  * E.g. /posts?q=orlen&direction=bullish (24 posts in both scopes), /posts?kind=macro_topic, and an empty filter
  * result: /posts?q=zzz. In 'empty' mode total and both counts are 0 with or without a filter.
+ * /api/targets?period&scope&q&order&page&size answers like posts/api/TargetController.java (S-57), computed from the
+ * feed's posts above: the period is whole Warsaw days ending yesterday, from today of the mock's clock (yesterday D-1,
+ * 7d D-7…D-1 — the default —, 30d D-30…D-1), a post in it by its publishedAt; the scope as /api/posts has it (the
+ * rows are the same in both: the posts out of the investment scope have no targets); the targets grouped by their key,
+ * the anchor text as text/AnchorText.normalize makes it (NFC, white space normalized, lower case, leading # taken off),
+ * each post once per key, in one stance (bullish, bearish, other: every other direction, or targets of one post and key
+ * in different stances); the name the most frequent form, the kind the most frequent kind; q keeps the keys containing
+ * it normalized as a key (blank or # alone: no condition); order posts (the most posts first — the default —, then by
+ * name in Polish, then by key) or name; page and size as the other lists, a page past the end with no items and the
+ * same total; scopeCounts the posts of the period in each scope, with q those with a matching target (equal). An
+ * unknown period, scope or order (a constant's name such as LAST_7_DAYS too), a q over 100 characters or with a NUL,
+ * or a bad page or size is 400 invalid_request. The feed's posts are from 10–12.10.2026 (Warsaw), so with the tests'
+ * now (2026-10-20T10:00:00Z) only 30d has data: 11 targets, e.g. orlen with 24 posts; yesterday and 7d are empty.
  * Only paths starting with /api/ are mocked — a '**\/api/**' glob would also catch Vite's /src/api/*.ts modules.
  * failureClass values are the API's FailureClass (agents/assessor/validation/FailureClass.java), lower case.
  * With AUTH 'admin' the app bar of the shell shows "Panel admina" and the notification bell on every logged-in view.
@@ -516,6 +531,8 @@ async (page, modes = {}) => {
   const KINDS = ['company', 'asset', 'sector', 'macro_topic', 'other', 'unknown']
   const DIRECTIONS = ['bullish', 'bearish', 'neutral', 'mixed', 'not_expressed', 'unclear']
   const SCOPES = ['investment', 'all']
+  // The white space of contract-v2.md §10, as a regex class body (src/whitespace.ts, text/Whitespace.java).
+  const WS = '\\t-\\r\\x1C-\\x20\\x85\\xA0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000'
   // One target meets every given condition, as in posts/PostRepository.java (null = no condition).
   const matches = (item, q, kind, direction) => item.assessment.output.targets.some((t) =>
     (q === null || t.anchor.quote.toLocaleLowerCase('pl').includes(q))
@@ -643,6 +660,85 @@ async (page, modes = {}) => {
     if (from === null || to === null || from > to || to > today) return null
     if ((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / (24 * 60 * MIN) >= 7) return null
     return { from, to, sources: sources ?? [] }
+  }
+  // The catalogue of targets, like posts/api/TargetController.java with posts/TargetCatalog.java and
+  // posts/TargetTally.java, computed from the feed's posts.
+  const PERIOD_DAYS = { yesterday: 1, '7d': 7, '30d': 30 }
+  const ORDERS = ['posts', 'name']
+  // Whitespace.normalize: every white space character a space, runs of them one, both ends trimmed.
+  const normalizeWhitespace = (text) => text.replace(new RegExp(`[${WS}]+`, 'g'), ' ').replace(/^ | $/g, '')
+  // Whitespace.strip: no white space at both ends, the inside as it is.
+  const stripWhitespace = (text) => text.replace(new RegExp(`^[${WS}]+|[${WS}]+$`, 'g'), '')
+  // AnchorText.normalize, the key of a target: NFC, white space normalized, lower case, every leading # taken off
+  // (also with white space between them), white space normalized again.
+  const targetKey = (text) => normalizeWhitespace(normalizeWhitespace(text.normalize('NFC')).toLowerCase()
+    .replace(new RegExp(`^[#${WS}]+`), ''))
+  // TargetTally's three stances of a pair (post, key); two targets of one post with one key in different ones: other.
+  const stanceOf = (direction) => (direction === 'bullish' || direction === 'bearish' ? direction : 'other')
+  const byCodeUnits = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+  const polish = new Intl.Collator('pl')
+  // The most frequent entry of a Map of counts; on a tie the first by `tie`.
+  const mostFrequent = (counts, tie) => [...counts.entries()]
+    .sort(([a, m], [b, n]) => n - m || tie(a, b))[0][0]
+  const catalogue = (url) => {
+    const params = pageParams(url, 50)
+    // Like the API: an absent or empty period, scope or order is its default, any other value a contract value.
+    const period = url.searchParams.get('period') || '7d'
+    const scope = url.searchParams.get('scope') || 'investment'
+    const order = url.searchParams.get('order') || 'posts'
+    const rawQ = url.searchParams.get('q')
+    if (params === null || !Object.hasOwn(PERIOD_DAYS, period) || !SCOPES.includes(scope) || !ORDERS.includes(order)
+      || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0')))) return null
+    const { pageNumber, size } = params
+    // Whole Warsaw days ending yesterday: [start of from, start of today).
+    const from = dMinus(PERIOD_DAYS[period])
+    const to = dMinus(1)
+    const start = warsawStart(from)
+    const until = warsawStart(today)
+    const posts = []
+    for (let n = 0; n < (MODE === 'empty' ? 0 : FEED_TOTAL); n++) {
+      const item = feedItem(n)
+      const published = Date.parse(item.publishedAt)
+      if (published >= start && published < until) posts.push(item)
+    }
+    const investment = posts.filter((item) => item.assessment.resultSource !== 'prefilter'
+      && item.assessment.output.relevance !== 'not_investment_related')
+    // Each key's posts with their stance, its forms and kinds, in the order the keys came.
+    const byKey = new Map()
+    for (const item of scope === 'all' ? posts : investment) {
+      for (const t of item.assessment.output.targets) {
+        const key = targetKey(t.anchor.quote)
+        if (key === '') continue
+        const entry = byKey.get(key) ?? { stances: new Map(), forms: new Map(), kinds: new Map() }
+        byKey.set(key, entry)
+        const stance = stanceOf(t.stance.direction)
+        const before = entry.stances.get(item.id)
+        entry.stances.set(item.id, before === undefined || before === stance ? stance : 'other')
+        const form = stripWhitespace(t.anchor.quote)
+        entry.forms.set(form, (entry.forms.get(form) ?? 0) + 1)
+        entry.kinds.set(t.kind, (entry.kinds.get(t.kind) ?? 0) + 1)
+      }
+    }
+    const count = (entry, stance) => [...entry.stances.values()].filter((s) => s === stance).length
+    const rows = [...byKey.entries()].map(([key, entry]) => ({
+      key, name: mostFrequent(entry.forms, byCodeUnits),
+      kind: mostFrequent(entry.kinds, (a, b) => KINDS.indexOf(a) - KINDS.indexOf(b)),
+      posts: entry.stances.size, bullish: count(entry, 'bullish'), bearish: count(entry, 'bearish'),
+      other: count(entry, 'other'),
+    }))
+    // q: a key matches when it contains q normalized as a key; nothing left of it is no condition.
+    const needle = rawQ === null ? '' : targetKey(rawQ)
+    const named = needle === '' ? rows : rows.filter((row) => row.key.includes(needle))
+    const byName = (a, b) => polish.compare(a.name, b.name) || byCodeUnits(a.key, b.key)
+    const sorted = [...named].sort(order === 'name' ? byName : (a, b) => b.posts - a.posts || byName(a, b))
+    // The counts of both scopes: the posts of the period; with q, the posts with a matching target, equal in both.
+    const matching = new Set(needle === '' ? [] : named.flatMap((row) => [...byKey.get(row.key).stances.keys()]))
+    const scopeCounts = needle === '' ? { investment: investment.length, all: posts.length }
+      : { investment: matching.size, all: matching.size }
+    return {
+      items: sorted.slice(pageNumber * size, (pageNumber + 1) * size), page: pageNumber, size, total: sorted.length,
+      period, from, to, order, scope, scopeCounts,
+    }
   }
   await page.unrouteAll().catch(() => {})
   await page.route((u) => u.pathname.startsWith('/api/'), async (route) => {
@@ -797,8 +893,7 @@ async (page, modes = {}) => {
       const scope = url.searchParams.get('scope') || 'investment'
       if ((kind !== null && !KINDS.includes(kind)) || (direction !== null && !DIRECTIONS.includes(direction))
         || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0'))) || !SCOPES.includes(scope)) return invalid(route)
-      const WS = '\\t-\\r\\x1C-\\x20\\x85\\xA0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000'
-      const stripped = rawQ === null ? '' : rawQ.replace(new RegExp(`^[${WS}]+|[${WS}]+$`, 'g'), '')
+      const stripped = rawQ === null ? '' : stripWhitespace(rawQ)
       const q = stripped === '' ? null : stripped.toLocaleLowerCase('pl')
       const all = []
       for (let n = 0; n < (MODE === 'empty' ? 0 : FEED_TOTAL); n++) all.push(feedItem(n))
@@ -812,6 +907,14 @@ async (page, modes = {}) => {
         items, page: pageNumber, size, total: scoped.length, scope,
         scopeCounts: { investment: investment.length, all: filtered.length },
       })
+    }
+    if (p === '/api/targets') {
+      // Like the API: a bad parameter is a 400 at once, before the controller (and before any mode).
+      const body = catalogue(url)
+      if (body === null) return invalid(route)
+      if (MODE === 'loading') await hang()
+      if (MODE === 'error') return json(route, { detail: 'internal_error' }, 500)
+      return json(route, body)
     }
     const detail = p.match(/^\/api\/posts\/([^/]+)(\/raw)?$/)
     if (detail) {

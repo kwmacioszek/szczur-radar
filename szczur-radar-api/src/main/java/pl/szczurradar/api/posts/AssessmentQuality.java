@@ -332,7 +332,8 @@ public class AssessmentQuality {
 		return summaryBefore.isBefore(nightStart) ? summaryBefore : nightStart;
 	}
 
-	private static Instant startOf(LocalDate day, ZoneId zone) {
+	/** The first instant of the calendar day {@code day} in {@code zone}: a day may have 23 or 25 hours. */
+	static Instant startOf(LocalDate day, ZoneId zone) {
 		return day.atStartOfDay(zone).toInstant();
 	}
 

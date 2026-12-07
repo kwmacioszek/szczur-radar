@@ -1,0 +1,52 @@
+{
+  "items": [
+    {
+      "key": "xtb",
+      "name": "XTB",
+      "kind": "company",
+      "posts": 3,
+      "bullish": 2,
+      "bearish": 0,
+      "other": 1
+    },
+    {
+      "key": "cdr",
+      "name": "CDR",
+      "kind": "company",
+      "posts": 2,
+      "bullish": 0,
+      "bearish": 2,
+      "other": 0
+    },
+    {
+      "key": "stopy procentowe",
+      "name": "stopy procentowe",
+      "kind": "macro_topic",
+      "posts": 1,
+      "bullish": 0,
+      "bearish": 0,
+      "other": 1
+    },
+    {
+      "key": "złoto",
+      "name": "Złoto",
+      "kind": "asset",
+      "posts": 1,
+      "bullish": 0,
+      "bearish": 0,
+      "other": 1
+    }
+  ],
+  "page": 0,
+  "size": 50,
+  "total": 4,
+  "period": "7d",
+  "from": "2026-10-13",
+  "to": "2026-10-19",
+  "order": "posts",
+  "scope": "investment",
+  "scopeCounts": {
+    "investment": 4,
+    "all": 6
+  }
+}

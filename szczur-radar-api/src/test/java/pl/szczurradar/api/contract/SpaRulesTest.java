@@ -52,6 +52,8 @@ import pl.szczurradar.api.posts.PostFilter;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.posts.QualityStatus;
+import pl.szczurradar.api.posts.TargetOrder;
+import pl.szczurradar.api.posts.TargetPeriod;
 import pl.szczurradar.api.sources.Source;
 import pl.szczurradar.api.text.Whitespace;
 import pl.szczurradar.api.user.Role;
@@ -115,6 +117,8 @@ class SpaRulesTest {
 		values.put("notificationKind", NotificationKind.class);
 		values.put("postStage", PostStage.class);
 		values.put("postScope", PostScope.class);
+		values.put("targetPeriod", TargetPeriod.class);
+		values.put("targetOrder", TargetOrder.class);
 		values.put("resultSource", Provenance.Source.class);
 		values.put("document", Document.class);
 		values.put("field", Field.class);

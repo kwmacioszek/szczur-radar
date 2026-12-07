@@ -74,6 +74,8 @@ export const labels: Record<string, Record<string, string>> = {
   sourceStatus: { succeeded: 'pobrane', empty: 'bez postów', failed: 'błąd' },
   qualityStatus: { ok: 'w normie', above_threshold: 'ponad progiem', not_enough_data: 'za mało danych' },
   postScope: { investment: 'Inwestycyjne', all: 'Wszystkie' },
+  targetPeriod: { yesterday: 'Wczoraj', '7d': '7 dni', '30d': '30 dni' },
+  targetOrder: { posts: 'liczba postów', name: 'nazwa' },
 }
 
 export function label(set: keyof typeof labels, value: string): string {

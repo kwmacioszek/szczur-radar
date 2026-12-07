@@ -4,17 +4,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -63,6 +66,7 @@ import pl.szczurradar.api.pipeline.assess.AssessmentPool;
 import pl.szczurradar.api.sources.LocalApiServer;
 import pl.szczurradar.api.sources.reddit.LocalReddit;
 import pl.szczurradar.api.sources.wykop.LocalWykop;
+import pl.szczurradar.api.text.AnchorText;
 import pl.szczurradar.api.user.Role;
 import pl.szczurradar.api.user.User;
 import pl.szczurradar.api.user.UserRepository;
@@ -561,6 +565,89 @@ class PrEnvScenariosIT {
 		for (Started run : started) {
 			assertThat(LocalNtfy.messages(AlertEvent.RUN_NEEDS_ATTENTION, run.id())).isEmpty();
 		}
+	}
+
+	/**
+	 * S-57's PR-env check "the catalogue counts the targets of a real run", on the recorded days: Reddit's posts of
+	 * 2026-10-27 are D-2 of the clock and Wykop's of 2026-10-01 D-28. {@code 30d} has both sources' targets, each row
+	 * with its posts the sum of its stances, and counts every assessed post of the window in the scope {@code all};
+	 * {@code 7d} ends its window before Wykop's day, so it counts only Reddit's posts and no row comes from Wykop's
+	 * posts alone.
+	 */
+	@Test
+	void theCatalogueCountsTheTargetsOfARealRun() {
+		assertRangeOfTheDay(awaitEnded(startRange(DAY, DAY).getLast().id()));
+		LocalDate yesterday = LocalDate.ofInstant(NOW, PipelineRunService.ZONE).minusDays(1);
+
+		JsonNode month = get("/api/targets?period=30d&scope=all&size=100");
+
+		assertThat(month.get("from").asString()).isEqualTo(yesterday.minusDays(29).toString());
+		assertThat(month.get("to").asString()).isEqualTo(yesterday.toString());
+		assertThat(month.get("total").asInt()).as("one page holds every target").isPositive().isLessThanOrEqualTo(100);
+		assertThat(month.get("items")).hasSize(month.get("total").asInt())
+			.allSatisfy(item -> assertThat(item.get("posts").asLong()).as(item.toString())
+				.isEqualTo(item.get("bullish").asLong() + item.get("bearish").asLong() + item.get("other").asLong()));
+		long pairs = 0;
+		for (JsonNode item : month.get("items")) {
+			pairs += item.get("posts").asLong();
+		}
+		assertThat(pairs).as("the pairs (post, key) of the rows").isGreaterThanOrEqualTo(postsWithTargets());
+		assertThat(month.at("/scopeCounts/all").asLong()).isEqualTo(assessedPublishedIn(yesterday.minusDays(29),
+				yesterday, null))
+			.isEqualTo(PREFILTERED + MODEL_OK);
+		assertThat(month.at("/scopeCounts/investment").asInt()).isEqualTo(INVESTMENT);
+		Set<String> redditKeys = keysOf("reddit");
+		Set<String> monthKeys = keys(month);
+		assertThat(monthKeys).as("both sources' targets").containsAll(redditKeys).containsAll(keysOf("wykop"));
+
+		JsonNode week = get("/api/targets?period=7d&scope=all&size=100");
+
+		assertThat(week.at("/scopeCounts/all").asLong())
+			.isEqualTo(assessedPublishedIn(yesterday.minusDays(6), yesterday, "wykop"))
+			.isEqualTo(assessedPublishedIn(yesterday.minusDays(6), yesterday, null))
+			.isEqualTo(REDDIT_FETCHED - REJECTED.size());
+		assertThat(keys(week)).as("no row of Wykop's posts alone").isNotEmpty().isSubsetOf(redditKeys);
+		assertThat(monthKeys).as("Wykop's day is in 30d only").hasSizeGreaterThan(keys(week).size());
+	}
+
+	/** The keys of the rows of a catalogue page. */
+	private static Set<String> keys(JsonNode page) {
+		Set<String> keys = new HashSet<>();
+		page.get("items").forEach(item -> keys.add(item.get("key").asString()));
+		return keys;
+	}
+
+	/**
+	 * The keys ({@link AnchorText#normalize}) of the targets of {@code source}'s assessed posts, from their
+	 * {@code ok} assessments, the empty one left out.
+	 */
+	private Set<String> keysOf(String source) {
+		Set<String> keys = new HashSet<>();
+		jdbc.queryForList("SELECT t -> 'anchor' ->> 'quote' FROM posts p JOIN assessments a ON a.post_id = p.id"
+				+ " CROSS JOIN LATERAL jsonb_array_elements(a.output -> 'targets') t"
+				+ " WHERE p.stage = 'assessed' AND a.status = 'ok' AND p.source = ?", String.class, source)
+			.forEach(quote -> keys.add(AnchorText.normalize(quote)));
+		keys.remove("");
+		return keys;
+	}
+
+	/** The assessed posts whose {@code ok} assessment has a target. */
+	private long postsWithTargets() {
+		return jdbc.queryForObject("SELECT count(DISTINCT p.id) FROM posts p JOIN assessments a ON a.post_id = p.id"
+				+ " WHERE p.stage = 'assessed' AND a.status = 'ok' AND jsonb_array_length(a.output -> 'targets') > 0",
+				Long.class);
+	}
+
+	/**
+	 * The assessed posts with an {@code ok} assessment published in the Warsaw days {@code [from, to]}, but those of
+	 * {@code otherThan} (a source; {@code null}: none left out).
+	 */
+	private long assessedPublishedIn(LocalDate from, LocalDate to, @Nullable String otherThan) {
+		return jdbc.queryForObject("SELECT count(*) FROM posts p WHERE p.stage = 'assessed'"
+				+ " AND EXISTS (SELECT 1 FROM assessments a WHERE a.post_id = p.id AND a.status = 'ok')"
+				+ " AND p.published_at >= ? AND p.published_at < ? AND p.source IS DISTINCT FROM CAST(? AS text)", Long.class,
+				Timestamp.from(from.atStartOfDay(PipelineRunService.ZONE).toInstant()),
+				Timestamp.from(to.plusDays(1).atStartOfDay(PipelineRunService.ZONE).toInstant()), otherThan);
 	}
 
 	/**

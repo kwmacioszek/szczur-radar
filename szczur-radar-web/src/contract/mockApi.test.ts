@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { normalizeWhitespace, WHITE_SPACE } from '../whitespace'
 import { installMock, type MockApi, type MockResponse } from './mockApi'
 import { FIXED_NOW, MOCK_MODE_VALUES, type MockModes } from './mockModes'
 import rules from './rules.json'
@@ -274,6 +275,27 @@ const ROUTES: Route[] = [
       return Promise.all(items.map((post) => ok(api, 'GET', `/api/posts/${(post as { id: string }).id}`)))
     },
     checks: [{ at: '$', refs: postRefs, enums: POST_ENUMS }],
+  },
+  {
+    // The feed's posts are in the period 30d of FIXED_NOW alone (the mock's header), so the mock's clock stops there.
+    name: 'GET /api/targets (every page of 30d in both scopes and both orders)',
+    request: { method: 'GET', path: '/api/targets' },
+    fetch: async () => {
+      const api = await installMock({ now: FIXED_NOW })
+      return [
+        ...(await pages(api, '/api/targets', 4, '&period=30d')).bodies,
+        ...(await pages(api, '/api/targets', 4, '&period=30d&scope=all&order=name')).bodies,
+      ]
+    },
+    checks: [
+      {
+        at: '$',
+        refs: [{ file: 'targets-page.json', at: '$' }],
+        stop: ['$.items[]'],
+        enums: { '$.period': 'targetPeriod', '$.order': 'targetOrder', '$.scope': 'postScope' },
+      },
+      { at: '$.items[]', refs: [{ file: 'targets-page.json', at: '$.items[]' }], enums: { '$.kind': 'targetKind' } },
+    ],
   },
   {
     name: 'GET /api/admin/posts/failed',
@@ -587,8 +609,8 @@ const ROWS: Row[] = [
   { name: 'an unknown notification', method: 'POST', path: `/api/admin/notifications/${UNKNOWN}/read`, status: 404, detail: 'not_found' },
   { name: 'a known notification is read', method: 'POST', path: `/api/admin/notifications/${NOTIFICATION_1}/read`, status: 204 },
 
-  // the page limits of the three lists
-  ...['/api/posts', PIPELINE_RUNS, '/api/admin/posts/failed'].flatMap((path) => [
+  // the page limits of the four lists
+  ...['/api/posts', PIPELINE_RUNS, '/api/admin/posts/failed', '/api/targets'].flatMap((path) => [
     ...[
       'page=-1', `page=${rules.limits.pageMax + 1}`, 'page=1.5', 'page=abc', 'size=0', `size=${rules.limits.pageMaxSize + 1}`,
       `size=${rules.limits.pageMaxSize * 5}`, 'size=-1', 'size=x',
@@ -647,7 +669,21 @@ const ROWS: Row[] = [
   { name: 'the feed with an unknown scope', method: 'GET', path: '/api/posts?scope=zzz', status: 400, detail: 'invalid_request' },
   { name: 'the feed with a scope\'s constant name', method: 'GET', path: '/api/posts?scope=ALL', status: 400, detail: 'invalid_request' },
 
+  // the catalogue's parameters: contract values or nothing (posts/TargetPeriod, TargetOrder and PostScope through
+  // ContractValueBinding), q as the feed's
+  ...['period=yesterday', 'period=7d', 'period=30d', 'period=', 'order=posts', 'order=name', 'order=', 'scope=all',
+    'scope=', `q=${'a'.repeat(rules.limits.feedQueryMaxLength)}`, 'q=%23', 'q=%20'].map((query): Row => ({
+    name: `the catalogue with ${query.slice(0, 20)} is allowed`, method: 'GET', path: `/api/targets?${query}`, status: 200,
+  })),
+  ...['period=today', 'period=7D', 'period=LAST_7_DAYS', 'period=1d', 'order=BULLISH', 'order=POSTS', 'order=bullish',
+    'scope=zzz', 'scope=ALL', 'q=a%00b', `q=${'a'.repeat(rules.limits.feedQueryMaxLength + 1)}`].map((query): Row => ({
+    name: `the catalogue with ${query.slice(0, 20)} is a bad request`, method: 'GET', path: `/api/targets?${query}`,
+    status: 400, detail: 'invalid_request',
+  })),
+  { name: 'the catalogue: a bad request outranks MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/targets?period=today', status: 400, detail: 'invalid_request' },
+
   // a mode's error answer is the API's unexpected error
+  { name: 'the catalogue: MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/targets', status: 500, detail: 'internal_error' },
   { name: 'freshness: error', constants: { FRESHNESS: 'error' }, method: 'GET', path: '/api/freshness', status: 500, detail: 'internal_error' },
   { name: 'quality: error', constants: { QUALITY: 'error' }, method: 'GET', path: '/api/admin/assessment-quality', status: 500, detail: 'internal_error' },
 ]
@@ -711,6 +747,7 @@ describe('dev/mock-api.js behaves like the API', () => {
       [PIPELINE_RUNS, 20],
       ['/api/posts', 50],
       ['/api/admin/posts/failed', 50],
+      ['/api/targets', 50],
     ]
     for (const [path, size] of defaults) {
       expect(await ok(api, 'GET', path), path).toMatchObject({ page: 0, size })
@@ -770,6 +807,67 @@ describe('dev/mock-api.js behaves like the API', () => {
     expect(await ok(empty, 'GET', '/api/posts?scope=all')).toMatchObject({
       items: [], total: 0, scope: 'all', scopeCounts: { investment: 0, all: 0 },
     })
+  })
+
+  it('the catalogue is whole Warsaw days ending yesterday, 7d by default, in the scope investment, the most posts first', async () => {
+    const api = await installMock()
+    expect(await ok(api, 'GET', '/api/targets')).toMatchObject({
+      period: '7d', from: dMinus(7), to: dMinus(1), order: 'posts', scope: 'investment', page: 0, size: 50,
+    })
+    expect(await ok(api, 'GET', '/api/targets?period=yesterday')).toMatchObject({ from: dMinus(1), to: dMinus(1) })
+    expect(await ok(api, 'GET', '/api/targets?period=30d')).toMatchObject({ from: dMinus(30), to: dMinus(1) })
+    // The feed's posts (10–12.10) are only in 30d: 7d and yesterday have no target and count no post.
+    for (const period of ['yesterday', '7d']) {
+      expect(await ok(api, 'GET', `/api/targets?period=${period}&scope=all`), period).toMatchObject({
+        items: [], total: 0, scopeCounts: { investment: 0, all: 0 },
+      })
+    }
+  })
+
+  it('the catalogue has the same rows in both scopes, counts the period\'s posts of each, and q counts the matching posts', async () => {
+    const api = await installMock()
+    type TargetsPage = {
+      items: { key: string; name: string; posts: number }[]
+      total: number
+      scopeCounts: { investment: number; all: number }
+    }
+    const investment = (await ok(api, 'GET', '/api/targets?period=30d')) as TargetsPage
+    const all = (await ok(api, 'GET', '/api/targets?period=30d&scope=all')) as TargetsPage
+    expect(all.items).toEqual(investment.items)
+    expect(investment).toMatchObject({ total: 11, scopeCounts: { investment: 128, all: 165 } })
+    expect(all.scopeCounts).toEqual(investment.scopeCounts)
+    // The most posts first, a tie by name (Polish), then by key.
+    expect(investment.items.map((item) => item.key)).toEqual([
+      'banki', 'cdr', 'pko', 'rynek', 'allegro', 'lotos', 'orlen', 'pge', 'pkn', 'ropa', 'xtb',
+    ])
+    const byName = (await ok(api, 'GET', '/api/targets?period=30d&order=name')) as TargetsPage
+    const collator = new Intl.Collator('pl')
+    expect(byName.items.map((item) => item.name)).toEqual(investment.items.map((item) => item.name).sort(collator.compare))
+    // q is normalized as a key: case and a leading # go.
+    for (const scope of ['investment', 'all']) {
+      expect(await ok(api, 'GET', `/api/targets?period=30d&scope=${scope}&q=%23%20ORLEN`), scope).toMatchObject({
+        items: [{ key: 'orlen', name: 'Orlen', kind: 'company', posts: 24, bullish: 24, bearish: 0, other: 0 }],
+        total: 1, scopeCounts: { investment: 24, all: 24 },
+      })
+      expect(await ok(api, 'GET', `/api/targets?period=30d&scope=${scope}&q=zzz`), scope).toMatchObject({
+        items: [], total: 0, scopeCounts: { investment: 0, all: 0 },
+      })
+    }
+    // q of # alone is no condition.
+    expect(await ok(api, 'GET', '/api/targets?period=30d&q=%23')).toEqual(investment)
+    // A page past the end has no rows and the same total and counts.
+    expect(await ok(api, 'GET', '/api/targets?period=30d&page=3&size=4')).toMatchObject({
+      items: [], total: 11, scopeCounts: { investment: 128, all: 165 },
+    })
+  })
+
+  it('the catalogue in MODE empty has no target and counts no post', async () => {
+    const empty = await installMock({ MODE: 'empty' })
+    for (const scope of ['investment', 'all']) {
+      expect(await ok(empty, 'GET', `/api/targets?period=30d&scope=${scope}`), scope).toMatchObject({
+        items: [], total: 0, scope, scopeCounts: { investment: 0, all: 0 },
+      })
+    }
   })
 
   it('FAILED many gives 57 failed posts: 50 on page 0 and 7 on page 1, and MODE empty still gives none', async () => {
@@ -961,6 +1059,11 @@ describe('the mock\'s suspended answers wait 60 s (fake clocks)', () => {
     expect((await answersAt60s(api, 'GET', `/api/posts/${POST_0}/raw`)).status).toBe(200)
   })
 
+  it('the catalogue in MODE loading is answered at 60 s, not before', async () => {
+    const api = await installMock({ MODE: 'loading' })
+    expect((await answersAt60s(api, 'GET', '/api/targets')).status).toBe(200)
+  })
+
   it('a later feed page in MODE loading-next is answered at 60 s, page 0 at once', async () => {
     const api = await installMock({ MODE: 'loading-next' })
     expect(await answersAfter(api, 0, 'GET', '/api/posts?page=0')).toBe(true)
@@ -1012,6 +1115,15 @@ describe('the mock\'s suspended answers wait 60 s (fake clocks)', () => {
 
 // --- invariants of the mock's data -----------------------------------------------------------------------------
 
+/**
+ * A target's key as text/AnchorText.normalize makes it (FR-011a): NFC, white space normalized (contract §10), lower
+ * case, every leading # taken off (also with white space between them), white space normalized again.
+ */
+function targetKey(text: string): string {
+  const lower = normalizeWhitespace(text.normalize('NFC')).toLowerCase()
+  return normalizeWhitespace(lower.replace(new RegExp(`^[#${WHITE_SPACE}]+`), ''))
+}
+
 describe('the mock\'s data is a state the API produces', () => {
   it.each(['data', 'few', 'nolang', 'nochannel'] as const)('QUALITY %s: each source\'s state follows AssessmentQuality.status from its counts', async (quality) => {
     const failureClasses: readonly string[] = rules.values.failureClass
@@ -1057,6 +1169,22 @@ describe('the mock\'s data is a state the API produces', () => {
       const channelStatus = channel!.targets < body.minTargets ? 'not_enough_data'
         : channel!.channelTargets * 100 > channel!.thresholdPercent * channel!.targets ? 'above_threshold' : 'ok'
       expect(channel!.status, `${source.source} channel`).toBe(channelStatus)
+    }
+  })
+
+  it.each(['investment', 'all'])('the catalogue of 30d in the scope %s: each row\'s posts are its stances\' sum, and the posts of its key in the feed', async (scope) => {
+    const api = await installMock({ now: FIXED_NOW })
+    const { items } = await pages(api, '/api/targets', 50, `&period=30d&scope=${scope}`)
+    const rows = items as { key: string; posts: number; bullish: number; bearish: number; other: number }[]
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      expect(row.bullish + row.bearish + row.other, row.key).toBe(row.posts)
+      // The feed's q is "contains", so its posts are narrowed to those with a target of exactly this key.
+      const feed = (await pages(api, '/api/posts', 50, `&q=${encodeURIComponent(row.key)}&scope=${scope}`)).items as {
+        assessment: { output: { targets: { anchor: { quote: string } }[] } }
+      }[]
+      const named = feed.filter((post) => post.assessment.output.targets.some((t) => targetKey(t.anchor.quote) === row.key))
+      expect(named.length, row.key).toBe(row.posts)
     }
   })
 
