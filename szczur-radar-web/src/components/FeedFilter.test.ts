@@ -1,4 +1,4 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PostFilter } from '../api/posts'
 import { MAX_QUERY_LENGTH } from '../feedFilter'
@@ -25,7 +25,12 @@ function isOpen(wrapper: Wrapper): boolean {
 
 function fields(wrapper: Wrapper) {
   const [kind, direction] = wrapper.findAll('select')
-  return { text: wrapper.find('input[type="search"]'), kind: kind!, direction: direction! }
+  const [from, to] = wrapper.findAll('input[type="date"]')
+  return { text: wrapper.find('input[type="search"]'), kind: kind!, direction: direction!, from: from!, to: to! }
+}
+
+function value(field: ReturnType<Wrapper['find']>): string {
+  return (field.element as HTMLInputElement | HTMLSelectElement).value
 }
 
 function button(wrapper: Wrapper, name: string) {
@@ -60,11 +65,14 @@ describe('FeedFilter', () => {
 
   it('counts the applied filter’s keys in the button, never an empty one', () => {
     expect(toggle(mountFilter({ q: 'orlen', direction: 'bullish' })).text()).toBe('Filtry: 2')
+    // The range is one filter, whether it has one day or two.
+    expect(toggle(mountFilter({ q: 'orlen', from: '2026-10-11', to: '2026-10-12' })).text()).toBe('Filtry: 2')
+    expect(toggle(mountFilter({ to: '2026-10-12' })).text()).toBe('Filtry: 1')
     expect(toggle(mountFilter({ q: 'orlen', kind: 'company', direction: 'bullish' })).text()).toBe('Filtry: 3')
     expect(toggle(mountFilter({ q: '' })).text()).toBe('Filtry')
   })
 
-  it('opens a panel named "Filtry" with its heading, the three labelled fields and the buttons', async () => {
+  it('opens a panel named "Filtry" with its heading, the five labelled fields and the buttons', async () => {
     const wrapper = mountFilter()
     await openPanel(wrapper)
     expect(isOpen(wrapper)).toBe(true)
@@ -72,9 +80,22 @@ describe('FeedFilter', () => {
     const group = panel(wrapper)
     const title = wrapper.find(`#${group.attributes('aria-labelledby')}`)
     expect(title.text()).toBe('Filtry')
-    expect(group.findAll('label').map((label) => label.text())).toEqual(['Spółka lub temat', 'Rodzaj celu', 'Stanowisko'])
+    expect(group.findAll('label').map((label) => label.text())).toEqual([
+      'Spółka lub temat',
+      'Rodzaj celu',
+      'Stanowisko',
+      'Od',
+      'Do',
+    ])
     for (const label of group.findAll('label')) {
       expect(group.find(`#${label.attributes('for')}`).exists()).toBe(true)
+    }
+    // "Od" and "Do" are the browser's own date fields, with no error before "Filtruj".
+    const { from, to } = fields(wrapper)
+    for (const day of [from, to]) {
+      expect(day.attributes('type')).toBe('date')
+      expect(day.attributes('aria-invalid')).toBeUndefined()
+      expect(day.attributes('aria-describedby')).toBeUndefined()
     }
     expect(fields(wrapper).text.attributes('maxlength')).toBe(String(MAX_QUERY_LENGTH))
     expect(group.findAll('button').map((candidate) => candidate.attributes('aria-label') ?? candidate.text())).toEqual([
@@ -118,6 +139,82 @@ describe('FeedFilter', () => {
     expect(wrapper.emitted('apply')).toEqual([[{ q: 'CDR', direction: 'bullish' }]])
     expect(isOpen(wrapper)).toBe(false)
     expect(document.activeElement).toBe(toggle(wrapper).element)
+  })
+
+  it('applies the range of days with the other fields', async () => {
+    const wrapper = mountFilter()
+    await openPanel(wrapper)
+    const { text, from, to } = fields(wrapper)
+    await text.setValue('orlen')
+    await from.setValue('2026-10-11')
+    await to.setValue('2026-10-12')
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.emitted('apply')).toEqual([[{ q: 'orlen', from: '2026-10-11', to: '2026-10-12' }]])
+  })
+
+  it('applies one day as "Od" equal to "Do", and "Od" alone as a range without its end', async () => {
+    const wrapper = mountFilter()
+    await openPanel(wrapper)
+    const { from, to } = fields(wrapper)
+    await from.setValue('2026-10-11')
+    await to.setValue('2026-10-11')
+    await wrapper.find('form').trigger('submit')
+
+    // The panel opens again with the applied filter, here still none.
+    await openPanel(wrapper)
+    await from.setValue('2026-10-11')
+    await wrapper.find('form').trigger('submit')
+
+    expect(wrapper.emitted('apply')).toEqual([[{ from: '2026-10-11', to: '2026-10-11' }], [{ from: '2026-10-11' }]])
+  })
+
+  it('applies nothing with "Od" after "Do": the error on "Do", the focus on it, the panel open', async () => {
+    const wrapper = mountFilter({ q: 'orlen' }, document.body)
+    await openPanel(wrapper)
+    const { from, to } = fields(wrapper)
+    await from.setValue('2026-10-12')
+    await to.setValue('2026-10-11')
+    await button(wrapper, 'Filtruj').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.emitted('apply')).toBeUndefined()
+    expect(isOpen(wrapper)).toBe(true)
+    expect(to.attributes('aria-invalid')).toBe('true')
+    const error = wrapper.find(`#${to.attributes('aria-describedby')}`)
+    expect(error.text()).toBe('„Do” nie może być wcześniej niż „Od”.')
+    expect(from.attributes('aria-invalid')).toBeUndefined()
+    expect(document.activeElement).toBe(to.element)
+
+    // Another day takes the error off; the pair, no longer reversed, applies.
+    await to.setValue('2026-10-13')
+    expect(to.attributes('aria-invalid')).toBeUndefined()
+    expect(to.attributes('aria-describedby')).toBeUndefined()
+    expect(wrapper.text()).not.toContain('nie może być wcześniej')
+    await button(wrapper, 'Filtruj').trigger('click')
+    expect(wrapper.emitted('apply')).toEqual([[{ q: 'orlen', from: '2026-10-12', to: '2026-10-13' }]])
+  })
+
+  it('takes the range’s error off when "Od" changes and when the panel closes', async () => {
+    const wrapper = mountFilter()
+    await openPanel(wrapper)
+    const { from, to } = fields(wrapper)
+    await from.setValue('2026-10-12')
+    await to.setValue('2026-10-11')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(to.attributes('aria-invalid')).toBe('true')
+
+    await from.setValue('2026-10-10')
+    expect(to.attributes('aria-invalid')).toBeUndefined()
+
+    await from.setValue('2026-10-12')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(to.attributes('aria-invalid')).toBe('true')
+    await button(wrapper, 'Zamknij filtry').trigger('click')
+    await openPanel(wrapper)
+    expect(to.attributes('aria-invalid')).toBeUndefined()
+    expect(wrapper.emitted('apply')).toBeUndefined()
   })
 
   it('applies an empty filter when nothing is chosen', async () => {
@@ -224,20 +321,26 @@ describe('FeedFilter', () => {
   })
 
   it('sets the fields to the applied filter each time the panel opens, dropping a closed draft', async () => {
-    const wrapper = mountFilter({ q: 'cdr', kind: 'company' })
+    const wrapper = mountFilter({ q: 'cdr', kind: 'company', from: '2026-10-11' })
     await openPanel(wrapper)
-    const { text, kind, direction } = fields(wrapper)
-    expect((text.element as HTMLInputElement).value).toBe('cdr')
-    expect((kind.element as HTMLSelectElement).value).toBe('company')
-    expect((direction.element as HTMLSelectElement).value).toBe('')
+    const { text, kind, direction, from, to } = fields(wrapper)
+    expect(value(text)).toBe('cdr')
+    expect(value(kind)).toBe('company')
+    expect(value(direction)).toBe('')
+    expect(value(from)).toBe('2026-10-11')
+    expect(value(to)).toBe('')
 
     await text.setValue('xtb')
     await direction.setValue('bearish')
+    await from.setValue('2026-10-01')
+    await to.setValue('2026-10-02')
     await button(wrapper, 'Zamknij filtry').trigger('click')
     await openPanel(wrapper)
 
-    expect((text.element as HTMLInputElement).value).toBe('cdr')
-    expect((direction.element as HTMLSelectElement).value).toBe('')
+    expect(value(text)).toBe('cdr')
+    expect(value(direction)).toBe('')
+    expect(value(from)).toBe('2026-10-11')
+    expect(value(to)).toBe('')
   })
 
   it('fills the fields from the applied filter and follows its changes', async () => {
@@ -252,8 +355,14 @@ describe('FeedFilter', () => {
     expect((kind.element as HTMLSelectElement).value).toBe('')
     expect((direction.element as HTMLSelectElement).value).toBe('')
 
+    await wrapper.setProps({ filter: { from: '2026-10-11', to: '2026-10-12' } })
+    expect(value(fields(wrapper).from)).toBe('2026-10-11')
+    expect(value(fields(wrapper).to)).toBe('2026-10-12')
+
     await wrapper.setProps({ filter: {} })
     expect((text.element as HTMLInputElement).value).toBe('')
+    expect(value(fields(wrapper).from)).toBe('')
+    expect(value(fields(wrapper).to)).toBe('')
   })
 
   it('keeps a draft while open when the applied filter is replaced by an equal one', async () => {

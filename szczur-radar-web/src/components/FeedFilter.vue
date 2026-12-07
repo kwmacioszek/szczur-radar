@@ -1,15 +1,17 @@
 <script setup lang="ts">
 // The feed filter (FR-011a): text in a target's quote, the target's kind and the author's stance on that same target,
-// under the button "Filtry" (ui-design.md, "Filtry"). `filter` is the applied one (from the address); the button says
-// how many of its keys are set ("Filtry: 2"). The fields are a draft until "Filtruj" or Enter; they follow `filter`
-// whenever it changes (back/forward, clearing) and are set to it again each time the panel opens.
+// and the range of days of publication (FR-035, "Od" and "Do", each optional), under the button "Filtry" (ui-design.md,
+// "Filtry"). `filter` is the applied one (from the address); the button says how many of its keys are set ("Filtry: 2",
+// the range counted once). The fields are a draft until "Filtruj" or Enter; they follow `filter` whenever it changes
+// (back/forward, clearing) and are set to it again each time the panel opens. A reversed range is never applied:
+// "Filtruj" leaves the panel open with the error on "Do" and the focus on it, until a day changes or the panel closes.
 // A disclosure, not a dialog: the panel stands in the document right after its button, Tab goes on into it. "Filtruj"
 // and "Wyczyść filtry" close it; Escape, "Zamknij filtry" and a click outside the form close it without applying the
 // draft. The focus goes back to the button (after a click outside only when it would be left nowhere, as in
 // NotificationMenu.vue).
-import { computed, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import { DIRECTIONS, type Direction, type PostFilter, TARGET_KINDS, type TargetKind } from '../api/posts'
-import { MAX_QUERY_LENGTH, activeFilterKeys, normalizeQuery, sameFilter } from '../feedFilter'
+import { MAX_QUERY_LENGTH, activeFilterKeys, dateRangeError, isDay, normalizeQuery, sameFilter } from '../feedFilter'
 import { label } from '../labels'
 import AppButton from './AppButton.vue'
 import FormField from './FormField.vue'
@@ -27,6 +29,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const root = useTemplateRef<HTMLFormElement>('root')
 const toggle = useTemplateRef<InstanceType<typeof AppButton>>('toggle')
+const toField = useTemplateRef<HTMLInputElement>('to-field')
 const id = useId()
 const panelId = `${id}-panel`
 const titleId = `${id}-title`
@@ -41,13 +44,27 @@ const text = ref('')
 /** '' = any. */
 const kind = ref<TargetKind | ''>('')
 const direction = ref<Direction | ''>('')
+/** Days `yyyy-MM-dd`; '' = no bound, as is a day the browser's field holds only in part (its value is then ''). */
+const from = ref('')
+const to = ref('')
+
+/** The error of "Do" after "Filtruj" with a reversed range; null without one. */
+const RANGE_ERROR = '„Do” nie może być wcześniej niż „Od”.'
+const rangeError = ref<string | null>(null)
 
 /** The fields show the applied filter. */
 function resetDraft(filter: PostFilter): void {
   text.value = filter.q ?? ''
   kind.value = filter.kind ?? ''
   direction.value = filter.direction ?? ''
+  from.value = filter.from ?? ''
+  to.value = filter.to ?? ''
 }
+
+// The error belongs to the pair it was found in: another day of either field takes it off.
+watch([from, to], () => {
+  rangeError.value = null
+})
 
 watch(
   () => props.filter,
@@ -68,13 +85,22 @@ function close(): void {
   focusToggle()
 }
 
-function submit(): void {
+async function submit(): Promise<void> {
+  if (dateRangeError(from.value || undefined, to.value || undefined) === 'reversed') {
+    rangeError.value = RANGE_ERROR
+    // Once "Do" is described by its error and marked invalid, so the focus announces both.
+    await nextTick()
+    toField.value?.focus()
+    return
+  }
   const q = normalizeQuery(text.value)
   text.value = q ?? ''
   const filter: PostFilter = {}
   if (q) filter.q = q
   if (kind.value) filter.kind = kind.value
   if (direction.value) filter.direction = direction.value
+  if (isDay(from.value)) filter.from = from.value
+  if (isDay(to.value)) filter.to = to.value
   close()
   emit('apply', filter)
 }
@@ -113,6 +139,8 @@ watch(
   (now, before) => {
     // Opening shows the applied filter, not a draft left by an earlier close.
     if (now && before === false) resetDraft(props.filter)
+    // Closing takes the error off with the draft it was about.
+    if (!now) rangeError.value = null
     listen(now)
   },
   { immediate: true },
@@ -161,6 +189,13 @@ defineExpose({ focusToggle, dismiss })
               <option value="">dowolne</option>
               <option v-for="value in DIRECTIONS" :key="value" :value="value">{{ label('direction', value) }}</option>
             </select>
+          </FormField>
+          <!-- The range of days in one row, "Od" then "Do"; the browser's own date field (ui-design.md, "Pola"). -->
+          <FormField v-slot="{ fieldProps }" label="Od">
+            <input v-bind="fieldProps" v-model="from" type="date" />
+          </FormField>
+          <FormField v-slot="{ fieldProps }" label="Do" :error="rangeError">
+            <input ref="to-field" v-bind="fieldProps" v-model="to" type="date" />
           </FormField>
         </div>
         <div class="actions">
@@ -213,7 +248,8 @@ defineExpose({ focusToggle, dismiss })
   padding: var(--space-4);
 }
 
-/* Two columns; the text field takes the whole row. The fields keep the global look of style.css. */
+/* Two columns: the text field takes the whole row, then kind and stance, then "Od" and "Do". The fields keep the global
+   look of style.css. */
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -232,7 +268,8 @@ defineExpose({ focusToggle, dismiss })
   margin-top: var(--space-4);
 }
 
-/* Below 900 px the button stands at the start of its own row and the panel below it takes the column's width. */
+/* Below 900 px the button stands at the start of its own row and the panel below it takes the column's width, each
+   field a row of its own. */
 @media (max-width: 899px) {
   .feed-filter {
     justify-content: flex-start;

@@ -36,6 +36,33 @@ describe('FilterChips', () => {
     for (const button of buttons.slice(0, 3)) expect(button.find('use').attributes('href')).toBe('#i-x')
   })
 
+  it('draws the range of days as one marker of its own text, after the others', () => {
+    const wrapper = mountChips({ to: '2026-10-12', from: '2026-10-11', direction: 'bullish', q: 'orlen' })
+    const buttons = wrapper.findAll('li > button')
+    expect(buttons.map((button) => button.text())).toEqual([
+      'Cel: orlen',
+      'Stanowisko: wzrostowo',
+      '11.10–12.10.2026',
+      'Wyczyść filtry',
+    ])
+    expect(buttons[2]!.attributes('aria-label')).toBe('Usuń filtr: 11.10–12.10.2026')
+    expect(buttons[2]!.find('use').attributes('href')).toBe('#i-x')
+  })
+
+  it('names one day, a range across the year and a range open at one end', () => {
+    const marker = (filter: PostFilter) => mountChips(filter).findAll('li > button')[0]!.attributes('aria-label')
+    expect(marker({ from: '2026-10-11', to: '2026-10-11' })).toBe('Usuń filtr: 11.10.2026')
+    expect(marker({ from: '2026-12-28', to: '2027-01-03' })).toBe('Usuń filtr: 28.12.2026–3.01.2027')
+    expect(marker({ from: '2026-10-11' })).toBe('Usuń filtr: Od 11.10.2026')
+    expect(marker({ to: '2026-10-12' })).toBe('Usuń filtr: Do 12.10.2026')
+  })
+
+  it('emits date for the range’s marker: one key for both its days', async () => {
+    const wrapper = mountChips({ q: 'orlen', from: '2026-10-11', to: '2026-10-12' })
+    await wrapper.find('button[aria-label="Usuń filtr: 11.10–12.10.2026"]').trigger('click')
+    expect(wrapper.emitted('remove')).toEqual([['date']])
+  })
+
   it('emits the key of the marker that is taken off, and clear for "Wyczyść filtry"', async () => {
     const wrapper = mountChips({ q: 'cdr', direction: 'bearish' })
     const [target, stance, clear] = wrapper.findAll('li > button')
