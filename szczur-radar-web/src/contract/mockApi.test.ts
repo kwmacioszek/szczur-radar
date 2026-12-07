@@ -206,12 +206,13 @@ const ROUTES: Route[] = [
     checks: [{ at: '$', refs: [{ file: 'missing-days.json', at: '$' }], enums: { '$.days[].sources[]': 'source' } }],
   },
   {
-    name: 'GET /api/admin/assessment-quality (QUALITY data, few, nolang and none)',
+    name: 'GET /api/admin/assessment-quality (QUALITY data, few, nolang, nochannel and none)',
     request: { method: 'GET', path: '/api/admin/assessment-quality' },
     fetch: async (api) => [
       await ok(api, 'GET', '/api/admin/assessment-quality'),
       await ok(await installMock({ QUALITY: 'few' }), 'GET', '/api/admin/assessment-quality'),
       await ok(await installMock({ QUALITY: 'nolang' }), 'GET', '/api/admin/assessment-quality'),
+      await ok(await installMock({ QUALITY: 'nochannel' }), 'GET', '/api/admin/assessment-quality'),
       await ok(await installMock({ QUALITY: 'none' }), 'GET', '/api/admin/assessment-quality'),
     ],
     checks: [
@@ -221,11 +222,13 @@ const ROUTES: Route[] = [
           { file: 'assessment-quality.json', at: '$' },
           { file: 'assessment-quality-few-attempts.json', at: '$' },
           { file: 'assessment-quality-language-unavailable.json', at: '$' },
+          { file: 'assessment-quality-channel-unavailable.json', at: '$' },
         ],
         enums: {
           '$.sources[].source': 'source',
           '$.sources[].status': 'qualityStatus',
           '$.sources[].language.status': 'qualityStatus',
+          '$.sources[].channel.status': 'qualityStatus',
           '$.sources[].classes[].failureClass': 'failureClass',
         },
       },
@@ -1010,14 +1013,16 @@ describe('the mock\'s suspended answers wait 60 s (fake clocks)', () => {
 // --- invariants of the mock's data -----------------------------------------------------------------------------
 
 describe('the mock\'s data is a state the API produces', () => {
-  it.each(['data', 'few', 'nolang'] as const)('QUALITY %s: each source\'s state follows AssessmentQuality.status from its counts', async (quality) => {
+  it.each(['data', 'few', 'nolang', 'nochannel'] as const)('QUALITY %s: each source\'s state follows AssessmentQuality.status from its counts', async (quality) => {
     const failureClasses: readonly string[] = rules.values.failureClass
     const body = (await ok(await installMock({ QUALITY: quality }), 'GET', '/api/admin/assessment-quality')) as {
       minAttempts: number
       minTheses: number
+      minTargets: number
       sources: { source: string; attempts: number; failed: number; thresholdPercent: number; status: string
         classes: { failureClass: string; count: number }[]
-        language: { theses: number; otherLanguage: number; thresholdPercent: number; status: string } | null }[]
+        language: { theses: number; otherLanguage: number; thresholdPercent: number; status: string } | null
+        channel: { targets: number; channelTargets: number; thresholdPercent: number; status: string } | null }[]
     }
     expect(body.sources.length).toBeGreaterThan(0)
     for (const source of body.sources) {
@@ -1031,16 +1036,27 @@ describe('the mock\'s data is a state the API produces', () => {
       expect(source.status, source.source).toBe(status)
       // the language measure: null only when the theses could not be read (QUALITY nolang), else the same rule
       // from its counts and minTheses (AssessmentQuality.languages)
-      const { language } = source
+      const { language, channel } = source
       if (quality === 'nolang') {
         expect(language, source.source).toBeNull()
+      } else {
+        expect(language, source.source).not.toBeNull()
+        expect(language!.otherLanguage, source.source).toBeLessThanOrEqual(language!.theses)
+        const languageStatus = language!.theses < body.minTheses ? 'not_enough_data'
+          : language!.otherLanguage * 100 > language!.thresholdPercent * language!.theses ? 'above_threshold' : 'ok'
+        expect(language!.status, `${source.source} language`).toBe(languageStatus)
+      }
+      // the channel measure: null only when the targets could not be read (QUALITY nochannel), else the same rule
+      // from its counts and minTargets (AssessmentQuality.channels)
+      if (quality === 'nochannel') {
+        expect(channel, source.source).toBeNull()
         continue
       }
-      expect(language, source.source).not.toBeNull()
-      expect(language!.otherLanguage, source.source).toBeLessThanOrEqual(language!.theses)
-      const languageStatus = language!.theses < body.minTheses ? 'not_enough_data'
-        : language!.otherLanguage * 100 > language!.thresholdPercent * language!.theses ? 'above_threshold' : 'ok'
-      expect(language!.status, `${source.source} language`).toBe(languageStatus)
+      expect(channel, source.source).not.toBeNull()
+      expect(channel!.channelTargets, source.source).toBeLessThanOrEqual(channel!.targets)
+      const channelStatus = channel!.targets < body.minTargets ? 'not_enough_data'
+        : channel!.channelTargets * 100 > channel!.thresholdPercent * channel!.targets ? 'above_threshold' : 'ok'
+      expect(channel!.status, `${source.source} channel`).toBe(channelStatus)
     }
   })
 

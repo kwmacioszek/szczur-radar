@@ -15,10 +15,11 @@ pipeline/            entry points — start here
   RunWatchdog              server only: stops a run of this instance without progress (PIPELINE_STALL_TIMEOUT)
   PipelineStallSettings    PIPELINE_STALL_TIMEOUT, read and validated when the server starts
   PipelineStallConfiguration  server only: the one PipelineStallSettings bean (watchdog, queue, deploy safety)
-  NightSummary             S-34: the night's summary of the cron's runs (a line per source, S-35's quality line and
-                           S-36's language line per source, each measure read apart, the admin runs' dead posts),
-                           read-only; composed for POST /internal/pipeline-runs/nightly-summary and raised as
-                           NIGHT_SUMMARY (+ one ASSESSMENT_QUALITY when a source crossed a threshold of either measure)
+  NightSummary             S-34: the night's summary of the cron's runs (a line per source, S-35's quality line,
+                           S-36's language line and S-60's channel line per source, each measure read apart, the
+                           admin runs' dead posts), read-only; composed for POST /internal/pipeline-runs/nightly-summary
+                           and raised as NIGHT_SUMMARY (+ one ASSESSMENT_QUALITY when a source crossed a threshold of
+                           any of the three measures)
   PipelineBusyException, PostDeadException, SourceNotConfiguredException
   api/     the HTTP entries (below)
   run/     the run model: PipelineRun (+ attentionReasons → needsAttention), AttentionReason, PipelineRunStep,
@@ -47,7 +48,7 @@ Every route starts runs only through `PipelineRunService`; none has its own star
 | Class | Route | Who |
 | --- | --- | --- |
 | `PipelineRunController` | `/api/admin/pipeline-runs/**`: start a range or chosen posts, list runs (pages of up to 100, newest first), one run `GET /{id}` (404 `not_found`), sources `GET /sources`, the days without data `GET /missing-days` → `{from, to, days: [{day, sources}]}` (`run/MissingDays`: the window D-15…D-2 of `ZONE` from the injected `Clock`; a day is covered for a configured source by a RANGE run `succeeded`/`partial` whose result for that source (`run/PipelineRunSource`) is `succeeded` — it gave a post; a failed or empty source covers nothing, though the run requested it — the cron's or an admin's (`run/PipelineRunRepository.findCoveringSince` / `findFirstCoveredFrom`); a source's window starts at its first covered day ever, so one never covered misses none; days ascending, `sources` in `Source` order; it starts nothing). A run (`RunView`) has its steps, counters, `scheduled` (requested by `SystemAccount.SCHEDULER`), `needsAttention` and `attentionReasons` (`run/AttentionReason` codes in the rule's order, e.g. `["dead_posts","skipped"]`, empty when it needs none; the SPA turns them into text in `src/runs.ts`), `interruptionCause`, `lastActivityAt`, `llmRetries`, `flexFallbacks`, `inFlight` (`RunRecorder.inFlight`, only for a running run, else 0), `sourcesFailed` / `sourcesEmpty` and `sourceResults` (each source's `run/PipelineRunSource` — `source`, `status`, `fetched`, `skipped`, `error`, `finishedAt` — in `Source` order; the list loads them with one `findByRunIdIn`; empty for a run that is not a range and before its first source ends) | admin session |
-| `InternalPipelineRunController` | `POST /internal/pipeline-runs/daily` (D-2…D-1 of `ZONE` from the injected `Clock`, every configured source, requester `SystemAccount.SCHEDULER`; 202 `[{id, kind}]`), `GET /internal/pipeline-runs/{id}` (status, `startedAt`, `finishedAt`, `lastActivityAt`, `interruptionCause`, the running `step` or `null`, `assessTotal` = the `assess` step's `items_in` or `null`, counters `fetched`, `skipped`, `newPosts`, `assessedOk`, `assessedFailed`, `processingErrors`, `dead`; 404 `not_found`) — the cron's heartbeat reads it; `POST /internal/pipeline-runs/nightly-summary` (S-34; body `{"runs": [<id>, …]}`, 1–10 ids, else 400 `invalid_request`; an unknown id 404 `not_found`) → 200 `{"text": …}`, the night's summary of those runs (`NightSummary`: the night's line with the range run's range and each run's status, a line per source with fetched/skipped (or `failed: …` / `empty`), new, leftovers, assessed, failed, dead and tokens, since S-35 a quality line per source with attempts in the 7-day window, since S-36 a language line per source with theses in it, the dead posts of the admin's runs since the previous night, `/admin`), raised at once as `AlertEvent.NIGHT_SUMMARY` for the range run's id (else the first) through `OperatorAlertQueue.raise(ObjectProvider, …)`, then, when a source crossed a threshold of either measure tonight (`Night.qualityAlert()`), one `AlertEvent.ASSESSMENT_QUALITY` for the same id with every crossing — the controller is built in an operator command's context too, which has no queue | the daily cron `pipeline-trigger`, token `PIPELINE_TRIGGER_TOKEN` only (`internal/`, `config/SecurityConfig`), never a session |
+| `InternalPipelineRunController` | `POST /internal/pipeline-runs/daily` (D-2…D-1 of `ZONE` from the injected `Clock`, every configured source, requester `SystemAccount.SCHEDULER`; 202 `[{id, kind}]`), `GET /internal/pipeline-runs/{id}` (status, `startedAt`, `finishedAt`, `lastActivityAt`, `interruptionCause`, the running `step` or `null`, `assessTotal` = the `assess` step's `items_in` or `null`, counters `fetched`, `skipped`, `newPosts`, `assessedOk`, `assessedFailed`, `processingErrors`, `dead`; 404 `not_found`) — the cron's heartbeat reads it; `POST /internal/pipeline-runs/nightly-summary` (S-34; body `{"runs": [<id>, …]}`, 1–10 ids, else 400 `invalid_request`; an unknown id 404 `not_found`) → 200 `{"text": …}`, the night's summary of those runs (`NightSummary`: the night's line with the range run's range and each run's status, a line per source with fetched/skipped (or `failed: …` / `empty`), new, leftovers, assessed, failed, dead and tokens, since S-35 a quality line per source with attempts in the 7-day window, since S-36 a language line per source with theses in it, since S-60 a channel line per source with targets in it, the dead posts of the admin's runs since the previous night, `/admin`), raised at once as `AlertEvent.NIGHT_SUMMARY` for the range run's id (else the first) through `OperatorAlertQueue.raise(ObjectProvider, …)`, then, when a source crossed a threshold of any measure tonight (`Night.qualityAlert()`), one `AlertEvent.ASSESSMENT_QUALITY` for the same id with every crossing — the controller is built in an operator command's context too, which has no queue | the daily cron `pipeline-trigger`, token `PIPELINE_TRIGGER_TOKEN` only (`internal/`, `config/SecurityConfig`), never a session |
 | `FreshnessController` | `GET /api/freshness` → `{sources: [{source, lastUpdatedAt}]}`, in `Source` order, only the sources with an update (`[]` before the first): for each source, `finished_at` of the RANGE run `succeeded`/`partial` with that source's result `succeeded` whose range reaches furthest, the latest of those (`run/PipelineRunRepository.findLastUpdates`, one query per source, the same rule as `findCoveringSince`; an admin's run over older days leaves the date, and a source that failed or gave no post keeps its own while another moves on) — the feed's label (FR-030, S-29); it reads no configuration; nothing else about runs | any session |
 | `DeploySafetyController` | `GET /api/deploy-safety` → `{safe, reason}`: `reason` (`DeploySafetyReason`) `pipeline_running` before `pipeline_queued` (both can exist: a retry runs, the range waits), `null` when safe (`run/PipelineRunRepository.existsLiveActive` decides it in one statement, then `existsRunning` the reason, over every active run: two statements would both miss a run leaving the queue between them). A dead run — queued or running without activity for `PIPELINE_STALL_TIMEOUT` (`COALESCE(last_activity_at, started_at, created_at)`, the database's clock), and no run ended within it (a queue that just ended a run is alive) — does not hold the deploy (safe when every active run is dead: no instance executes it, and the new instance's start-up recovery interrupts it anyway); it only reads, the next request to start runs interrupts them (`lost`, Rules); 503 `{status: unavailable}` without the database, as `/api/ready` — the CI deploy gate's question (S-14); nothing else about runs | anyone, no session (`PUBLIC_ROUTES`) |
 | `PipelineRunExceptionHandler` | the service's refusals for both run controllers: 409 `pipeline_busy`, 400 `post_dead`, 503 `source_not_configured` | — |
@@ -342,35 +343,54 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
   threshold not checked` below the minimum — and `languageCrossed(window, now, ZONE)` its crossings
   (`posts/LanguageCrossing`) by the same rule and the same night before; on any exception there one line
   `language 7d (<from>…<to>): unavailable (<the exception's class>)` in their place, an ERROR in the API log, no
-  language crossing, and the quality lines and their crossings untouched. The
+  language crossing, and the quality lines and their crossings untouched. After the language window, in a
+  third read-only transaction of its own (S-60, for the same reason), the channel window of the same days
+  (`channelWindow`: the targets of successful attempts with a model call, `AssessmentRepository.findModelTargets`,
+  each a violation when its `anchor.quote` names its post's channel `posts.channel` per
+  `text/AnchorText.namesChannel` — FR-011a's normalisation of both sides, then one leading `r/` or `/r/` off the
+  anchor, whole strings equal: `#gielda` and `r/stocks` are, `giełda` and `#gielda.` are not —, against
+  `Source.channelTargetThresholdPercent()`, at least 500 targets to be checked) gives a channel line per source
+  after **every** language line — `<source> channel 7d (<from>…<to>): channel as target X.X% of N targets;
+  threshold T%`, `; ABOVE THRESHOLD` above it, `N targets, fewer than 500, threshold not checked` below the
+  minimum — and `channelCrossed(window, now, ZONE)` its crossings (`posts/ChannelCrossing`) by the same rule and
+  the same night before; on any exception there one line `channel 7d (<from>…<to>): unavailable (<the
+  exception's class>)` in their place, an ERROR in the API log, no channel crossing, and the quality and
+  language lines and their crossings untouched. The
   controller raises `NIGHT_SUMMARY` for the range run's id (else the first) through
   `OperatorAlertQueue.raise(ObjectProvider, …)`, always, also with nothing dead, then, only when a source
-  crossed a threshold of either measure, **one** `ASSESSMENT_QUALITY` (priority 4) for the same id — a second one
+  crossed a threshold of any measure, **one** `ASSESSMENT_QUALITY` (priority 4) for the same id — a second one
   for the same event and run would be dropped by the queue's repeat window —, its detail `Night.qualityAlert()`:
   first per source whose failed attempts crossed `<source>: failed X.X% of N attempts in 7 days (<from>…<to>),
   above its threshold T% (the day before: Y.Y% of M attempts | M attempts, fewer than 100) (<classes>)`, then per
   source whose language crossed `<source>: other language X.X% of N theses in 7 days (<from>…<to>), above its
-  threshold T% (the day before: Y.Y% of M theses | M theses, fewer than 500)`, each group in `Source` order,
+  threshold T% (the day before: Y.Y% of M theses | M theses, fewer than 500)`, then per source whose channel
+  crossed `<source>: channel as target X.X% of N targets in 7 days (<from>…<to>), above its threshold T% (the
+  day before: Y.Y% of M targets | M targets, fewer than 500)`, each group in `Source` order,
   joined `; `, ending `; /admin` — another event than `NIGHT_SUMMARY`, so the queue's repeat window (per event
   and run) never drops it; and returns the text for the cron's log (the route's answer keeps its shape). The format is pinned by `NightSummaryTest`
   (production's night of 2026-11-11, the sources in `Source` order whatever order they come in, a run still
   running, a failed and an empty source, a source without a result, the admin runs' dead posts in `Source`
-  order, the quality lines and the language lines in each state, each measure's line `unavailable` next to the
-  other's lines, the `ASSESSMENT_QUALITY` detail with either measure and both, every source failing with the
-  longest error, every failure class and a language line above its threshold staying within ntfy's bytes),
+  order, the quality, language and channel lines in each state and in that order, each measure's line
+  `unavailable` next to the others' lines, the `ASSESSMENT_QUALITY` detail with each measure alone, both of S-36
+  and all three, every source failing with the longest error, every failure class and a language and a channel
+  line above its threshold staying within ntfy's bytes),
   the queries by `NightSummaryIT` on
   Postgres (two sources with a retry and a range still running, the first night counting the admin's dead
-  posts from the beginning and not those of a later run, the quality lines from seeded attempts and the language
-  lines from seeded theses, each with one source crossing and the other above two nights in a row, an unknown run
+  posts from the beginning and not those of a later run, the quality lines from seeded attempts, the language
+  lines from seeded theses and the channel lines from seeded targets, each with one source crossing and the
+  other above two nights in a row, an unknown run
   and a repeated id, no id refused),
   the window and its rule by `posts/AssessmentQualityTest` / `AssessmentQualityIT`, and the route by
-  `api/InternalPipelineRunIT` (returned and raised for the range run, with a quality and a language line — the
-  cron's file `nightly-summary.json` —, `ASSESSMENT_QUALITY` once after it for a crossing of the failed attempts,
-  of the language alone and of both, never without one, the summary still raised with the line `unavailable`
-  when the quality window throws, and with its quality lines, the line `language 7d … unavailable` and the failed
-  attempts' alarm when the theses' query throws — a spied `AssessmentRepository` —, 400, 404) and
-  `InternalPipelineRunWithoutTokenIT` (401). Runbook (what to do after `ASSESSMENT_QUALITY`, changing a
-  threshold): `context/deployment/deploy-plan.md`, sections S-35 and S-36.
+  `api/InternalPipelineRunIT` (returned and raised for the range run, with a quality, a language and a channel
+  line — the cron's file `nightly-summary.json` —, `ASSESSMENT_QUALITY` once after it for a crossing of the
+  failed attempts, of the language alone, of the channel alone and of the first two, never without one, the
+  summary still raised with the line `unavailable` when the quality window throws, with its quality lines, the
+  line `language 7d … unavailable` and the failed attempts' alarm when the theses' query throws, and with its
+  quality and language lines, the line `channel 7d … unavailable` and the language's alarm when the targets'
+  query throws — a spied `AssessmentRepository` —, 400, 404), `InternalPipelineRunWithoutTokenIT` (401) and
+  `scenario/PrEnvScenariosIT` (the night's scenario: each source's quality, language and channel line in that
+  order, the channel's below its minimum). Runbook (what to do after `ASSESSMENT_QUALITY`, changing a
+  threshold): `context/deployment/deploy-plan.md`, sections S-35, S-36 and S-60.
 - **Operator alerts of the error paths (S-18).** Each path that ended in an ERROR line nothing else reported
   now also raises an `alerts/AlertEvent` through `OperatorAlertQueue.raise(event, runId, detail)`; the
   ERROR line stays:
@@ -386,7 +406,7 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
   | `ConcurrentAssessmentDispatcher`: `RunRecorder.count` failed for results of one `dispatch` (audit A5) | `RUN_COUNTERS_LOST`, once after every post has finished, with ERROR `N post result(s) of run <id> could not be added to its counters (D dead, E technical error(s)); its counters are understated and needsAttention may be false` | the run |
 
   Two events are no error path and not in this table: `NIGHT_SUMMARY` (S-34) and `ASSESSMENT_QUALITY` (S-35,
-  since S-36 with both measures), both raised by the night's summary route (above).
+  since S-36 with both measures, since S-60 with the three), both raised by the night's summary route (above).
 
   The detail says what failed, the run, the exception's class (never its message: a database exception
   may carry SQL and values) and what happens next, e.g. that the next start request cleans up after

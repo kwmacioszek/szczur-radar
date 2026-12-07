@@ -57,7 +57,7 @@ describe('AdminRunsView', () => {
     vi.mocked(fetchMissingDays).mockReset().mockResolvedValue({ from: '2026-10-09', to: '2026-10-22', days: [] })
     vi.mocked(fetchAssessmentQuality)
       .mockReset()
-      .mockResolvedValue({ from: '2026-10-16', to: '2026-10-22', windowDays: 7, minAttempts: 100, minTheses: 500, sources: [] })
+      .mockResolvedValue({ from: '2026-10-16', to: '2026-10-22', windowDays: 7, minAttempts: 100, minTheses: 500, minTargets: 500, sources: [] })
     vi.mocked(startRange).mockReset()
     vi.mocked(retryPosts).mockReset()
     vi.mocked(restorePosts).mockReset()

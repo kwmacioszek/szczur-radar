@@ -34,6 +34,8 @@ import pl.szczurradar.api.pipeline.run.RunStatus;
 import pl.szczurradar.api.pipeline.run.SourceFetchStatus;
 import pl.szczurradar.api.posts.AssessmentQuality;
 import pl.szczurradar.api.posts.AssessmentRepository;
+import pl.szczurradar.api.posts.ChannelCrossing;
+import pl.szczurradar.api.posts.ChannelWindow;
 import pl.szczurradar.api.posts.LanguageCrossing;
 import pl.szczurradar.api.posts.LanguageWindow;
 import pl.szczurradar.api.posts.PostRepository;
@@ -41,6 +43,7 @@ import pl.szczurradar.api.posts.QualityCrossing;
 import pl.szczurradar.api.posts.QualityStatus;
 import pl.szczurradar.api.posts.QualityWindow;
 import pl.szczurradar.api.posts.SourceAssessmentTotals;
+import pl.szczurradar.api.posts.SourceChannel;
 import pl.szczurradar.api.posts.SourceCount;
 import pl.szczurradar.api.posts.SourceLanguage;
 import pl.szczurradar.api.posts.SourceQuality;
@@ -51,9 +54,9 @@ import pl.szczurradar.api.sources.Source;
  * of text the daily cron asks for after its runs ({@code POST /internal/pipeline-runs/nightly-summary},
  * raised as {@code AlertEvent.NIGHT_SUMMARY}, also with nothing dead). It only reads, in one read-only
  * transaction on one snapshot ({@code REPEATABLE READ}), so the counters of a run still running agree; the
- * quality window (S-35) and then the language window (S-36) are read before it, each in a read-only
- * transaction of its own, so a failure of one costs only its own lines, never the other's or the summary
- * (below).
+ * quality window (S-35), the language window (S-36) and then the channel window (S-60) are read before it, each
+ * in a read-only transaction of its own, so a failure of one costs only its own lines, never the others' or the
+ * summary (below).
  *
  * <pre>
  * Night 2026-11-11 (range 2026-11-09…2026-11-10): retry partial, range partial; errors 0, skipped 0
@@ -63,6 +66,8 @@ import pl.szczurradar.api.sources.Source;
  * reddit quality 7d (2026-11-05…2026-11-11): failed 16.9% of 598 attempts (schema_violation 7.7%, fabricated_evidence 7.7%, domain_invariant_violation 1.5%); threshold 25%
  * wykop language 7d (2026-11-05…2026-11-11): other language 0.3% of 3476 theses; threshold 2%
  * reddit language 7d (2026-11-05…2026-11-11): other language 16.1% of 2857 theses; threshold 30%
+ * wykop channel 7d (2026-11-05…2026-11-11): channel as target 0.2% of 3636 targets; threshold 1%
+ * reddit channel 7d (2026-11-05…2026-11-11): channel as target 0.6% of 2435 targets; threshold 2%
  * Dead in admin runs since the previous night: none
  * /admin
  * </pre>
@@ -106,6 +111,16 @@ import pl.szczurradar.api.sources.Source;
  *       {@code ASSESSMENT_QUALITY} as the failed attempts' (one event a night). When the theses cannot be read,
  *       one line {@code language 7d (<from>…<to>): unavailable (<the exception's class>)} stands for them,
  *       nothing crossed; the quality lines stay as they are.
+ *   <li><b>A source's channel line</b> (S-60), after every language line, in {@link Source} order, for every
+ *       source with a target in the channel window of the night's date ({@link AssessmentQuality#channelWindow}:
+ *       the same days, the targets of successful attempts with a model call): the share of targets whose anchor
+ *       names their post's channel ({@code text/AnchorText#namesChannel}: the channel's tags are never a target,
+ *       contract-v2.md §6.4), their number and the source's threshold, with {@code ; ABOVE THRESHOLD} when the
+ *       share is above it; with fewer than {@value AssessmentQuality#MIN_TARGETS} targets only their number and
+ *       {@code threshold not checked}. The sources that crossed tonight ({@link AssessmentQuality#channelCrossed})
+ *       are {@link Night#channelCrossed()}, in the same {@code ASSESSMENT_QUALITY} as the other two measures'. When
+ *       the targets cannot be read, one line {@code channel 7d (<from>…<to>): unavailable (<the exception's
+ *       class>)} stands for them, nothing crossed; the quality and language lines stay as they are.
  *   <li><b>Dead in admin runs since the previous night:</b> always, {@code none} included — the dead posts
  *       whose latest assessment belongs to a run that is not the cron's ({@link PipelineRun#scheduled()}),
  *       created after the last cron run before this night's earliest run (from the beginning of the data
@@ -117,7 +132,8 @@ import pl.szczurradar.api.sources.Source;
  * </ul>
  *
  * <p>The text stays within ntfy's {@value #MAX_BYTES} bytes of a message by construction: one line per
- * source, one of its quality and one of its language, a handful of sources, and a source's error cut;
+ * source, one of its quality, one of its language and one of its channel, a handful of sources, and a source's
+ * error cut;
  * {@code NtfyAlerts} cuts the body anyway.
  */
 @Component
@@ -147,8 +163,8 @@ public class NightSummary {
 	private final TransactionTemplate snapshot;
 
 	/**
-	 * The read-only transaction of a measure, apart from the snapshot: the quality window and the language window
-	 * each run in one of their own, so a failed query of one does not abort the other's.
+	 * The read-only transaction of a measure, apart from the snapshot: the quality, language and channel windows
+	 * each run in one of their own, so a failed query of one does not abort the others'.
 	 */
 	private final TransactionTemplate measureRead;
 
@@ -170,9 +186,9 @@ public class NightSummary {
 
 	/**
 	 * The night of {@code runIds} (a repeated id counts once); empty when one of them is no run. The quality
-	 * window is read first, then the language window, each in its own transaction: when one fails, the night has
-	 * the line {@code unavailable} in its place ({@link Night#qualityUnavailable()},
-	 * {@link Night#languageUnavailable()}) and is still returned.
+	 * window is read first, then the language window, then the channel window, each in its own transaction: when
+	 * one fails, the night has the line {@code unavailable} in its place ({@link Night#qualityUnavailable()},
+	 * {@link Night#languageUnavailable()}, {@link Night#channelUnavailable()}) and is still returned.
 	 *
 	 * @throws IllegalArgumentException when {@code runIds} is empty: a night has at least one run
 	 */
@@ -184,7 +200,9 @@ public class NightSummary {
 		LocalDate date = LocalDate.ofInstant(now, PipelineRunService.ZONE);
 		NightQuality nightQuality = quality(date, now);
 		NightLanguage nightLanguage = language(date, now);
-		return Objects.requireNonNull(snapshot.execute(status -> night(runIds, date, nightQuality, nightLanguage)));
+		NightChannel nightChannel = channel(date, now);
+		return Objects.requireNonNull(
+				snapshot.execute(status -> night(runIds, date, nightQuality, nightLanguage, nightChannel)));
 	}
 
 	/**
@@ -235,9 +253,33 @@ public class NightSummary {
 	private record NightLanguage(LanguageWindow window, List<LanguageCrossing> crossed, @Nullable String unavailable) {
 	}
 
-	/** The night inside the snapshot; {@code date} and both measures were read before it. */
+	/**
+	 * The channel window of the night's date and the sources that crossed their threshold tonight (S-60), as
+	 * {@link #quality}: on any exception an empty window of the same days, nothing crossed, and the exception's
+	 * class — only the channel lines are lost.
+	 */
+	private NightChannel channel(LocalDate date, Instant now) {
+		try {
+			return Objects.requireNonNull(measureRead.execute(status -> {
+				ChannelWindow window = quality.channelWindow(date, PipelineRunService.ZONE);
+				return new NightChannel(window, quality.channelCrossed(window, now, PipelineRunService.ZONE), null);
+			}));
+		}
+		catch (RuntimeException ex) {
+			log.error("The channel window of the night {} could not be read; the night's summary goes without it",
+					date, ex);
+			return new NightChannel(new ChannelWindow(AssessmentQuality.windowFrom(date), date, List.of()), List.of(),
+					ex.getClass().getSimpleName());
+		}
+	}
+
+	/** The channel part of a night: its window, the sources that crossed, or why it is unavailable. */
+	private record NightChannel(ChannelWindow window, List<ChannelCrossing> crossed, @Nullable String unavailable) {
+	}
+
+	/** The night inside the snapshot; {@code date} and the three measures were read before it. */
 	private Optional<Night> night(Collection<UUID> runIds, LocalDate date, NightQuality nightQuality,
-			NightLanguage nightLanguage) {
+			NightLanguage nightLanguage, NightChannel nightChannel) {
 		List<UUID> ids = List.copyOf(new LinkedHashSet<>(runIds));
 		List<PipelineRun> found = new ArrayList<>(runs.findAllById(ids));
 		if (found.size() != ids.size()) {
@@ -286,7 +328,7 @@ public class NightSummary {
 				found.stream().mapToInt(PipelineRun::getProcessingErrors).sum(),
 				found.stream().mapToInt(PipelineRun::getSkipped).sum(), lines, deadInAdminRuns, nightQuality.window(),
 				nightQuality.crossed(), nightQuality.unavailable(), nightLanguage.window(), nightLanguage.crossed(),
-				nightLanguage.unavailable()));
+				nightLanguage.unavailable(), nightChannel.window(), nightChannel.crossed(), nightChannel.unavailable()));
 	}
 
 	private static @Nullable PipelineRun first(List<PipelineRun> runs, RunKind kind) {
@@ -319,11 +361,18 @@ public class NightSummary {
 	 *     tonight, in {@link Source} order; empty when none
 	 * @param languageUnavailable the class of the exception the language window could not be read with, which
 	 *     makes the language one line {@code unavailable}; {@code null} when it was read
+	 * @param channel the channel window of {@code date} (S-60), a line per source in it; without sources when
+	 *     {@code channelUnavailable}
+	 * @param channelCrossed the sources whose share of targets naming their post's channel crossed their threshold
+	 *     tonight, in {@link Source} order; empty when none
+	 * @param channelUnavailable the class of the exception the channel window could not be read with, which makes
+	 *     the channel one line {@code unavailable}; {@code null} when it was read
 	 */
 	public record Night(LocalDate date, @Nullable LocalDate rangeFrom, @Nullable LocalDate rangeTo, List<Run> runs,
 			int processingErrors, int skipped, List<SourceLine> sources, Map<Source, Long> deadInAdminRuns,
 			QualityWindow quality, List<QualityCrossing> crossed, @Nullable String qualityUnavailable,
-			LanguageWindow language, List<LanguageCrossing> languageCrossed, @Nullable String languageUnavailable) {
+			LanguageWindow language, List<LanguageCrossing> languageCrossed, @Nullable String languageUnavailable,
+			ChannelWindow channel, List<ChannelCrossing> channelCrossed, @Nullable String channelUnavailable) {
 
 		public Night {
 			if (qualityUnavailable != null && (!quality.sources().isEmpty() || !crossed.isEmpty())) {
@@ -332,9 +381,13 @@ public class NightSummary {
 			if (languageUnavailable != null && (!language.sources().isEmpty() || !languageCrossed.isEmpty())) {
 				throw new IllegalArgumentException("An unavailable language window has no source and nothing crossed");
 			}
+			if (channelUnavailable != null && (!channel.sources().isEmpty() || !channelCrossed.isEmpty())) {
+				throw new IllegalArgumentException("An unavailable channel window has no source and nothing crossed");
+			}
 			runs = List.copyOf(runs);
 			crossed = List.copyOf(crossed);
 			languageCrossed = List.copyOf(languageCrossed);
+			channelCrossed = List.copyOf(channelCrossed);
 			sources = sources.stream().sorted(Comparator.comparing(SourceLine::source)).toList();
 			Map<Source, Long> ordered = new EnumMap<>(Source.class);
 			ordered.putAll(deadInAdminRuns);
@@ -379,6 +432,12 @@ public class NightSummary {
 			for (SourceLanguage source : language.sources()) {
 				text.append('\n').append(languageLine(source, language));
 			}
+			if (channelUnavailable != null) {
+				text.append('\n').append(unavailableLine("channel", channel.from(), channel.to(), channelUnavailable));
+			}
+			for (SourceChannel source : channel.sources()) {
+				text.append('\n').append(channelLine(source, channel));
+			}
 			text.append("\nDead in admin runs since the previous night: ");
 			Map<Source, Long> dead = new EnumMap<>(Source.class);
 			dead.putAll(deadInAdminRuns);
@@ -395,23 +454,25 @@ public class NightSummary {
 		}
 
 		/**
-		 * The detail of {@code AlertEvent.ASSESSMENT_QUALITY}; empty when no source crossed a threshold of either
+		 * The detail of {@code AlertEvent.ASSESSMENT_QUALITY}; empty when no source crossed a threshold of any
 		 * measure tonight. First per source whose share of failed attempts crossed: its share tonight with the
 		 * window, its threshold, what the night before saw and its classes; then per source whose share of theses
-		 * in another language crossed (S-36): its share with the window, its threshold and what the night before
-		 * saw; each group in {@link Source} order, the parts joined with {@code ; }, the last part {@code /admin}:
+		 * in another language crossed (S-36), then per source whose share of targets naming their post's channel
+		 * crossed (S-60): its share with the window, its threshold and what the night before saw; each group in
+		 * {@link Source} order, the parts joined with {@code ; }, the last part {@code /admin}:
 		 *
 		 * <pre>
-		 * wykop: failed 9.1% of 110 attempts in 7 days (2026-11-02…2026-11-08), above its threshold 5% (the day before: 0.0% of 100 attempts) (fabricated_evidence 9.1%); reddit: other language 31.0% of 600 theses in 7 days (2026-11-02…2026-11-08), above its threshold 30% (the day before: 498 theses, fewer than 500); /admin
+		 * wykop: failed 9.1% of 110 attempts in 7 days (2026-11-02…2026-11-08), above its threshold 5% (the day before: 0.0% of 100 attempts) (fabricated_evidence 9.1%); reddit: other language 31.0% of 600 theses in 7 days (2026-11-02…2026-11-08), above its threshold 30% (the day before: 498 theses, fewer than 500); wykop: channel as target 1.2% of 600 targets in 7 days (2026-11-02…2026-11-08), above its threshold 1% (the day before: 0.5% of 580 targets); /admin
 		 * </pre>
 		 */
 		public Optional<String> qualityAlert() {
-			if (crossed.isEmpty() && languageCrossed.isEmpty()) {
+			if (crossed.isEmpty() && languageCrossed.isEmpty() && channelCrossed.isEmpty()) {
 				return Optional.empty();
 			}
-			List<String> parts = new ArrayList<>(crossed.size() + languageCrossed.size() + 1);
+			List<String> parts = new ArrayList<>(crossed.size() + languageCrossed.size() + channelCrossed.size() + 1);
 			crossed.forEach(crossing -> parts.add(crossingText(crossing, quality)));
 			languageCrossed.forEach(crossing -> parts.add(languageCrossingText(crossing, language)));
+			channelCrossed.forEach(crossing -> parts.add(channelCrossingText(crossing, channel)));
 			parts.add("/admin");
 			return Optional.of(String.join("; ", parts));
 		}
@@ -476,6 +537,60 @@ public class NightSummary {
 			line.append("; ABOVE THRESHOLD");
 		}
 		return line.toString();
+	}
+
+	/** A source's line of the channel window; see the class. */
+	static String channelLine(SourceChannel source, ChannelWindow window) {
+		StringBuilder line = new StringBuilder(source.source().value()).append(' ')
+			.append(measureHead("channel", window.from(), window.to()));
+		if (source.status() == QualityStatus.NOT_ENOUGH_DATA) {
+			return line.append(source.targets())
+				.append(" targets, fewer than ")
+				.append(AssessmentQuality.MIN_TARGETS)
+				.append(", threshold not checked")
+				.toString();
+		}
+		line.append("channel as target ")
+			.append(AssessmentQuality.percent(source.channelTargets(), source.targets()))
+			.append(" of ")
+			.append(source.targets())
+			.append(" targets; threshold ")
+			.append(source.thresholdPercent())
+			.append('%');
+		if (source.status() == QualityStatus.ABOVE_THRESHOLD) {
+			line.append("; ABOVE THRESHOLD");
+		}
+		return line.toString();
+	}
+
+	/** One source of {@link Night#qualityAlert()} whose share of targets naming their post's channel crossed. */
+	private static String channelCrossingText(ChannelCrossing crossing, ChannelWindow window) {
+		SourceChannel tonight = crossing.tonight();
+		SourceChannel before = crossing.before();
+		StringBuilder text = new StringBuilder(tonight.source().value()).append(": channel as target ")
+			.append(AssessmentQuality.percent(tonight.channelTargets(), tonight.targets()))
+			.append(" of ")
+			.append(tonight.targets())
+			.append(" targets in ")
+			.append(AssessmentQuality.WINDOW_DAYS)
+			.append(" days (")
+			.append(window.from())
+			.append('…')
+			.append(window.to())
+			.append("), above its threshold ")
+			.append(tonight.thresholdPercent())
+			.append("% (the day before: ");
+		long targetsBefore = before == null ? 0 : before.targets();
+		if (before == null || before.status() == QualityStatus.NOT_ENOUGH_DATA) {
+			text.append(targetsBefore).append(" targets, fewer than ").append(AssessmentQuality.MIN_TARGETS);
+		}
+		else {
+			text.append(AssessmentQuality.percent(before.channelTargets(), before.targets()))
+				.append(" of ")
+				.append(before.targets())
+				.append(" targets");
+		}
+		return text.append(')').toString();
 	}
 
 	/** One source of {@link Night#qualityAlert()} whose share of theses in another language crossed. */

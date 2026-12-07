@@ -8,6 +8,7 @@ import { type QualityWindow, fetchAssessmentQuality } from '../../api/quality'
 import { resetSession } from '../../auth/session'
 import {
   sampleAssessmentQuality,
+  sampleAssessmentQualityChannelUnavailable,
   sampleAssessmentQualityFewAttempts,
   sampleAssessmentQualityLanguageUnavailable,
 } from '../../contract/samples'
@@ -50,7 +51,7 @@ describe('AdminQualityView', () => {
     vi.mocked(fetchMissingDays).mockReset().mockResolvedValue({ from: '2026-10-09', to: '2026-10-22', days: [] })
     vi.mocked(fetchAssessmentQuality)
       .mockReset()
-      .mockResolvedValue({ from: '2026-10-16', to: '2026-10-22', windowDays: 7, minAttempts: 100, minTheses: 500, sources: [] })
+      .mockResolvedValue({ from: '2026-10-16', to: '2026-10-22', windowDays: 7, minAttempts: 100, minTheses: 500, minTargets: 500, sources: [] })
     // The router scrolls to the top on a path change (router/scroll.ts); jsdom does not implement scrolling.
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   })
@@ -157,7 +158,7 @@ describe('AdminQualityView', () => {
     }
 
     /** A measure as its card shows it: name, value, counts, state, the bar's name and fill. */
-    function measure(card: ReturnType<typeof cards>[number], kind: 'failed' | 'language') {
+    function measure(card: ReturnType<typeof cards>[number], kind: 'failed' | 'language' | 'channel') {
       const shown = card.find(`.quality-${kind}`)
       const meter = shown.find('.meter')
       return {
@@ -186,6 +187,23 @@ describe('AdminQualityView', () => {
       expect(cards(wrapper)[1]!.find('.source-status use').attributes('href')).toBe('#i-circle-alert')
       expect(cards(wrapper)[0]!.find('.source-status use').exists()).toBe(false)
       expect(section(wrapper).attributes('aria-busy')).toBeUndefined()
+    })
+
+    it('puts a source above its threshold when only its channel measure is', async () => {
+      const wykop = sampleAssessmentQuality.sources[0]!
+      vi.mocked(fetchAssessmentQuality).mockResolvedValue({
+        ...sampleAssessmentQuality,
+        sources: [{ ...wykop, channel: { targets: 520, channelTargets: 20, thresholdPercent: 1, status: 'above_threshold' } }],
+      })
+      const wrapper = await mountAdmin()
+      const card = cards(wrapper)[0]!
+      expect([measure(card, 'failed').status, measure(card, 'language').status]).toEqual([
+        ['w normie', 'success'],
+        ['w normie', 'success'],
+      ])
+      expect(measure(card, 'channel')).toMatchObject({ value: '3,8%', counts: '20 z 520 celów · próg 1%', status: ['ponad progiem', 'destructive'] })
+      expect([card.find('.source-status').text(), card.find('.source-status').attributes('data-tone')]).toEqual(['ponad progiem', 'destructive'])
+      expect(card.attributes('data-status')).toBe('above_threshold')
     })
 
     it('shows each measure with its value, counts, threshold, state in words and a bar named by the same text', async () => {
@@ -221,6 +239,26 @@ describe('AdminQualityView', () => {
         status: ['ponad progiem', 'destructive'],
         bar: ['img', 'Tezy w innym języku niż post: 30,1%, 151 z 501 tez · próg 30%', 'width: 67%;'],
       })
+      expect(measure(wykop!, 'channel')).toEqual({
+        name: 'Kanał jako cel',
+        value: '1,0%',
+        counts: '5 z 500 celów · próg 1%',
+        status: ['w normie', 'success'],
+        bar: ['img', 'Kanał jako cel: 1,0%, 5 z 500 celów · próg 1%', 'width: 66.7%;'],
+      })
+      expect(measure(reddit!, 'channel')).toEqual({
+        name: 'Kanał jako cel',
+        value: '10,2%',
+        counts: '51 z 501 celów · próg 2%',
+        status: ['ponad progiem', 'destructive'],
+        // 10.2% on a scale of 1.5 × 2%: past the bar's end.
+        bar: ['img', 'Kanał jako cel: 10,2%, 51 z 501 celów · próg 2%', 'width: 100%;'],
+      })
+      expect(cards(wrapper).map((card) => card.findAll('.measure').map((shown) => shown.find('.measure-name').text()))).toEqual([
+        ['Nieudane próby oceny', 'Tezy w innym języku niż post', 'Kanał jako cel'],
+        ['Nieudane próby oceny', 'Tezy w innym języku niż post', 'Kanał jako cel'],
+      ])
+      expect(reddit!.find('.quality-channel').classes()).toContain('measure-over')
       expect(reddit!.find('.quality-failed').classes()).toContain('measure-over')
       expect(wykop!.find('.quality-failed').classes()).not.toContain('measure-over')
     })
@@ -243,11 +281,19 @@ describe('AdminQualityView', () => {
       ])
     })
 
-    it('names both minimums and the threshold mark in the note under the cards', async () => {
+    it('names the three minimums and the threshold mark in the note under the cards', async () => {
       vi.mocked(fetchAssessmentQuality).mockResolvedValue(sampleAssessmentQuality)
       const wrapper = await mountAdmin()
       expect(section(wrapper).find('.quality-note').text().replace(/\s+/g, ' ')).toBe(
-        'Próg jest sprawdzany od 100 prób i od 500 tez. Kreska na pasku to próg.',
+        'Próg jest sprawdzany od 100 prób, od 500 tez i od 500 celów. Kreska na pasku to próg.',
+      )
+    })
+
+    it('takes the minimums of the note from the answer, not from a copy', async () => {
+      vi.mocked(fetchAssessmentQuality).mockResolvedValue({ ...sampleAssessmentQuality, minAttempts: 1, minTheses: 2, minTargets: 1 })
+      const wrapper = await mountAdmin()
+      expect(section(wrapper).find('.quality-note').text().replace(/\s+/g, ' ')).toBe(
+        'Próg jest sprawdzany od 1 próby, od 2 tez i od 1 celu. Kreska na pasku to próg.',
       )
     })
 
@@ -257,7 +303,15 @@ describe('AdminQualityView', () => {
       const [wykop, reddit] = cards(wrapper)
       expect(measure(wykop!, 'failed')).toMatchObject({ value: '0,0%', counts: '0 z 46 prób · próg 5%', status: ['za mało danych', 'neutral'] })
       expect(measure(wykop!, 'language')).toMatchObject({ value: '2,2%', counts: '1 z 46 tez · próg 2%', status: ['za mało danych', 'neutral'] })
+      expect(measure(wykop!, 'channel')).toMatchObject({ value: '2,2%', counts: '1 z 46 celów · próg 1%', status: ['za mało danych', 'neutral'] })
       expect(measure(reddit!, 'failed')).toMatchObject({ value: '33,3%', counts: '1 z 3 prób · próg 25%' })
+      expect(measure(reddit!, 'channel')).toEqual({
+        name: 'Kanał jako cel',
+        value: '–',
+        counts: '0 celów · próg 2%',
+        status: ['za mało danych', 'neutral'],
+        bar: ['img', 'Kanał jako cel: 0 celów · próg 2%', 'width: 0%;'],
+      })
       expect(measure(reddit!, 'language')).toEqual({
         name: 'Tezy w innym języku niż post',
         value: '–',
@@ -280,8 +334,26 @@ describe('AdminQualityView', () => {
       ])
       expect(cards(wrapper).map((card) => card.find('.quality-language .status-badge').exists())).toEqual([false, false])
       expect(cards(wrapper).map((card) => card.find('.quality-language .meter').exists())).toEqual([false, false])
-      expect(cards(wrapper).map((card) => card.findAll('.meter'))).toHaveLength(2)
+      expect(cards(wrapper).map((card) => card.findAll('.meter').length)).toEqual([2, 2])
       expect(cards(wrapper).map((card) => measure(card, 'failed').counts)).toEqual(['3 z 123 prób · próg 5%', '0 z 2 prób · próg 25%'])
+      expect(cards(wrapper).map((card) => measure(card, 'channel').counts)).toEqual(['0 z 120 celów · próg 1%', '0 celów · próg 2%'])
+      expect(cards(wrapper).map((card) => card.find('.source-status').text())).toEqual(['w normie', 'za mało danych'])
+    })
+
+    it('says the targets could not be counted, without a state or a bar, after the other two measures', async () => {
+      vi.mocked(fetchAssessmentQuality).mockResolvedValue(sampleAssessmentQualityChannelUnavailable)
+      const wrapper = await mountAdmin()
+      expect(cards(wrapper).map((card) => card.find('.quality-channel').text())).toEqual([
+        'Kanał jako cel: nie udało się policzyć',
+        'Kanał jako cel: nie udało się policzyć',
+      ])
+      expect(cards(wrapper).map((card) => card.find('.quality-channel .status-badge').exists())).toEqual([false, false])
+      expect(cards(wrapper).map((card) => card.find('.quality-channel .meter').exists())).toEqual([false, false])
+      expect(cards(wrapper).map((card) => card.findAll('.measure').map((shown) => shown.classes().find((name) => name.startsWith('quality-'))))).toEqual([
+        ['quality-failed', 'quality-language', 'quality-channel'],
+        ['quality-failed', 'quality-language', 'quality-channel'],
+      ])
+      expect(cards(wrapper).map((card) => measure(card, 'language').counts)).toEqual(['0 z 600 tez · próg 2%', '0 tez · próg 30%'])
       expect(cards(wrapper).map((card) => card.find('.source-status').text())).toEqual(['w normie', 'za mało danych'])
     })
 
@@ -345,10 +417,13 @@ describe('AdminQualityView', () => {
           language: card.find('.quality-language .meter').exists()
             ? card.find('.quality-language .meter').attributes('aria-label')
             : card.find('.quality-language').text(),
+          channel: card.find('.quality-channel .meter').exists()
+            ? card.find('.quality-channel .meter').attributes('aria-label')
+            : card.find('.quality-channel').text(),
         }))
       }
 
-      it('data: both sources, Reddit above both thresholds', async () => {
+      it('data: both sources, Reddit above two thresholds', async () => {
         const wrapper = await fromMock('data')
         expect(section(wrapper).find('.quality-window').text()).toBe('14.10.2026 – 20.10.2026')
         expect(summary(wrapper)).toEqual([
@@ -357,25 +432,28 @@ describe('AdminQualityView', () => {
             badge: 'w normie',
             failed: 'Nieudane próby oceny: 2,6%, 82 z 3134 prób · próg 5%',
             language: 'Tezy w innym języku niż post: 0,3%, 11 z 3476 tez · próg 2%',
+            channel: 'Kanał jako cel: 0,1%, 4 z 4100 celów · próg 1%',
           },
           {
             source: 'Reddit',
             badge: 'ponad progiem',
             failed: 'Nieudane próby oceny: 27,4%, 164 z 598 prób · próg 25%',
             language: 'Tezy w innym języku niż post: 31,0%, 886 z 2857 tez · próg 30%',
+            channel: 'Kanał jako cel: 0,5%, 11 z 2400 celów · próg 2%',
           },
         ])
       })
 
-      it('few: Reddit below both minimums, neither threshold checked', async () => {
+      it('few: Reddit below the three minimums, no threshold checked', async () => {
         const wrapper = await fromMock('few')
         expect(summary(wrapper)[1]).toEqual({
           source: 'Reddit',
           badge: 'za mało danych',
           failed: 'Nieudane próby oceny: 15,2%, 7 z 46 prób · próg 25%',
           language: 'Tezy w innym języku niż post: 17,5%, 21 z 120 tez · próg 30%',
+          channel: 'Kanał jako cel: 0,9%, 2 z 230 celów · próg 2%',
         })
-        expect(cards(wrapper)[1]!.findAll('.measure-idle')).toHaveLength(2)
+        expect(cards(wrapper)[1]!.findAll('.measure-idle')).toHaveLength(3)
       })
 
       it('nolang: the theses of no source could be counted, the failed attempts still decide the badge', async () => {
@@ -383,6 +461,18 @@ describe('AdminQualityView', () => {
         expect(summary(wrapper).map(({ badge, language }) => [badge, language])).toEqual([
           ['w normie', 'Tezy w innym języku niż post: nie udało się policzyć'],
           ['ponad progiem', 'Tezy w innym języku niż post: nie udało się policzyć'],
+        ])
+        expect(summary(wrapper).map(({ channel }) => channel)).toEqual([
+          'Kanał jako cel: 0,1%, 4 z 4100 celów · próg 1%',
+          'Kanał jako cel: 0,5%, 11 z 2400 celów · próg 2%',
+        ])
+      })
+
+      it('nochannel: the targets of no source could be counted, the other two measures still decide the badge', async () => {
+        const wrapper = await fromMock('nochannel')
+        expect(summary(wrapper).map(({ badge, language, channel }) => [badge, language, channel])).toEqual([
+          ['w normie', 'Tezy w innym języku niż post: 0,3%, 11 z 3476 tez · próg 2%', 'Kanał jako cel: nie udało się policzyć'],
+          ['ponad progiem', 'Tezy w innym języku niż post: 31,0%, 886 z 2857 tez · próg 30%', 'Kanał jako cel: nie udało się policzyć'],
         ])
       })
 

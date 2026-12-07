@@ -246,7 +246,7 @@ m5 = {  # lane, title (## Foundations / ## Slices), outcome (At a glance, shorte
     "S-57": ("C", "Katalog celów", "tabela celów z liczbą postów i udziałem stanowisk, po tekście celu, bez rozpoznawania spółek", "proposed", "S-52", "target-catalog"),
     "S-58": ("C", "Karta celu z proporcjami", "karta celu w panelu na ekranie katalogu: proporcje stanowisk (migawka, bez trendu) i wypowiedzi", "proposed", "S-57", "target-card-stance-shares"),
     "S-59": ("C", "Przegląd dnia", "ekran startowy: pięć liczb dnia, trzy najczęściej omawiane cele i tabela celów dnia", "proposed", "S-55, S-58", "daily-overview"),
-    "S-60": ("D", "Miara „kanał jako cel”", "operator widzi udział celów równych kanałowi posta per źródło, z sygnałem przy progu", "proposed", "S-50", "channel-as-target-quality"),
+    "S-60": ("D", "Miara „kanał jako cel”", "operator widzi udział celów równych kanałowi posta per źródło, z sygnałem przy progu", "done", "S-50", "channel-as-target-quality"),
 }
 lanes5 = {  # the streams of roadmap v6.2
     "A": ("Siatka i fundament UI", "Testy, projekt UI/UX i jego tokeny przed przebudową; fala sekwencyjna", C["lime"]),

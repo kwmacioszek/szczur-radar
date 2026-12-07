@@ -40,7 +40,14 @@ nothing.
    (`otherLanguageThresholdPercent()`, S-36: the share over the same 7-day window above which the night's
    `language 7d` line, the `ASSESSMENT_QUALITY` alarm and `/admin` show the source above it; Wykop 2, Reddit 30,
    from production data in `context/changes/statement-language-quality/evidence/README.md`; a change is a PR —
-   a channel in another language than its source's counts its correct theses as violations), and one Flyway
+   a channel in another language than its source's counts its correct theses as violations), its threshold of
+   targets equal to their post's channel (`channelTargetThresholdPercent()`, S-60: the share of targets of
+   successful model attempts whose anchor names their post's channel `posts.channel` — `text/AnchorText.namesChannel`
+   — over the same 7-day window above which the night's `channel 7d` line, the `ASSESSMENT_QUALITY` alarm and
+   `/admin` show the source above it; Wykop 1, Reddit 2, from production data in
+   `context/changes/channel-as-target-quality/evidence/README.md`; a change is a PR — a channel named like an
+   asset (a future r/Bitcoin) makes a correct target equal to its channel and changes the measure's meaning,
+   contract-v2.md §6.4 against §6.3 — a risk named in the runbook, section S-60), and one Flyway
    migration adding
    that value to the four `CHECK` sets of a source: `posts.source`, `raw_payloads.source`,
    `pipeline_runs.sources` and `pipeline_run_sources.source` (registering the source; nothing else in

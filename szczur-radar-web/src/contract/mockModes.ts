@@ -12,7 +12,7 @@ export const MOCK_MODE_VALUES = {
   ACTIVATION: ['valid', 'invalid', 'policy', 'checking', 'sending', 'error', 'unavailable'],
   FRESHNESS: ['date', 'apart', 'wykop', 'none', 'error'],
   MISSING: ['gaps', 'none', 'error'],
-  QUALITY: ['data', 'few', 'nolang', 'none', 'error'],
+  QUALITY: ['data', 'few', 'nolang', 'nochannel', 'none', 'error'],
   FAILED: ['data', 'many'],
 } as const
 

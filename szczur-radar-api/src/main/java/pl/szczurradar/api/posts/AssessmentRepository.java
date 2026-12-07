@@ -116,4 +116,39 @@ public interface AssessmentRepository extends JpaRepository<Assessment, UUID> {
 	@QueryHints(@QueryHint(name = HibernateHints.HINT_FETCH_SIZE, value = "" + STATEMENTS_FETCH_SIZE))
 	Stream<Object[]> findStatementsWith(String status, String resultSource, Instant from, Instant until);
 
+	/**
+	 * Every target ({@code output.targets[]}) of the {@code ok} attempts with a model call assessed in
+	 * {@code [from, until)}, with its anchor's text and its post's source and channel ({@link PostTarget}), whoever's
+	 * run made them; the prefilter's and the failed ones are left out. An attempt without targets gives no row, and
+	 * so does one whose {@code targets} is not an array or a target whose {@code anchor.quote} is not a string. The
+	 * channel is the post's ({@code posts.channel}), never {@code assessments.channel} (the LLM provider's route).
+	 * The channel window of {@link AssessmentQuality}, by the index {@code ix_assessments_assessed_at}.
+	 * <p>
+	 * A stream read in pages of {@value #TARGETS_FETCH_SIZE} rows, as {@link #findModelStatements}: it needs an
+	 * open transaction and must be closed.
+	 */
+	default Stream<PostTarget> findModelTargets(Instant from, Instant until) {
+		return findTargetsWith(AssessmentResult.Status.OK.value(), Provenance.Source.MODEL.value(), from, until)
+			.map(row -> new PostTarget(Source.fromValue((String) row[0]), (String) row[1], (String) row[2]));
+	}
+
+	/** The rows {@link #findModelTargets} fetches from Postgres at a time. */
+	int TARGETS_FETCH_SIZE = 500;
+
+	/**
+	 * {@link #findModelTargets}, with the status and the result source bound as stored; rows of
+	 * {@code (source, channel, quote)}. The {@code CASE} keeps {@code jsonb_array_elements} off anything but an
+	 * array, whatever order Postgres evaluates the conditions in.
+	 */
+	@Query(value = "SELECT p.source, p.channel, t -> 'anchor' ->> 'quote' FROM assessments a"
+			+ " JOIN posts p ON p.id = a.post_id"
+			+ " CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(a.output -> 'targets') = 'array'"
+			+ " THEN a.output -> 'targets' ELSE CAST('[]' AS jsonb) END) t"
+			+ " WHERE a.status = :status AND a.result_source = :resultSource"
+			+ " AND a.assessed_at >= :from AND a.assessed_at < :until"
+			+ " AND jsonb_typeof(t -> 'anchor' -> 'quote') = 'string'",
+			nativeQuery = true)
+	@QueryHints(@QueryHint(name = HibernateHints.HINT_FETCH_SIZE, value = "" + TARGETS_FETCH_SIZE))
+	Stream<Object[]> findTargetsWith(String status, String resultSource, Instant from, Instant until);
+
 }

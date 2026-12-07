@@ -31,7 +31,8 @@ import pl.szczurradar.api.user.SystemAccount;
 
 /**
  * The quality windows of {@link AssessmentQuality} on Postgres
- * ({@link AssessmentRepository#countModelAttemptsBySourceAndClass}, {@link AssessmentRepository#findModelStatements}),
+ * ({@link AssessmentRepository#countModelAttemptsBySourceAndClass}, {@link AssessmentRepository#findModelStatements},
+ * {@link AssessmentRepository#findModelTargets}),
  * from rows written as the pipeline leaves them: attempts of the cron's and an admin's runs, the prefilter's
  * left out, Warsaw calendar days with their real length. Each test rolls back.
  */
@@ -196,6 +197,49 @@ class AssessmentQualityIT {
 		assertThat(quality.languageWindow(LocalDate.of(2026, 10, 10), WARSAW).sources()).isEmpty();
 	}
 
+	/**
+	 * The targets of the channel window of 25 October 2026 (19–25 October, the 25th with 25 hours in Warsaw): only
+	 * those of the {@code ok} attempts with a model call, each with its post's channel ({@code posts.channel}).
+	 */
+	@Test
+	void theChannelWindowReadsTheTargetsOfTheModelsOkAttemptsWithTheirPostsChannel() {
+		UUID onGielda = post("wykop", Language.PL, "gielda");
+		UUID onStocks = post("reddit", Language.EN, "stocks");
+		// 00:00 on 19 October (CEST): the window's first instant.
+		attempt(onGielda, "model", targets("#gielda", "CD Projekt", "giełda"), "2026-10-18T22:00:00Z");
+		// 23:59 on 18 October and 00:00 on 26 October: outside.
+		attempt(onGielda, "model", targets("gielda"), "2026-10-18T21:59:00Z");
+		attempt(onGielda, "model", targets("gielda"), "2026-10-25T23:00:00Z");
+		// 23:30 on the 25th (CET): its 25th hour, still in.
+		attempt(onStocks, "model", targets("r/stocks", "NVDA"), "2026-10-25T22:30:00Z");
+		// The prefilter's attempts and the failed ones have no target of the model.
+		attempt(onGielda, "prefilter", targets("gielda"), "2026-10-20T10:00:00Z");
+		attempts(onGielda, cron, FailureClass.SCHEMA_VIOLATION, "model", "2026-10-20T10:00:00Z", 1);
+		// No targets, targets that are not an array, an anchor or a quote that is not a string: no row, no error.
+		attempt(onStocks, "model", "{}", "2026-10-20T10:00:00Z");
+		attempt(onStocks, "model", "{\"targets\": []}", "2026-10-20T10:00:00Z");
+		attempt(onStocks, "model", "{\"targets\": \"stocks\"}", "2026-10-20T10:00:00Z");
+		attempt(onStocks, "model", "{\"targets\": {\"anchor\": {\"quote\": \"stocks\"}}}", "2026-10-20T10:00:00Z");
+		attempt(onStocks, "model", "{\"targets\": [{\"anchor\": {\"quote\": 7}}, {\"anchor\": {\"quote\": null}},"
+				+ " {\"anchor\": \"stocks\"}, {}, 3]}", "2026-10-20T10:00:00Z");
+
+		try (Stream<PostTarget> targets = repository.findModelTargets(Instant.parse("2026-10-18T22:00:00Z"),
+				Instant.parse("2026-10-25T23:00:00Z"))) {
+			assertThat(targets).containsExactlyInAnyOrder(new PostTarget(Source.WYKOP, "gielda", "#gielda"),
+					new PostTarget(Source.WYKOP, "gielda", "CD Projekt"),
+					new PostTarget(Source.WYKOP, "gielda", "giełda"),
+					new PostTarget(Source.REDDIT, "stocks", "r/stocks"),
+					new PostTarget(Source.REDDIT, "stocks", "NVDA"));
+		}
+
+		ChannelWindow window = quality.channelWindow(LocalDate.of(2026, 10, 25), WARSAW);
+
+		assertThat(window).isEqualTo(new ChannelWindow(LocalDate.of(2026, 10, 19), LocalDate.of(2026, 10, 25),
+				List.of(new SourceChannel(Source.WYKOP, 3, 1, 1, QualityStatus.NOT_ENOUGH_DATA),
+						new SourceChannel(Source.REDDIT, 2, 1, 2, QualityStatus.NOT_ENOUGH_DATA))));
+		assertThat(quality.channelWindow(LocalDate.of(2026, 10, 10), WARSAW).sources()).isEmpty();
+	}
+
 	/** A finished run of {@code kind} requested by {@code requestedBy}. */
 	private UUID run(String kind, UUID requestedBy) {
 		return jdbc.queryForObject("INSERT INTO pipeline_runs (kind, status, requested_by, created_at, started_at,"
@@ -212,12 +256,17 @@ class AssessmentQualityIT {
 
 	/** A post of {@code source} with {@code language} stored, first stored by the cron's run. */
 	private UUID post(String source, Language language) {
+		return post(source, language, "c");
+	}
+
+	/** A post of {@code source} with {@code language} on {@code channel}, first stored by the cron's run. */
+	private UUID post(String source, Language language, String channel) {
 		return jdbc.queryForObject("WITH raw AS (INSERT INTO raw_payloads (source, content_encoding, media_type,"
 				+ " payload, sha256) VALUES (?, 'gzip', 'application/json', '\\x00', " + HASH + ") RETURNING id)"
 				+ " INSERT INTO posts (source, item_type, source_item_id, channel, language, published_at, raw_payload_id,"
 				+ " content_hash, stage, assessment_attempts, first_run_id)"
-				+ " SELECT ?, 'post', ?, 'c', ?, now(), raw.id, " + HASH + ", 'assessed', 1, ? FROM raw RETURNING id",
-				UUID.class, source, source, UUID.randomUUID().toString(), language.value(), cron);
+				+ " SELECT ?, 'post', ?, ?, ?, now(), raw.id, " + HASH + ", 'assessed', 1, ? FROM raw RETURNING id",
+				UUID.class, source, source, UUID.randomUUID().toString(), channel, language.value(), cron);
 	}
 
 	/**
@@ -239,6 +288,14 @@ class AssessmentQualityIT {
 		return Arrays.stream(statements)
 			.map(statement -> "{\"id\": \"c\", \"statement\": \"" + statement + "\"}")
 			.collect(Collectors.joining(", ", "{\"claims\": [", "]}"));
+	}
+
+	/** An output with one target per anchor of {@code quotes} (no quotes in them). */
+	private static String targets(String... quotes) {
+		return Arrays.stream(quotes)
+			.map(quote -> "{\"kind\": \"company\", \"anchor\": {\"document\": \"item\", \"field\": \"title\","
+					+ " \"quote\": \"" + quote + "\"}}")
+			.collect(Collectors.joining(", ", "{\"targets\": [", "]}"));
 	}
 
 	private void insert(UUID post, UUID run, @Nullable FailureClass failureClass, @Nullable String output,
