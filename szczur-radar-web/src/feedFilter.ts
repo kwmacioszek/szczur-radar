@@ -41,6 +41,9 @@ export function normalizeQuery(text: string | undefined): string | undefined {
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
+/** The latest year of a day of publication, the API's (`PostController.MAX_YEAR`, `limits.dayMaxYear`); the earliest is 1. */
+export const DAY_MAX_YEAR = 9999
+
 function daysInMonth(year: number, month: number): number {
   if (month === 2) return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28
   return [4, 6, 9, 11].includes(month) ? 30 : 31
@@ -54,7 +57,7 @@ export function isDay(value: string | null | undefined): value is string {
   const match = value === null || value === undefined ? null : DAY.exec(value)
   if (!match) return false
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month)
+  return year >= 1 && year <= DAY_MAX_YEAR && month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month)
 }
 
 /**

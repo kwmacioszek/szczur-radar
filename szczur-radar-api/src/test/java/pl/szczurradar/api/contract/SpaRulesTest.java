@@ -52,6 +52,7 @@ import pl.szczurradar.api.posts.PostFilter;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.posts.QualityStatus;
+import pl.szczurradar.api.posts.api.PostController;
 import pl.szczurradar.api.sources.Source;
 import pl.szczurradar.api.text.Whitespace;
 import pl.szczurradar.api.user.Role;
@@ -78,7 +79,8 @@ class SpaRulesTest {
 			"passwordMinLength", Passwords.MIN_LENGTH,
 			"passwordMaxLength", Passwords.MAX_LENGTH,
 			"maxAssessmentAttempts", Post.MAX_ASSESSMENT_ATTEMPTS,
-			"pageMax", PageLimits.MAX_PAGE);
+			"pageMax", PageLimits.MAX_PAGE,
+			"dayMaxYear", PostController.MAX_YEAR);
 
 	/**
 	 * The lists of values by their name in {@code rules.json}, which is the name of the SPA's {@code labels}

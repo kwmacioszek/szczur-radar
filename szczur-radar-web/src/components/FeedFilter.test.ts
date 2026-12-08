@@ -217,6 +217,59 @@ describe('FeedFilter', () => {
     expect(wrapper.emitted('apply')).toBeUndefined()
   })
 
+  it('applies nothing with a year past 9999, which the browser’s field takes: the error and the focus on that field', async () => {
+    const wrapper = mountFilter({}, document.body)
+    await openPanel(wrapper)
+    const { from, to } = fields(wrapper)
+    await from.setValue('10000-01-01')
+    await to.setValue('2026-10-11')
+    // The field keeps the value, as Chromium's does: it is a valid date string, only the API refuses its year.
+    expect(value(from)).toBe('10000-01-01')
+    await button(wrapper, 'Filtruj').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.emitted('apply')).toBeUndefined()
+    expect(isOpen(wrapper)).toBe(true)
+    expect(from.attributes('aria-invalid')).toBe('true')
+    expect(wrapper.find(`#${from.attributes('aria-describedby')}`).text()).toBe('Rok nie może być późniejszy niż 9999.')
+    expect(to.attributes('aria-invalid')).toBeUndefined()
+    expect(document.activeElement).toBe(from.element)
+
+    // Another day takes the error off and applies.
+    await from.setValue('2026-10-10')
+    expect(from.attributes('aria-invalid')).toBeUndefined()
+    await button(wrapper, 'Filtruj').trigger('click')
+    expect(wrapper.emitted('apply')).toEqual([[{ from: '2026-10-10', to: '2026-10-11' }]])
+  })
+
+  it('puts the year’s error on "Do" before a reversed pair’s, and on both fields when both are past 9999', async () => {
+    const wrapper = mountFilter({}, document.body)
+    await openPanel(wrapper)
+    const { from, to } = fields(wrapper)
+    await from.setValue('2026-10-12')
+    await to.setValue('10000-01-01')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find(`#${to.attributes('aria-describedby')}`).text()).toBe('Rok nie może być późniejszy niż 9999.')
+    expect(from.attributes('aria-invalid')).toBeUndefined()
+    expect(document.activeElement).toBe(to.element)
+
+    await from.setValue('10000-01-02')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(from.attributes('aria-invalid')).toBe('true')
+    expect(to.attributes('aria-invalid')).toBe('true')
+    // The first field in error takes the focus.
+    expect(document.activeElement).toBe(from.element)
+
+    // Closing takes both off.
+    await button(wrapper, 'Zamknij filtry').trigger('click')
+    await openPanel(wrapper)
+    expect(from.attributes('aria-invalid')).toBeUndefined()
+    expect(to.attributes('aria-invalid')).toBeUndefined()
+    expect(wrapper.emitted('apply')).toBeUndefined()
+  })
+
   it('applies an empty filter when nothing is chosen', async () => {
     const wrapper = mountFilter()
     await openPanel(wrapper)

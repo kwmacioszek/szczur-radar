@@ -54,7 +54,7 @@ import pl.szczurradar.api.sources.Source;
  * logged-in user (deny-by-default in {@code SecurityConfig}).
  */
 @RestController
-class PostController {
+public class PostController {
 
 	/**
 	 * Reads a raw payload for display without changing a value: decimals as {@code BigDecimal} (never
@@ -74,9 +74,10 @@ class PostController {
 	/**
 	 * The latest year {@code from} and {@code to} may have; the earliest is 1. The pattern takes signed years up to
 	 * {@link LocalDate#MAX}, whose next day throws and whose instant Postgres' {@code timestamptz} cannot hold — a
-	 * 500 instead of a 400. Four digits, as the SPA's date field gives.
+	 * 500 instead of a 400. Four digits, as the SPA's date field gives. The SPA's copy is {@code dayMaxYear} in
+	 * {@code rules.json} ({@code SpaRulesTest}).
 	 */
-	private static final int MAX_YEAR = 9999;
+	public static final int MAX_YEAR = 9999;
 
 	private final PostRepository posts;
 

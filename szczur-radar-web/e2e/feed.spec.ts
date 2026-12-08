@@ -176,6 +176,29 @@ test('„Od” późniejsze niż „Do” pokazuje błąd pola i nie zmienia adr
   await expect(to).not.toHaveAttribute('aria-invalid')
 })
 
+test('rok dłuższy niż cztery cyfry w „Od” pokazuje błąd pola i nie zmienia adresu', async ({ page }) => {
+  await page.goto('/posts?q=orlen')
+  const main = page.getByRole('main')
+  await filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true }).click()
+  const panel = filterPanel(main)
+  const from = panel.getByLabel('Od', { exact: true })
+  // Typed as a user types it, from the field's first part (day and month 01, so their order does not matter): `fill`
+  // takes only a yyyy-MM-dd value, and Chromium's field takes a year of up to six digits, so its value becomes
+  // 10000-01-01.
+  await from.focus()
+  await from.pressSequentially('010110000')
+  await expect(from).toHaveValue('10000-01-01')
+
+  await panel.getByRole('button', { name: 'Filtruj', exact: true }).click()
+
+  await expect(from).toHaveAttribute('aria-invalid', 'true')
+  await expect(from).toHaveAccessibleDescription('Rok nie może być późniejszy niż 9999.')
+  await expect(from).toBeFocused()
+  await expect(panel).toBeVisible()
+  await expect(page).toHaveURL('/posts?q=orlen')
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
+})
+
 test('znacznik zakresu zdejmuje obie daty, a reszta filtra zostaje', async ({ page }) => {
   await page.goto('/posts?q=orlen&from=2026-10-10&to=2026-10-11')
   const main = page.getByRole('main')

@@ -3,15 +3,25 @@
 // and the range of days of publication (FR-035, "Od" and "Do", each optional), under the button "Filtry" (ui-design.md,
 // "Filtry"). `filter` is the applied one (from the address); the button says how many of its keys are set ("Filtry: 2",
 // the range counted once). The fields are a draft until "Filtruj" or Enter; they follow `filter` whenever it changes
-// (back/forward, clearing) and are set to it again each time the panel opens. A reversed range is never applied:
-// "Filtruj" leaves the panel open with the error on "Do" and the focus on it, until a day changes or the panel closes.
+// (back/forward, clearing) and are set to it again each time the panel opens. A day it cannot use is
+// never applied: a year past 9999, which the browser's date field takes, is an error on its own field, a reversed range
+// one on "Do"; "Filtruj" then leaves the panel open with the focus on the first field in error, until a day changes or
+// the panel closes.
 // A disclosure, not a dialog: the panel stands in the document right after its button, Tab goes on into it. "Filtruj"
 // and "Wyczyść filtry" close it; Escape, "Zamknij filtry" and a click outside the form close it without applying the
 // draft. The focus goes back to the button (after a click outside only when it would be left nowhere, as in
 // NotificationMenu.vue).
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import { DIRECTIONS, type Direction, type PostFilter, TARGET_KINDS, type TargetKind } from '../api/posts'
-import { MAX_QUERY_LENGTH, activeFilterKeys, dateRangeError, isDay, normalizeQuery, sameFilter } from '../feedFilter'
+import {
+  DAY_MAX_YEAR,
+  MAX_QUERY_LENGTH,
+  activeFilterKeys,
+  dateRangeError,
+  isDay,
+  normalizeQuery,
+  sameFilter,
+} from '../feedFilter'
 import { label } from '../labels'
 import AppButton from './AppButton.vue'
 import FormField from './FormField.vue'
@@ -29,6 +39,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const root = useTemplateRef<HTMLFormElement>('root')
 const toggle = useTemplateRef<InstanceType<typeof AppButton>>('toggle')
+const fromField = useTemplateRef<HTMLInputElement>('from-field')
 const toField = useTemplateRef<HTMLInputElement>('to-field')
 const id = useId()
 const panelId = `${id}-panel`
@@ -48,9 +59,18 @@ const direction = ref<Direction | ''>('')
 const from = ref('')
 const to = ref('')
 
-/** The error of "Do" after "Filtruj" with a reversed range; null without one. */
+/** The error of "Do" after "Filtruj" with a reversed range. */
 const RANGE_ERROR = '„Do” nie może być wcześniej niż „Od”.'
-const rangeError = ref<string | null>(null)
+/** The error of a field whose day the API refuses: the browser's field takes a year of five or more digits. */
+const YEAR_ERROR = `Rok nie może być późniejszy niż ${DAY_MAX_YEAR}.`
+/** Each date field's error after "Filtruj"; null without one. */
+const fromError = ref<string | null>(null)
+const toError = ref<string | null>(null)
+
+/** The error of a field's day: none when empty (no bound) or a day. */
+function dayError(value: string): string | null {
+  return value === '' || isDay(value) ? null : YEAR_ERROR
+}
 
 /** The fields show the applied filter. */
 function resetDraft(filter: PostFilter): void {
@@ -61,9 +81,10 @@ function resetDraft(filter: PostFilter): void {
   to.value = filter.to ?? ''
 }
 
-// The error belongs to the pair it was found in: another day of either field takes it off.
+// An error belongs to the pair it was found in: another day of either field takes both off.
 watch([from, to], () => {
-  rangeError.value = null
+  fromError.value = null
+  toError.value = null
 })
 
 watch(
@@ -86,11 +107,14 @@ function close(): void {
 }
 
 async function submit(): Promise<void> {
-  if (dateRangeError(from.value || undefined, to.value || undefined) === 'reversed') {
-    rangeError.value = RANGE_ERROR
-    // Once "Do" is described by its error and marked invalid, so the focus announces both.
+  // A day's own error first: a reversed pair is a pair of days.
+  fromError.value = dayError(from.value)
+  toError.value =
+    dayError(to.value) ?? (dateRangeError(from.value || undefined, to.value || undefined) === 'reversed' ? RANGE_ERROR : null)
+  if (fromError.value || toError.value) {
+    // Once the field is described by its error and marked invalid, so the focus announces both.
     await nextTick()
-    toField.value?.focus()
+    ;(fromError.value ? fromField : toField).value?.focus()
     return
   }
   const q = normalizeQuery(text.value)
@@ -139,8 +163,11 @@ watch(
   (now, before) => {
     // Opening shows the applied filter, not a draft left by an earlier close.
     if (now && before === false) resetDraft(props.filter)
-    // Closing takes the error off with the draft it was about.
-    if (!now) rangeError.value = null
+    // Closing takes the errors off with the draft they were about.
+    if (!now) {
+      fromError.value = null
+      toError.value = null
+    }
     listen(now)
   },
   { immediate: true },
@@ -191,10 +218,10 @@ defineExpose({ focusToggle, dismiss })
             </select>
           </FormField>
           <!-- The range of days in one row, "Od" then "Do"; the browser's own date field (ui-design.md, "Pola"). -->
-          <FormField v-slot="{ fieldProps }" label="Od">
-            <input v-bind="fieldProps" v-model="from" type="date" />
+          <FormField v-slot="{ fieldProps }" label="Od" :error="fromError">
+            <input ref="from-field" v-bind="fieldProps" v-model="from" type="date" />
           </FormField>
-          <FormField v-slot="{ fieldProps }" label="Do" :error="rangeError">
+          <FormField v-slot="{ fieldProps }" label="Do" :error="toError">
             <input ref="to-field" v-bind="fieldProps" v-model="to" type="date" />
           </FormField>
         </div>

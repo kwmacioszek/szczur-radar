@@ -39,7 +39,7 @@ import {
   TARGET_KINDS,
 } from '../api/posts'
 import type { QualityStatus } from '../api/quality'
-import { MAX_QUERY_LENGTH } from '../feedFilter'
+import { DAY_MAX_YEAR, MAX_QUERY_LENGTH } from '../feedFilter'
 import { CHANNEL_PREFIXES, ITEM_TYPE_WORDS, labels } from '../labels'
 import { MAX_RANGE_DAYS } from '../missingDays'
 import { attentionReasons, runTone, sourceTone, stepTone } from '../runs'
@@ -84,6 +84,7 @@ describe('limits', () => {
     passwordMaxLength: PASSWORD_MAX_LENGTH,
     maxAssessmentAttempts: MAX_ASSESSMENT_ATTEMPTS,
     pageMax: MAX_PAGE,
+    dayMaxYear: DAY_MAX_YEAR,
   }
 
   it('the SPA knows exactly the limits of the file', () => {

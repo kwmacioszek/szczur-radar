@@ -11,6 +11,7 @@ Polecenie: `npx playwright test -c playwright.config.ts e2e/feed.spec.ts` (18 te
 | B3: panel nie sprawdza odwróconej pary | `FeedFilter.vue:89` `if (false && dateRangeError(…))` | „„Od” późniejsze niż „Do” pokazuje błąd pola i nie zmienia adresu” (1 failed / 17 passed) |
 | B4: znacznik zakresu zdejmuje tylko `to` | `feedFilter.ts:134` bez `delete rest.from` | „znacznik zakresu zdejmuje obie daty, a reszta filtra zostaje” (1 failed / 17 passed) |
 | B5: dwie stałe kolumny pól przy 320 px | `FeedFilter.vue:284` `grid-template-columns: repeat(2, 12rem)` | „otwarty panel z datami przy 320 px nie przewija się w poziomie” (1 failed: prawa krawędź 425 > 320) |
+| B6 (impl-review F2): panel nie sprawdza roku „Od” | `FeedFilter.vue` `fromError.value = dayError('')` | „rok dłuższy niż cztery cyfry w „Od” pokazuje błąd pola i nie zmienia adresu” (1 failed: brak `aria-invalid`) |
 
 ## Wzmocnienie po pierwszym B5
 
