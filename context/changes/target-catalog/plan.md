@@ -653,5 +653,5 @@ Brak migracji schematu i danych. Nowa trasa niczego nie zmienia w istniejących 
 
 #### Manual
 
-- [ ] 4.5 Właściciel akceptuje wygląd katalogu, paska proporcji i grupy opcji w galerii obok prototypu `targets`
-- [ ] 4.6 Właściciel akceptuje edycje `ui-design.md`
+- [x] 4.5 Właściciel akceptuje wygląd katalogu, paska proporcji i grupy opcji w galerii obok prototypu `targets` — zaakceptowane przez właściciela 2026-12-08
+- [x] 4.6 Właściciel akceptuje edycje `ui-design.md` — zaakceptowane przez właściciela 2026-12-08
