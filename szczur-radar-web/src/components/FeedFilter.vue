@@ -4,9 +4,9 @@
 // "Filtry"). `filter` is the applied one (from the address); the button says how many of its keys are set ("Filtry: 2",
 // the range counted once). The fields are a draft until "Filtruj" or Enter; they follow `filter` whenever it changes
 // (back/forward, clearing) and are set to it again each time the panel opens. A day it cannot use is
-// never applied: a year past 9999, which the browser's date field takes, is an error on its own field, a reversed range
-// one on "Do"; "Filtruj" then leaves the panel open with the focus on the first field in error, until a day changes or
-// the panel closes.
+// never applied: a year past 9999, which the browser's date field takes, and a date typed only in part are errors on
+// their own field, a reversed range one on "Do"; "Filtruj" then leaves the panel open with the focus on the first field
+// in error, until a day changes or the panel closes. The form is `novalidate`: the panel says it, not the browser.
 // A disclosure, not a dialog: the panel stands in the document right after its button, Tab goes on into it. "Filtruj"
 // and "Wyczyść filtry" close it; Escape, "Zamknij filtry" and a click outside the form close it without applying the
 // draft. The focus goes back to the button (after a click outside only when it would be left nowhere, as in
@@ -55,7 +55,7 @@ const text = ref('')
 /** '' = any. */
 const kind = ref<TargetKind | ''>('')
 const direction = ref<Direction | ''>('')
-/** Days `yyyy-MM-dd`; '' = no bound, as is a day the browser's field holds only in part (its value is then ''). */
+/** Days `yyyy-MM-dd`; '' = no bound, or a day the browser's field holds only in part (its `validity.badInput`). */
 const from = ref('')
 const to = ref('')
 
@@ -63,12 +63,15 @@ const to = ref('')
 const RANGE_ERROR = '„Do” nie może być wcześniej niż „Od”.'
 /** The error of a field whose day the API refuses: the browser's field takes a year of five or more digits. */
 const YEAR_ERROR = `Rok nie może być późniejszy niż ${DAY_MAX_YEAR}.`
+/** The error of a field holding a date only in part (a day and month without the year): its value is ''. */
+const PARTIAL_ERROR = 'Wpisz pełną datę.'
 /** Each date field's error after "Filtruj"; null without one. */
 const fromError = ref<string | null>(null)
 const toError = ref<string | null>(null)
 
 /** The error of a field's day: none when empty (no bound) or a day. */
-function dayError(value: string): string | null {
+function dayError(value: string, field: HTMLInputElement | null): string | null {
+  if (field?.validity.badInput) return PARTIAL_ERROR
   return value === '' || isDay(value) ? null : YEAR_ERROR
 }
 
@@ -107,10 +110,11 @@ function close(): void {
 }
 
 async function submit(): Promise<void> {
-  // A day's own error first: a reversed pair is a pair of days.
-  fromError.value = dayError(from.value)
+  // A day's own error first; only a pair of two days can be reversed.
+  fromError.value = dayError(from.value, fromField.value)
   toError.value =
-    dayError(to.value) ?? (dateRangeError(from.value || undefined, to.value || undefined) === 'reversed' ? RANGE_ERROR : null)
+    dayError(to.value, toField.value) ??
+    (dateRangeError(from.value || undefined, to.value || undefined) === 'reversed' ? RANGE_ERROR : null)
   if (fromError.value || toError.value) {
     // Once the field is described by its error and marked invalid, so the focus announces both.
     await nextTick()
@@ -183,7 +187,7 @@ defineExpose({ focusToggle, dismiss })
 </script>
 
 <template>
-  <form ref="root" class="feed-filter" role="search" aria-label="Filtr postów" @submit.prevent="submit">
+  <form ref="root" class="feed-filter" role="search" aria-label="Filtr postów" novalidate @submit.prevent="submit">
     <AppButton
       ref="toggle"
       class="toggle"

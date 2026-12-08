@@ -53,6 +53,8 @@ describe('FeedFilter', () => {
     const form = wrapper.find('form')
     expect(form.attributes('role')).toBe('search')
     expect(form.attributes('aria-label')).toBe('Filtr postów')
+    // The panel says what is wrong with a field, not the browser's own bubble.
+    expect(form.attributes('novalidate')).toBeDefined()
     expect(form.element.firstElementChild).toBe(toggle(wrapper).element)
     expect(toggle(wrapper).element.nextElementSibling).toBe(panel(wrapper).element)
     expect(toggle(wrapper).attributes('type')).toBe('button')
@@ -242,7 +244,7 @@ describe('FeedFilter', () => {
     expect(wrapper.emitted('apply')).toEqual([[{ from: '2026-10-10', to: '2026-10-11' }]])
   })
 
-  it('puts the year’s error on "Do" before a reversed pair’s, and on both fields when both are past 9999', async () => {
+  it('puts the year’s error on "Do" alone, a pair being compared only as two days, and on both fields when both are past 9999', async () => {
     const wrapper = mountFilter({}, document.body)
     await openPanel(wrapper)
     const { from, to } = fields(wrapper)
@@ -268,6 +270,33 @@ describe('FeedFilter', () => {
     expect(from.attributes('aria-invalid')).toBeUndefined()
     expect(to.attributes('aria-invalid')).toBeUndefined()
     expect(wrapper.emitted('apply')).toBeUndefined()
+  })
+
+  it('applies nothing with a date typed only in part: "Wpisz pełną datę." and the focus on that field', async () => {
+    const wrapper = mountFilter({}, document.body)
+    await openPanel(wrapper)
+    const { from, to } = fields(wrapper)
+    await from.setValue('2026-10-10')
+    // A day and a month without the year: the browser's field gives '' and marks its input bad (jsdom never does).
+    await to.setValue('')
+    let partial = true
+    Object.defineProperty(to.element, 'validity', { get: () => ({ badInput: partial }) })
+    await button(wrapper, 'Filtruj').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.emitted('apply')).toBeUndefined()
+    expect(isOpen(wrapper)).toBe(true)
+    expect(to.attributes('aria-invalid')).toBe('true')
+    expect(wrapper.find(`#${to.attributes('aria-describedby')}`).text()).toBe('Wpisz pełną datę.')
+    expect(from.attributes('aria-invalid')).toBeUndefined()
+    expect(document.activeElement).toBe(to.element)
+
+    // The whole date takes the error off and applies.
+    partial = false
+    await to.setValue('2026-10-11')
+    expect(to.attributes('aria-invalid')).toBeUndefined()
+    await button(wrapper, 'Filtruj').trigger('click')
+    expect(wrapper.emitted('apply')).toEqual([[{ from: '2026-10-10', to: '2026-10-11' }]])
   })
 
   it('applies an empty filter when nothing is chosen', async () => {

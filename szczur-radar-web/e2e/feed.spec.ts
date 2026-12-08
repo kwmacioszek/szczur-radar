@@ -199,6 +199,28 @@ test('rok dłuższy niż cztery cyfry w „Od” pokazuje błąd pola i nie zmie
   await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
 })
 
+test('data wpisana w części w „Od” pokazuje błąd pola zamiast dymka przeglądarki i nie zmienia adresu', async ({ page }) => {
+  await page.goto('/posts?q=orlen')
+  const main = page.getByRole('main')
+  await filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true }).click()
+  const panel = filterPanel(main)
+  const from = panel.getByLabel('Od', { exact: true })
+  // Day and month 01 without the year: Chromium's field then has no value and its input is bad.
+  await from.focus()
+  await from.pressSequentially('0101')
+  await expect(from).toHaveValue('')
+  expect(await from.evaluate((field: HTMLInputElement) => field.validity.badInput)).toBe(true)
+
+  await panel.getByRole('button', { name: 'Filtruj', exact: true }).click()
+
+  await expect(from).toHaveAttribute('aria-invalid', 'true')
+  await expect(from).toHaveAccessibleDescription('Wpisz pełną datę.')
+  await expect(from).toBeFocused()
+  await expect(panel).toBeVisible()
+  await expect(page).toHaveURL('/posts?q=orlen')
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
+})
+
 test('znacznik zakresu zdejmuje obie daty, a reszta filtra zostaje', async ({ page }) => {
   await page.goto('/posts?q=orlen&from=2026-10-10&to=2026-10-11')
   const main = page.getByRole('main')
