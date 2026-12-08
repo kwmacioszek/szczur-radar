@@ -2816,8 +2816,23 @@ The API and the web deploy apart, from the same commit. A new SPA on the old API
      WHERE p.stage = 'assessed' AND p.published_at >= CAST(:'from_ts' AS timestamptz)
        AND p.published_at < CAST(:'until_ts' AS timestamptz);
 
+   -- the targets whose kind or direction is outside TargetKind / Direction (expected: 0 rows)
+   SELECT p.id, t ->> 'kind' AS kind, t -> 'stance' ->> 'direction' AS direction, p.published_at
+     FROM posts p CROSS JOIN LATERAL (SELECT a.output FROM assessments a
+       WHERE a.post_id = p.id AND a.status = 'ok' ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest
+     CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(latest.output -> 'targets') = 'array'
+       THEN latest.output -> 'targets' ELSE CAST('[]' AS jsonb) END) t
+     WHERE p.stage = 'assessed'
+       AND jsonb_typeof(t -> 'anchor' -> 'quote') = 'string' AND jsonb_typeof(t -> 'kind') = 'string'
+       AND jsonb_typeof(t -> 'stance' -> 'direction') = 'string'
+       AND (t ->> 'kind' NOT IN ('company', 'asset', 'sector', 'macro_topic', 'other', 'unknown')
+         OR t -> 'stance' ->> 'direction' NOT IN ('bullish', 'bearish', 'neutral', 'mixed', 'not_expressed', 'unclear'))
+     LIMIT 20;
+
    ROLLBACK;
    ```
+
+   The last query must return **no rows**. `findTargetStances` treats an unknown kind or direction as a data error, not a row to leave out (plan `target-catalog`, phase 1 §2; `TargetsApiIT.anUnknownKindIsAnErrorNotARowLeftOut`), so one such target makes `GET /api/targets` answer 500 for every period whose window holds its post's `published_at`. A row with `published_at` in the last 30 days is a broken catalogue now: comment on #189 with the post ids, kinds and directions (no post content) and plan a fix before closing it. A row outside that window breaks nothing today; record it on #189 all the same. The query needs no merge, so it may run before the merge too.
 
    The two `Execution Time`s are the database's part of the request; the stream and the grouping in Java come on top (in the measurement the whole request took a little over twice the two `Execution Time`s: 224.5 ms against 72.1 + 27.5 ms). Then load `/targets?period=30d` three times in the logged-in browser of step 2 and read the last answer's time of `GET /api/targets?period=30d` (the browser's network panel or `playwright-cli`). **At or under 300 ms** nothing is to be done; the time grows with the posts of the window, so repeat this step when the posts a day have doubled. **Above 300 ms:** plan the projection of the roadmap's parked item "Wydajność filtra feedu przy dużej liczbie postów" (`context/foundation/roadmap.md`, `## Parked`) as a change of its own, with these numbers and the evidence above as its reason. Nothing to roll back here: the catalogue still works, only slower.
 4. **Record and close.** Comment on issue #189: the merge commit, the deployment IDs, the result of step 2, the count of assessed posts, the posts of the window (the `count(*)` of the counts query), both `Execution Time`s and the route's time of step 3 against 300 ms (the numbers and the plans' top nodes, no post content and no session cookie). Close #189 only after this verification.

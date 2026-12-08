@@ -458,6 +458,26 @@ describe('NotificationBell', () => {
       expect(fetchNotifications).toHaveBeenCalledTimes(3)
     })
 
+    it('does not read the list again when the catalogue of targets changes its address keys', async () => {
+      const { router } = await mountBell({ path: '/targets' })
+      expect(fetchNotifications).toHaveBeenCalledTimes(1)
+
+      // Past the freshness of the list: any other page change would read it.
+      await vi.advanceTimersByTimeAsync(10_000)
+      await router.push('/targets?period=30d')
+      await flushPromises()
+      await router.push('/targets?period=30d&scope=all&page=1')
+      await flushPromises()
+      await router.replace('/targets?period=30d&q=orlen')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(1)
+
+      // Leaving the catalogue reads it.
+      await router.push('/posts')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(2)
+    })
+
     it('reads the list again when the tab becomes visible, unless it is fresh', async () => {
       await mountBell({ path: '/' })
       showTab('visible')

@@ -8,13 +8,14 @@ import { WHITE_SPACE } from './whitespace'
 /** The API's limit for `q` (PostController, `@Size(max = 100)`). */
 export const MAX_QUERY_LENGTH = 100
 
-/** The first value of a query key: `?q=a&q=b` gives `a`. */
-function first(value: LocationQueryValue | LocationQueryValue[] | undefined): string | undefined {
+/** The first value of a query key: `?q=a&q=b` gives `a`. Shared with targetsQuery.ts. */
+export function first(value: LocationQueryValue | LocationQueryValue[] | undefined): string | undefined {
   const found = Array.isArray(value) ? value[0] : value
   return found ?? undefined
 }
 
-function oneOf<T extends string>(values: readonly T[], value: string | undefined): T | undefined {
+/** The value if it is one of `values`, else undefined (the caller's default). Shared with targetsQuery.ts. */
+export function oneOf<T extends string>(values: readonly T[], value: string | undefined): T | undefined {
   return values.find((known) => known === value)
 }
 

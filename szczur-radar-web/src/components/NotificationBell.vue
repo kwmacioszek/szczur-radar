@@ -5,7 +5,8 @@
 // (FRESH_MS); every 60 s only on the admin's pages (/admin, /admin/runs/:id) while the tab is visible, so an open
 // feed tab lets the API sleep. A chosen notification is marked read and its run's page opens. A failed refresh keeps
 // the list on screen; only without a list is it an error. NotificationMenu draws it. Opening or closing a post over the
-// list is no page change: the posts screen stays (router/screens.ts), so the list is not read again.
+// list is no page change: the posts screen stays (router/screens.ts), so the list is not read again; nor is a change of
+// the catalogue of targets' address keys.
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AdminNotification } from '../api/notifications'
@@ -22,7 +23,7 @@ import {
   unreadNotifications,
 } from '../notificationsStore'
 import { useEvery } from '../polling'
-import { withinPostsScreen } from '../router/screens'
+import { withinOneScreen } from '../router/screens'
 import NotificationMenu from './NotificationMenu.vue'
 
 /** How often the list is read again on the admin's pages while the tab is visible. */
@@ -80,7 +81,7 @@ onMounted(() => {
   refresh()
   // A page change, also to another view: the shell, and with it this bell, stays mounted.
   removeAfterEach = router.afterEach((to, from, failure) => {
-    if (!failure && !withinPostsScreen(to, from)) refresh()
+    if (!failure && !withinOneScreen(to, from)) refresh()
   })
   document.addEventListener('visibilitychange', refreshWhenVisible)
 })

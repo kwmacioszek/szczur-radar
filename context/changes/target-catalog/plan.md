@@ -416,6 +416,7 @@ Ekran `/targets` składa API i komponenty według kontraktu E2E `targets` (z dec
 
 **Contract**:
 - **Nagłówek:** `PageHeader` „Cele” z podtytułem „{N} {cel/cele/celów} w postach z {okres}” (`plural`). Okres to „wczoraj”, „ostatnich 7 dni” albo „ostatnich 30 dni”, a daty `from`–`to` stoją w `title`/opisie.
+  - *Odchylenie przyjęte w przeglądzie implementacji (2026-12-08, `reviews/impl-review.md` F3):* daty `from`–`to` są tylko w ukrytym podpisie tabeli („…, ostatnie 7 dni (01.12–07.12.2026)”), jak w prototypie `targets.html:138`, który dat nie pokazuje. Atrybutu `title` nie ma, bo nie jest dostępny z klawiatury ani dla czytnika. Widoczne daty to ewentualna decyzja właściciela przy galerii (4.5).
 - **Narzędzia (`#tools`):** `ScopeSwitch` (liczby z `scopeCounts`, `null` przy ładowaniu) i `OptionGroup` „Okres” z etykietami `targetPeriod`.
 - **Pasek nad tabelą:**
   - `input type="search"` z `aria-label` „Szukaj celu” i placeholderem „Szukaj celu po nazwie”. Wpisywanie zmienia adres przez `router.replace` po 300 ms bez zmian, żeby nie zaśmiecać historii; pozostałe zmiany idą przez `router.push`.
@@ -449,6 +450,7 @@ Ekran `/targets` składa API i komponenty według kontraktu E2E `targets` (z dec
 - Wpisanie nazwy zostawia pasujące cele.
 - „Kolejność” zmienia porządek wierszy i adres.
 - Strony „Poprzednie”/„Następne”.
+  - *Odchylenie przyjęte w przeglądzie implementacji (2026-12-08, `reviews/impl-review.md` F5):* 11 celów atrapy mieści się na jednej stronie 50, więc pasek stron się nie pokazuje. E2E sprawdza stronę za końcem (`targets.spec.ts:125-138`). Kroki „Poprzednie”/„Następne” sprawdza `TargetsView.test.ts`. Bez nowego trybu atrapy.
 - Klik nazwy celu prowadzi do `/posts?q=<klucz>` ze znacznikiem „Cel: <klucz>”.
 - „Wszystkie” zmienia liczby w przełączniku, a tabela zostaje.
 - Stany ładowania i błędu przez tryby `MODE`.

@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Test;
  * The text of the feed's queries, pinned as it was before the catalogue of targets (S-57) split their shared
  * part ("posts with their latest {@code ok} assessment") into a constant of its own: the feed's SQL is the same
  * byte for byte, so its plans and costs (S-52) still hold.
+ * <p>
+ * This copy pins that refactor only; it is not a second definition of the feed. A change of the feed's SQL made on
+ * purpose updates the copy here in the same commit, after measuring its plans again as S-52 did.
  */
 class PostRepositoryQueriesTest {
 

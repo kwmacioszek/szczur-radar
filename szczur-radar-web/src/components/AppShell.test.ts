@@ -249,6 +249,22 @@ describe('AppShell', () => {
       expect(fetchFreshness).toHaveBeenCalledTimes(1)
     })
 
+    it('does not read it again when the catalogue of targets changes its address keys, even a minute later', async () => {
+      const { router } = await mountShell('user', '/targets')
+      vi.setSystemTime(START.getTime() + MINUTE)
+
+      await router.push('/targets?period=30d')
+      await router.push('/targets?period=30d&order=name&page=1')
+      await router.replace('/targets?period=30d&q=orlen')
+      await flushPromises()
+      expect(fetchFreshness).toHaveBeenCalledTimes(1)
+
+      // Leaving the catalogue is a page change.
+      await router.push('/posts')
+      await flushPromises()
+      expect(fetchFreshness).toHaveBeenCalledTimes(2)
+    })
+
     it('does not read it again after a page change within the minute', async () => {
       const { router } = await mountShell('admin')
       vi.setSystemTime(START.getTime() + MINUTE - 1)

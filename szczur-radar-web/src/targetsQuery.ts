@@ -2,10 +2,10 @@
 // link and back/forward keep it. Read leniently, like the list's filter (feedFilter.ts): an unknown value is the
 // default, a text the API would refuse is cut to what it takes, a page above the API's largest is the first. The
 // defaults (`7d`, `investment`, `posts`, the first page, no text) write no key.
-import type { LocationQuery, LocationQueryValue } from 'vue-router'
+import type { LocationQuery } from 'vue-router'
 import type { PostScope } from './api/posts'
 import type { TargetOrder, TargetPeriod } from './api/targets'
-import { normalizeQuery, pageFromQuery, scopeFromQuery, scopeToQuery } from './feedFilter'
+import { first, normalizeQuery, oneOf, pageFromQuery, scopeFromQuery, scopeToQuery } from './feedFilter'
 
 /** The periods in the order of the group „Okres” (posts/TargetPeriod). */
 export const TARGET_PERIODS = ['yesterday', '7d', '30d'] as const satisfies readonly TargetPeriod[]
@@ -30,23 +30,13 @@ export interface TargetsQuery {
   page: number
 }
 
-/** The first value of a query key: `?q=a&q=b` gives `a`. */
-function first(value: LocationQueryValue | LocationQueryValue[] | undefined): string | undefined {
-  const found = Array.isArray(value) ? value[0] : value
-  return found ?? undefined
-}
-
-function oneOf<T extends string>(values: readonly T[], value: string | undefined, fallback: T): T {
-  return values.find((known) => known === value) ?? fallback
-}
-
 /** The catalogue in the address; an unknown period or order is the default, never sent. */
 export function targetsFromQuery(query: LocationQuery): TargetsQuery {
   return {
-    period: oneOf(TARGET_PERIODS, first(query.period), DEFAULT_PERIOD),
+    period: oneOf(TARGET_PERIODS, first(query.period)) ?? DEFAULT_PERIOD,
     scope: scopeFromQuery(query),
     q: normalizeQuery(first(query.q)),
-    order: oneOf(TARGET_ORDERS, first(query.order), DEFAULT_ORDER),
+    order: oneOf(TARGET_ORDERS, first(query.order)) ?? DEFAULT_ORDER,
     page: pageFromQuery(query),
   }
 }
