@@ -536,5 +536,5 @@ Brak migracji schematu i danych. Nowe parametry są opcjonalne, więc stare SPA 
 
 #### Manual
 
-- [ ] 4.5 Właściciel akceptuje wygląd pól „Od”/„Do”, znacznika zakresu i błędu odwróconego zakresu w galerii zrzutów obok prototypu `posts-filters`
-- [ ] 4.6 Właściciel akceptuje edycję `ui-design.md` (pola opcjonalne, teksty znacznika jednostronnego, jednego dnia i przez przełom roku, błąd odwróconego zakresu, wiersze S-55)
+- [x] 4.5 Właściciel akceptuje wygląd pól „Od”/„Do”, znacznika zakresu i błędu odwróconego zakresu w galerii zrzutów obok prototypu `posts-filters` — zaakceptowane przez właściciela 2026-12-08 (galeria: https://claude.ai/artifact/CAHu1i96byRd5MhLFAnqjH)
+- [x] 4.6 Właściciel akceptuje edycję `ui-design.md` (pola opcjonalne, teksty znacznika jednostronnego, jednego dnia i przez przełom roku, błąd odwróconego zakresu, wiersze S-55) — zaakceptowane przez właściciela 2026-12-08, z błędem roku po 9999 z impl-review (F2)
