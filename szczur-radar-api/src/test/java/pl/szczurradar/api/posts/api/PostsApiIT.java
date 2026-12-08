@@ -61,7 +61,8 @@ import pl.szczurradar.api.user.UserRepository;
  * {@code GET /api/posts} (the feed), {@code GET /api/posts/{id}} and {@code /raw} (one assessed post and its
  * raw payload), {@code GET /api/admin/posts/failed} and {@code POST /api/admin/posts/restore}: order, pages,
  * totals, which posts, the latest attempt with its tie rule, the raw payload shown without a changed value,
- * the feed filter (FR-011a), and restoring dead posts (S-33; it starts no run). Each test rolls back.
+ * the feed filter (FR-011a) with its days of publication (FR-035), and restoring dead posts (S-33; it starts no
+ * run). Each test rolls back.
  */
 @SpringBootTest(properties = MigrateCommand.ENABLE_FLYWAY)
 @AutoConfigureMockMvc
@@ -722,6 +723,119 @@ class PostsApiIT {
 		assertThat(feed("q", "a".repeat(100))).hasStatusOk();
 	}
 
+	/**
+	 * FR-035: a day of publication is a day of the Warsaw calendar, not of UTC: in summer time 11 October starts
+	 * at 22:00 UTC of the 10th and ends before 22:00 UTC of the 11th.
+	 */
+	@Test
+	void aDayOfPublicationIsTheWarsawDayNotTheUtcOne() {
+		List<UUID> edges = warsawEdgesOfTheEleventh();
+
+		assertFeed(feed("from", "2026-10-11", "to", "2026-10-11"), 2, edges.get(2), edges.get(1));
+		assertFeed(feed("from", "2026-10-10", "to", "2026-10-10"), 1, edges.get(0));
+		assertFeed(feed("from", "2026-10-12", "to", "2026-10-12"), 1, edges.get(3));
+	}
+
+	/** The day the clocks go back (25 October 2026) has 25 hours: it ends at 23:00 UTC, not at 22:00. */
+	@Test
+	void theDayTheClocksGoBackKeepsAllOfItsTwentyFiveHours() {
+		UUID dayBefore = seeds.post(PostStage.ASSESSED, 0, "2026-10-24T21:59:59Z");
+		UUID first = seeds.post(PostStage.ASSESSED, 0, "2026-10-24T22:00:00Z");
+		UUID last = seeds.post(PostStage.ASSESSED, 0, "2026-10-25T22:59:59Z");
+		UUID dayAfter = seeds.post(PostStage.ASSESSED, 0, "2026-10-25T23:00:00Z");
+		List.of(dayBefore, first, last, dayAfter).forEach(post -> seeds.ok(post, "2026-10-26T08:00:00Z"));
+
+		assertFeed(feed("from", "2026-10-25", "to", "2026-10-25"), 2, last, first);
+		assertFeed(feed("from", "2026-10-26", "to", "2026-10-26"), 1, dayAfter);
+	}
+
+	/** Each bound works alone: {@code from} alone is "from that day", {@code to} alone "up to that day, inclusive". */
+	@Test
+	void eachDayBoundAloneLeavesOutOnlyThePostsOnItsSide() {
+		List<UUID> edges = warsawEdgesOfTheEleventh();
+
+		assertFeed(feed("from", "2026-10-11"), 3, edges.get(3), edges.get(2), edges.get(1));
+		assertFeed(feed("to", "2026-10-11"), 3, edges.get(2), edges.get(1), edges.get(0));
+		// An empty value is no bound, as without the parameter.
+		assertFeed(feed("from", ""), 4, edges.get(3), edges.get(2), edges.get(1), edges.get(0));
+		assertFeed(feed("from", "", "to", "2026-10-11"), 3, edges.get(2), edges.get(1), edges.get(0));
+		assertFeed(feed("from", "2026-10-11", "to", ""), 3, edges.get(3), edges.get(2), edges.get(1));
+	}
+
+	/**
+	 * The days narrow the page and both counts of the scope switch together with the target conditions, newest
+	 * first: a post outside the days never counts, whatever its targets.
+	 */
+	@Test
+	void theDaysNarrowThePageAndBothScopeCountsTogetherWithTheOtherFilters() {
+		UUID xtb = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T08:00:00Z");
+		UUID orlen = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T09:00:00Z");
+		UUID irrelevant = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T10:00:00Z");
+		UUID prefiltered = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T11:00:00Z");
+		UUID xtbDayBefore = seeds.post(PostStage.ASSESSED, 0, "2026-10-10T08:00:00Z");
+		UUID xtbDayAfter = seeds.post(PostStage.ASSESSED, 0, "2026-10-12T08:00:00Z");
+		List.of(xtb, xtbDayBefore, xtbDayAfter).forEach(post -> seeds.ok(post, "2026-10-13T08:00:00Z"));
+		seeds.ok(orlen, "2026-10-13T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, "Orlen", Direction.BEARISH, Assertiveness.UNHEDGED)));
+		seeds.ok(irrelevant, "2026-10-13T08:00:00Z", notInvestment());
+		seeds.prefiltered(prefiltered, "2026-10-13T08:00:00Z");
+
+		MvcTestResult investment = feed("from", "2026-10-11", "to", "2026-10-11");
+		assertFeed(investment, 2, orlen, xtb);
+		assertScope(investment, "investment", 2, 4);
+		MvcTestResult all = feed("from", "2026-10-11", "to", "2026-10-11", "scope", "all");
+		assertFeed(all, 4, prefiltered, irrelevant, orlen, xtb);
+		assertScope(all, "all", 2, 4);
+		assertFeed(feed("from", "2026-10-11", "to", "2026-10-11", "page", "1", "size", "1"), 2, xtb);
+		assertFeed(feed("q", "xtb"), 3, xtbDayAfter, xtb, xtbDayBefore);
+		for (String scope : List.of("investment", "all")) {
+			MvcTestResult byText = feed("q", "xtb", "from", "2026-10-11", "to", "2026-10-11", "scope", scope);
+			assertFeed(byText, 1, xtb);
+			assertScope(byText, scope, 1, 1);
+			MvcTestResult byDirection = feed("direction", "bullish", "from", "2026-10-11", "scope", scope);
+			assertFeed(byDirection, 2, xtbDayAfter, xtb);
+			assertScope(byDirection, scope, 2, 2);
+			MvcTestResult byKindUpTo = feed("kind", "company", "to", "2026-10-11", "scope", scope);
+			assertFeed(byKindUpTo, 3, orlen, xtb, xtbDayBefore);
+			assertScope(byKindUpTo, scope, 3, 3);
+		}
+	}
+
+	/** No limit and no "up to today": a day to come is an empty page with both counts zero, not an error. */
+	@Test
+	void aDayToComeIsAnEmptyPageWithZeroCounts() {
+		UUID post = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T08:00:00Z");
+		seeds.ok(post, "2026-10-12T08:00:00Z");
+
+		for (String scope : List.of("investment", "all")) {
+			MvcTestResult future = feed("from", "2099-01-01", "to", "2099-01-01", "scope", scope);
+			assertFeed(future, 0);
+			assertScope(future, scope, 0, 0);
+		}
+		// The widest range the rule allows reaches the database without an error.
+		assertFeed(feed("from", "0001-01-01", "to", "9999-12-31"), 1, post);
+	}
+
+	/**
+	 * A day is exactly {@code yyyy-MM-dd} with a year 1–9999, and {@code from} is never after {@code to}; anything
+	 * else is a 400 {@code invalid_request}, never a 500 or an empty page. One day ({@code from} = {@code to}) is
+	 * valid.
+	 */
+	@Test
+	void badDaysAndAnInvertedRangeAreAnInvalidRequest() {
+		for (String[] query : List.of(new String[] { "from", "2026-13-01" }, new String[] { "from", "11.10.2026" },
+				new String[] { "from", "+10000-01-01" }, new String[] { "to", "0000-12-31" },
+				new String[] { "from", "2026-10-11Z" }, new String[] { "to", "2026-10-11+02:00" },
+				new String[] { "from", "2026-2-01" }, new String[] { "from", "2026-02-29" },
+				new String[] { "from", "2026-10-12", "to", "2026-10-11" })) {
+			assertThat(feed(query)).as(String.join("=", query))
+				.hasStatus(HttpStatus.BAD_REQUEST)
+				.bodyJson()
+				.isStrictlyEqualTo("{\"detail\":\"invalid_request\"}");
+		}
+		assertThat(feed("from", "2026-10-11", "to", "2026-10-11")).hasStatusOk();
+	}
+
 	@Test
 	void theFailedListHasFailedAndDeadPostsWithTheirLatestAttempt() {
 		UUID failed = seeds.post(PostStage.FAILED, 1, "2026-10-01T09:00:00Z");
@@ -876,6 +990,19 @@ class PostsApiIT {
 		assertThat(restore("{\"postIds\":[\"" + dead + "\"]}")).hasStatusOk()
 			.bodyJson()
 			.isStrictlyEqualTo("{\"restored\":1}");
+	}
+
+	/**
+	 * Four assessed posts on the edges of 11 October in Warsaw (summer time, UTC+2), oldest first: the last second
+	 * of the 10th, the first and the last second of the 11th, the first second of the 12th.
+	 */
+	private List<UUID> warsawEdgesOfTheEleventh() {
+		List<UUID> edges = List.of(seeds.post(PostStage.ASSESSED, 0, "2026-10-10T21:59:59Z"),
+				seeds.post(PostStage.ASSESSED, 0, "2026-10-10T22:00:00Z"),
+				seeds.post(PostStage.ASSESSED, 0, "2026-10-11T21:59:59Z"),
+				seeds.post(PostStage.ASSESSED, 0, "2026-10-11T22:00:00Z"));
+		edges.forEach(post -> seeds.ok(post, "2026-10-13T08:00:00Z"));
+		return edges;
 	}
 
 	/**

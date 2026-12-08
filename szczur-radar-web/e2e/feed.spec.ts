@@ -1,6 +1,6 @@
 // Smoke of the list of posts (F-05): the list under /posts in the frames of its days, its filter under the button
-// "Filtry" and in the address with its markers over the list (S-51), the pager and the list's states (the shared
-// loading, empty and error states of S-48).
+// "Filtry" and in the address with its markers over the list (S-51), its range of days of publication (S-55), the pager
+// and the list's states (the shared loading, empty and error states of S-48).
 import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
@@ -9,6 +9,13 @@ const ORLEN_TITLE = 'Orlen ogłasza buyback za 4 mld zł'
 // Orlen link) has a target whose quote holds "orlen" — "Orlen", bullish: 27 posts, less the 3 that are instead not
 // investment related (n % 16 === 7), so 24, all on the first page of 50.
 const ORLEN_BULLISH_POSTS = 24
+
+// dev/mock-api.js by Warsaw day of publication (post n 17 min before the previous one, from 22:00 on 12 October):
+// posts 0–77 on the 12th, 78–162 on Sunday the 11th, 163–164 on Saturday the 10th. Sunday has 85 posts, 66 of them in
+// the default scope; Saturday 2, both in it. Of the 24 Orlen posts (all bullish) 13 are from Sunday, none from Saturday.
+const SUNDAY_POSTS = { investment: 66, all: 85 }
+const SATURDAY_POSTS = 2
+const ORLEN_SUNDAY_POSTS = 13
 
 /** The form "Filtr postów": its button "Filtry" and, once opened, its panel. */
 function filterForm(main: Locator): Locator {
@@ -30,6 +37,11 @@ function scopeOption(main: Locator, name: string): Locator {
 /** The markers of the applied filter over the list; "Wyczyść filtry" is also in the panel and the empty result. */
 function filterChips(main: Locator): Locator {
   return main.getByRole('list', { name: 'Włączone filtry', exact: true })
+}
+
+/** The rows of the list: each row is one link in an item of its day's list (the markers are buttons). */
+function postRows(main: Locator): Locator {
+  return main.getByRole('listitem').getByRole('link')
 }
 
 test('filtr po celu i stanowisku trafia do adresu i zawęża listę', async ({ page }) => {
@@ -114,6 +126,141 @@ test('stary adres listy z filtrem prowadzi na /posts z tym samym filtrem', async
   await expect(main.getByRole('listitem').getByRole('link')).toHaveCount(ORLEN_BULLISH_POSTS)
 })
 
+test('zakres dat trafia do adresu, zawęża listę i stoi jako jeden znacznik', async ({ page }) => {
+  await page.goto('/posts')
+  const main = page.getByRole('main')
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
+
+  await filterForm(main).getByRole('button', { name: 'Filtry', exact: true }).click()
+  const panel = filterPanel(main)
+  await panel.getByLabel('Od', { exact: true }).fill('2026-10-11')
+  await panel.getByLabel('Do', { exact: true }).fill('2026-10-11')
+  await panel.getByRole('button', { name: 'Filtruj', exact: true }).click()
+
+  await expect(page).toHaveURL('/posts?from=2026-10-11&to=2026-10-11')
+  await expect(panel).toBeHidden()
+  // Both days are one filter: one in the button's count, one marker.
+  await expect(filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true })).toBeVisible()
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['11.10.2026'])
+  await expect(filterChips(main).getByRole('button', { name: 'Usuń filtr: 11.10.2026', exact: true })).toBeVisible()
+  // The counts of both scopes are that day's, and every row of the first page stands under its one heading.
+  await expect(scopeOption(main, `Inwestycyjne ${SUNDAY_POSTS.investment}`)).toBeVisible()
+  await expect(scopeOption(main, `Wszystkie ${SUNDAY_POSTS.all}`)).toBeVisible()
+  const sunday = main.getByRole('region', { name: 'Niedziela, 11 października', exact: true })
+  await expect(sunday.getByRole('listitem')).toHaveCount(50)
+  await expect(postRows(main)).toHaveCount(50)
+  await expect(main.getByText('Strona 1 z 2', { exact: true })).toBeVisible()
+})
+
+test('„Od” późniejsze niż „Do” pokazuje błąd pola i nie zmienia adresu', async ({ page }) => {
+  await page.goto('/posts?q=orlen')
+  const main = page.getByRole('main')
+  await filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true }).click()
+  const panel = filterPanel(main)
+  const to = panel.getByLabel('Do', { exact: true })
+  await panel.getByLabel('Od', { exact: true }).fill('2026-10-12')
+  await to.fill('2026-10-11')
+  await expect(to).not.toHaveAttribute('aria-invalid')
+
+  await panel.getByRole('button', { name: 'Filtruj', exact: true }).click()
+
+  await expect(to).toHaveAttribute('aria-invalid', 'true')
+  await expect(to).toHaveAccessibleDescription('„Do” nie może być wcześniej niż „Od”.')
+  await expect(to).toBeFocused()
+  await expect(panel).toBeVisible()
+  await expect(page).toHaveURL('/posts?q=orlen')
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
+
+  // Another day takes the error off.
+  await to.fill('2026-10-13')
+  await expect(to).not.toHaveAttribute('aria-invalid')
+})
+
+test('rok dłuższy niż cztery cyfry w „Od” pokazuje błąd pola i nie zmienia adresu', async ({ page }) => {
+  await page.goto('/posts?q=orlen')
+  const main = page.getByRole('main')
+  await filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true }).click()
+  const panel = filterPanel(main)
+  const from = panel.getByLabel('Od', { exact: true })
+  // Typed as a user types it, from the field's first part (day and month 01, so their order does not matter): `fill`
+  // takes only a yyyy-MM-dd value, and Chromium's field takes a year of up to six digits, so its value becomes
+  // 10000-01-01.
+  await from.focus()
+  await from.pressSequentially('010110000')
+  await expect(from).toHaveValue('10000-01-01')
+
+  await panel.getByRole('button', { name: 'Filtruj', exact: true }).click()
+
+  await expect(from).toHaveAttribute('aria-invalid', 'true')
+  await expect(from).toHaveAccessibleDescription('Rok nie może być późniejszy niż 9999.')
+  await expect(from).toBeFocused()
+  await expect(panel).toBeVisible()
+  await expect(page).toHaveURL('/posts?q=orlen')
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
+})
+
+test('data wpisana w części w „Od” pokazuje błąd pola zamiast dymka przeglądarki i nie zmienia adresu', async ({ page }) => {
+  await page.goto('/posts?q=orlen')
+  const main = page.getByRole('main')
+  await filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true }).click()
+  const panel = filterPanel(main)
+  const from = panel.getByLabel('Od', { exact: true })
+  // Day and month 01 without the year: Chromium's field then has no value and its input is bad.
+  await from.focus()
+  await from.pressSequentially('0101')
+  await expect(from).toHaveValue('')
+  expect(await from.evaluate((field: HTMLInputElement) => field.validity.badInput)).toBe(true)
+
+  await panel.getByRole('button', { name: 'Filtruj', exact: true }).click()
+
+  await expect(from).toHaveAttribute('aria-invalid', 'true')
+  await expect(from).toHaveAccessibleDescription('Wpisz pełną datę.')
+  await expect(from).toBeFocused()
+  await expect(panel).toBeVisible()
+  await expect(page).toHaveURL('/posts?q=orlen')
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
+})
+
+test('znacznik zakresu zdejmuje obie daty, a reszta filtra zostaje', async ({ page }) => {
+  await page.goto('/posts?q=orlen&from=2026-10-10&to=2026-10-11')
+  const main = page.getByRole('main')
+  const chips = filterChips(main).getByRole('button', { name: /^Usuń filtr: / })
+  await expect(chips).toHaveText(['Cel: orlen', '10.10–11.10.2026'])
+  await expect(filterForm(main).getByRole('button', { name: 'Filtry: 2', exact: true })).toBeVisible()
+  await expect(scopeOption(main, `Inwestycyjne ${ORLEN_SUNDAY_POSTS}`)).toBeVisible()
+  await expect(postRows(main)).toHaveCount(ORLEN_SUNDAY_POSTS)
+
+  await filterChips(main).getByRole('button', { name: 'Usuń filtr: 10.10–11.10.2026', exact: true }).click()
+
+  await expect(page).toHaveURL('/posts?q=orlen')
+  await expect(chips).toHaveText(['Cel: orlen'])
+  // The range was the last marker: the focus goes to the button "Filtry".
+  await expect(filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true })).toBeFocused()
+  await expect(scopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeVisible()
+  await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
+})
+
+// Not "Od" alone on the 12th: the first page without a filter has only rows of the 12th too, so it would not tell the
+// filter from none.
+test('samo „Do” zawęża listę do tego dnia', async ({ page }) => {
+  await page.goto('/posts')
+  const main = page.getByRole('main')
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
+
+  await filterForm(main).getByRole('button', { name: 'Filtry', exact: true }).click()
+  const panel = filterPanel(main)
+  await panel.getByLabel('Do', { exact: true }).fill('2026-10-10')
+  await panel.getByRole('button', { name: 'Filtruj', exact: true }).click()
+
+  await expect(page).toHaveURL('/posts?to=2026-10-10')
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Do 10.10.2026'])
+  await expect(scopeOption(main, `Inwestycyjne ${SATURDAY_POSTS}`)).toBeVisible()
+  await expect(scopeOption(main, `Wszystkie ${SATURDAY_POSTS}`)).toBeVisible()
+  const saturday = main.getByRole('region', { name: 'Sobota, 10 października', exact: true })
+  await expect(saturday.getByRole('listitem')).toHaveCount(SATURDAY_POSTS)
+  await expect(postRows(main)).toHaveCount(SATURDAY_POSTS)
+})
+
 // dev/mock-api.js: post n is published 17 min before the previous one, from 2026-10-12, 22:00 in Warsaw. The second
 // page of the default scope (its posts 50–99, without the prefiltered and the not investment related ones: posts
 // 65–129) runs from 03:35 on 12 October to 09:44 on the 11th: its first 10 rows are Monday's, the last one at 00:11,
@@ -157,6 +304,31 @@ test.describe('na najwęższym ekranie', () => {
     await page.evaluate(() => document.fonts.ready)
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  })
+
+  test('otwarty panel z datami przy 320 px nie przewija się w poziomie', async ({ page }) => {
+    await page.goto('/posts?q=orlen&from=2026-10-11&to=2026-10-12')
+    const main = page.getByRole('main')
+    await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
+    await expect(page.getByRole('banner').getByText('Dane:', { exact: true })).toBeVisible()
+
+    await filterForm(main).getByRole('button', { name: 'Filtry: 2', exact: true }).click()
+    const panel = filterPanel(main)
+    await expect(panel.getByLabel('Od', { exact: true })).toHaveValue('2026-10-11')
+    await expect(panel.getByLabel('Do', { exact: true })).toHaveValue('2026-10-12')
+    await page.evaluate(() => document.fonts.ready)
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    // The panel clips its content (overflow: hidden), so a field too wide would be cut off without any page scroll:
+    // the panel and both day fields must end inside the screen.
+    for (const box of [
+      await panel.boundingBox(),
+      await panel.getByLabel('Od', { exact: true }).boundingBox(),
+      await panel.getByLabel('Do', { exact: true }).boundingBox(),
+    ]) {
+      expect(box).not.toBeNull()
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320)
+    }
   })
 })
 

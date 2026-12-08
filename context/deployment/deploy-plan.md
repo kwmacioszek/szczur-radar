@@ -2589,7 +2589,7 @@ Change: `pr-env-scenarios-in-ci` (its folder moves to `context/archive/` when th
 
 | Scenario (`PrEnvScenariosIT`) | Slice and PR-env step it replaces |
 | --- | --- |
-| A `aRangeOfTwoSourcesRunsFromItsStartToTheFeed` — an admin's range of one day, no source named: every step `succeeded`, `wykop` and `reddit` `succeeded`, `/api/deploy-safety` safe, a Reddit post with its channel, `webUrl` and `/raw`, a Wykop post with its recorded targets, the r/stocks line of removed posts, no ERROR | S-17 step 1 (section S-17, "PR-env verification"); S-20 plan criterion 5.2 (the run's `sourceResults`); S-27 plan criteria 5.4–5.5 (Reddit `succeeded` without skipped elements, a Reddit post in the feed with its raw payload; the scenario's subreddit is r/inwestowanie, the PR env's was r/ValueInvesting); S-32 step 1 (a normal run unchanged) |
+| A `aRangeOfTwoSourcesRunsFromItsStartToTheFeed` — an admin's range of one day, no source named: every step `succeeded`, `wykop` and `reddit` `succeeded`, `/api/deploy-safety` safe, a Reddit post with its channel, `webUrl` and `/raw`, a Wykop post with its recorded targets, the feed by each source's Warsaw day of publication (`/api/posts?scope=all&from=2026-10-01&to=2026-10-01` only Wykop's posts of that day, `from` = `to` = 2026-10-27 only Reddit's, the two days' `total`s add up to the feed's without the filter), the r/stocks line of removed posts, no ERROR | S-17 step 1 (section S-17, "PR-env verification"); S-20 plan criterion 5.2 (the run's `sourceResults`); S-27 plan criteria 5.4–5.5 (Reddit `succeeded` without skipped elements, a Reddit post in the feed with its raw payload; the scenario's subreddit is r/inwestowanie, the PR env's was r/ValueInvesting); S-32 step 1 (a normal run unchanged); S-55's PR-env step "the date filter on a real run's posts" (section S-55; the filter's look and the panel stay with the agent's `playwright-cli` check) |
 | B `theSameRangeAgainStoresNoDuplicates` — the same range again: `[retry, range]`, the range `newPosts` 0, both sources `succeeded`, no post stored twice | S-27 plan criterion 5.6 |
 | C `aSourceDownInAnAdminsRunIsItsOwnResult` — Reddit down: `partial`, `source_failed`, `reddit failed: RedditApiException…`, Wykop's posts in the feed, the bell, one `RUN_NEEDS_ATTENTION` with `(range, admin) ended partial` and `/admin/runs/<id>` | S-20's main behaviour, which its PR env could not check (no second source yet, section S-20), with S-18's signals |
 | D `anEmptySourceInTheCronsRunEndsPartial` — Reddit empty in the cron's run: `/internal/pipeline-runs/{id}` `partial` (the cron's exit 0), `scheduled`, `source_empty`, the range D-2…D-1, `RUN_NEEDS_ATTENTION` with `(range, cron) ended partial` | S-20 (an empty source next to another's posts; the API raises a cron run that exits 0); no PR-env step before |
@@ -2759,6 +2759,36 @@ The API and the web deploy apart, from the same commit:
 ### Rollback
 
 Revert the change: there is no migration and no data step. The deploy window above applies in reverse: an open new SPA on the reverted API may not render the list until it is reloaded.
+
+## S-55: filtr po dacie publikacji (publication-date-filter)
+
+**Status:** delivered by PR #208; production verification and closure in issue #187.
+
+Change: `publication-date-filter` (its folder moves to `context/archive/` when the change is archived). Until S-55 the list `/posts` was narrowed only by a target of a post's assessment (its quote, kind and stance). S-55 adds the day of publication in the Warsaw calendar (PRD: FR-035, must-have): the fields "Od" and "Do" in the panel "Filtry", each optional, kept in the address as `from` and `to` and shown over the list as one marker (`context/foundation/ui-design.md`, "Filtry"). No migration, no new variable, no IaC change, no change to the pipeline, the crons or the answer's shape (`posts-page.json`); the list still has no hidden default period.
+
+### What changes
+
+- **`GET /api/posts?from=<yyyy-MM-dd>&to=<yyyy-MM-dd>`.** Days of publication in the Warsaw calendar, both inclusive, each optional (empty = no bound; one day is `from` = `to`). `PostController` turns them into the bounds `[start of from, start of the day after to)` with `PipelineRunService.ZONE`, so a 23- or 25-hour day counts right; the two conditions sit in `PostRepository.FEED`, so the page, `total` and both `scopeCounts` count the same posts. A day in another format (`11.10.2026`, `2026-10-11Z`), a year outside 1–9999 or `from` after `to` is 400 `invalid_request`; the range has no length limit, and a day to come gives an empty page.
+- **The SPA.** "Od" and "Do" are the browser's date fields in the panel "Filtry". "Filtruj" puts `from` and `to` into the address; the range counts once in "Filtry: N" and has one marker ("11.10–12.10.2026", across a year "28.12.2026–3.01.2027", one day "11.10.2026", one bound "Od 11.10.2026" or "Do 12.10.2026") that takes off both days. "Od" after "Do" applies nothing: the error „„Do” nie może być wcześniej niż „Od”.” stands under "Do". Nor does a field with a year past 9999, which the browser's field takes („Rok nie może być późniejszy niż 9999.”; the bound is `limits.dayMaxYear` of `rules.json`, equal to the API's), or with a date typed only in part („Wpisz pełną datę.”): the error stands under that field. The range stays through the pager, the scope switch, opening and closing a post and "Poprzedni"/"Następny post"; "Wyczyść filtry" takes it off with the rest. A hand-made link with a day that is none or a reversed pair drops it.
+- **The cost.** The two conditions only narrow the rows; without a date filter the request costs what it did (section S-52, step 3). No new index: the parked roadmap item "Wydajność filtra feedu przy dużej liczbie postów" stays as it is.
+
+### Deploy window
+
+The API and the web deploy apart, from the same commit:
+
+- An old SPA in an open tab, reading the new API, sends no `from`/`to` and gets the same answers as before.
+- A new SPA, reading the old API, sends `from`/`to`, which the old API ignores: the marker shows the range over an unfiltered list until the API is deployed. A reload after both deploys fixes it.
+
+### Runbook — after the merge (agent via `playwright-cli`, the owner logs in in the agent's window; tracked in issue #187, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, not while the 02:00 UTC backup runs, and not while a run is `RUNNING`. No migration.
+1. **CI on `main`** green; `railway-config` plans no change on production. The API's start log has no ERROR, and `/api/ready` answers 200.
+2. **The filter on production's posts.** The agent opens a visible browser with an in-memory profile (`playwright-cli -s=<name> open --headed --browser=chromium <web-url>`) and the owner logs in in that window; the password and the session cookie never pass through the agent. On `/posts` without a filter the agent notes the switch's counts ("Inwestycyjne N", "Wszystkie M"). Then `/posts?from=<D-1>&to=<D-1>` (D-1: yesterday in the Warsaw calendar, `yyyy-MM-dd`, a day the night's run covers): "Filtry: 1", one marker with that day ("Usuń filtr: <d.mm.yyyy>"), every row of the page under that one day's heading, and both counts lower than without the filter and above 0 (0 means no post of D-1: check the night's run in `/admin` first). "Usuń filtr: …" gives back the counts without the filter. The agent closes the browser.
+3. **Record and close.** Comment on issue #187: the merge commit, the deployment IDs, the day checked and the counts with and without the filter (numbers only, no post content). Close #187 only after this verification.
+
+### Rollback
+
+Revert the change: there is no migration and no data step. In the deploy window of a revert, an open new SPA on the reverted API shows the range's marker over an unfiltered list until it is reloaded.
 
 ## Phases
 

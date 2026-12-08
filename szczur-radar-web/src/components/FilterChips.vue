@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // The applied filter over the list, one marker per key (ui-design.md, "Filtry"): each marker is a button that takes
-// its key off ("Usuń filtr: Cel: orlen"), and "Wyczyść filtry" at the end of the row takes off all of them. Nothing
-// without a filter. The view changes the address; `focus` lets it put the focus on the marker that took the place of
-// the removed one.
+// its key off ("Usuń filtr: Cel: orlen"; the range of days is its own text, "Usuń filtr: 11.10–12.10.2026", and takes
+// off both its days), and "Wyczyść filtry" at the end of the row takes off all of them. Nothing without a filter. The
+// view changes the address; `focus` lets it put the focus on the marker that took the place of the removed one.
 import { computed } from 'vue'
 import type { PostFilter } from '../api/posts'
 import { type FilterKey, activeFilterKeys } from '../feedFilter'
-import { label } from '../labels'
+import { label, publicationRangeLabel } from '../labels'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{ filter: PostFilter }>()
@@ -16,23 +16,23 @@ const emit = defineEmits<{
   clear: []
 }>()
 
-/** The marker's text before its value. */
-const NAMES: Record<FilterKey, string> = { q: 'Cel', kind: 'Rodzaj', direction: 'Stanowisko' }
+/** The marker's text before its value; the range of days has none, its text is the range itself. */
+const NAMES: Record<Exclude<FilterKey, 'date'>, string> = { q: 'Cel', kind: 'Rodzaj', direction: 'Stanowisko' }
 
-function value(filter: PostFilter, key: FilterKey): string {
+function text(filter: PostFilter, key: FilterKey): string {
   switch (key) {
     case 'q':
-      return filter.q ?? ''
+      return `${NAMES.q}: ${filter.q ?? ''}`
     case 'kind':
-      return label('targetKind', filter.kind ?? '')
+      return `${NAMES.kind}: ${label('targetKind', filter.kind ?? '')}`
     case 'direction':
-      return label('direction', filter.direction ?? '')
+      return `${NAMES.direction}: ${label('direction', filter.direction ?? '')}`
+    case 'date':
+      return publicationRangeLabel(filter.from, filter.to)
   }
 }
 
-const chips = computed(() =>
-  activeFilterKeys(props.filter).map((key) => ({ key, text: `${NAMES[key]}: ${value(props.filter, key)}` })),
-)
+const chips = computed(() => activeFilterKeys(props.filter).map((key) => ({ key, text: text(props.filter, key) })))
 
 const buttons = new Map<FilterKey, HTMLButtonElement>()
 

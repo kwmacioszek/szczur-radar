@@ -152,6 +152,31 @@ export function formatDate(iso: string): string {
   return date.format(new Date(iso))
 }
 
+/** A day `yyyy-MM-dd` as `formatDate` writes it, e.g. `1.10.2026`, and without its year, e.g. `1.10`. */
+function dayParts(day: string): { short: string; full: string; year: string } {
+  const [year = '', month = '', dayOfMonth = ''] = day.split('-')
+  const short = `${Number(dayOfMonth)}.${month}`
+  return { short, full: `${short}.${year}`, year }
+}
+
+/**
+ * The range of days of publication of the feed filter (`from`, `to`: days `yyyy-MM-dd` of the Warsaw calendar), in the
+ * style of `formatDate` and from the text of the days, with no time zone: `11.10–12.10.2026`, across a year
+ * `28.12.2026–3.01.2027`, one day `11.10.2026`, one bound `Od 11.10.2026` or `Do 12.10.2026`; nothing without either.
+ * An en dash without spaces between the days (ui-design.md, "Daty, godziny i liczby").
+ */
+export function publicationRangeLabel(from?: string, to?: string): string {
+  if (from && to) {
+    const start = dayParts(from)
+    const end = dayParts(to)
+    if (from === to) return start.full
+    return start.year === end.year ? `${start.short}–${end.full}` : `${start.full}–${end.full}`
+  }
+  if (from) return `Od ${dayParts(from).full}`
+  if (to) return `Do ${dayParts(to).full}`
+  return ''
+}
+
 const count = new Intl.NumberFormat('pl-PL')
 
 /** A count as Polish text: a space every three digits from five digits on, e.g. `3134`, `12 345`. */
