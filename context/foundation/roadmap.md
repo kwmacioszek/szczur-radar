@@ -3,7 +3,7 @@ project: "Szczur Radar"
 version: 6
 status: draft # draft | active | locked
 created: 2026-09-27
-updated: 2026-12-05
+updated: 2026-12-08
 prd_version: 4
 main_goal: quality
 top_blocker: capacity # 19 pozycji, jeden recenzent i osoba mergująca; fundament UI dotyka wspólnych plików (tokeny, komponenty, router), więc pierwsze fale są sekwencyjne; darmowe runnery GitHuba muszą zmieścić testy w przeglądarce i zrzuty
@@ -129,7 +129,7 @@ Na Wykopie (#gielda) i Reddicie codziennie pojawiają się setki postów o inwes
 | S-52 | investment-posts-by-default   | użytkownik widzi domyślnie tylko posty inwestycyjne, a przełącznik „Inwestycyjne N / Wszystkie M” pokazuje resztę | S-51          | FR-007 (doprecyzowanie v4) | done |
 | S-53 | reader-quote-highlighting     | użytkownik widzi w panelu posta podświetlone fragmenty, na których oparto ocenę, i przechodzi do poprzedniego i następnego posta | S-51          | FR-009 (doprecyzowanie v4) | done |
 | S-54 | post-list-sorting             | użytkownik ustawia kolejność listy postów w panelu filtrów (data, źródło, pola oceny) | S-51          | FR-008, FR-011b | proposed |
-| S-55 | publication-date-filter       | użytkownik zawęża listę do dnia albo zakresu dat publikacji polami „Od” i „Do” w panelu filtrów | S-51          | FR-035 | proposed |
+| S-55 | publication-date-filter       | użytkownik zawęża listę do dnia albo zakresu dat publikacji polami „Od” i „Do” w panelu filtrów | S-51          | FR-035 | done |
 | S-56 | post-content-search           | użytkownik wyszukuje posty po słowach w tytule i treści w polu „Szukaj w postach” nad listą | S-51          | FR-036 | proposed |
 | S-57 | target-catalog                | użytkownik widzi katalog celów z liczbą postów i udziałem stanowisk i przechodzi do postów wybranego celu | S-52          | FR-037, FR-038, FR-011a (doprecyzowanie v4) | proposed |
 | S-58 | target-card-stance-shares     | użytkownik otwiera kartę celu w panelu na ekranie katalogu: proporcje stanowisk autorów i wypowiedzi o tym celu | S-57          | FR-038 | proposed |
@@ -357,7 +357,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** nowy parametr w kontrakcie listy po obu stronach (plik kontraktu, typ TS, atrapa); przegląd dnia (S-59) stoi na nim; dzieli panel filtrów z S-54 i S-56.
-- **Status:** proposed
+- **Status:** done
 
 ### S-56: Wyszukiwanie w treści
 
@@ -577,3 +577,4 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **S-52: użytkownik widzi w listach domyślnie tylko posty inwestycyjne, bez postów `not_investment_related` i wyniku odsiewu (post bez treści); przełącznik dwóch stanów z liczbami „Inwestycyjne N / Wszystkie M” na ekranie postów pokazuje resztę i przełącza cały widok (listę, liczniki, proporcje); katalog celów, karta celu i przegląd dnia dostają ten sam przełącznik w S-57, S-58 i S-59.** — Archived 2026-12-04 → `context/archive/2026-12-02-investment-posts-by-default/`. Lesson: —.
 - **S-53: użytkownik widzi w panelu posta podświetlone w treści fragmenty, na których oparto ocenę (anchory celów i cytaty tez; także w tytule, gdy cytat z niego pochodzi, oraz miejsce celu bez twierdzeń), może podświetlenie wyłączyć i przechodzi do poprzedniego i następnego posta bieżącej listy; to część panelu z S-51, a nie osobny ekran.** — Archived 2026-12-05 → `context/archive/2026-12-02-reader-quote-highlighting/`. Lesson: —.
 - **S-60: operator widzi osobno dla każdego źródła udział celów, których anchor równa się kanałowi posta, w oknie 7 dni w podsumowaniu nocy i w części „Jakość ocen” panelu admina, w tym samym wzorze miary co pozostałe, i dostaje sygnał przy przejściu progu tym samym kanałem co pozostałe miary jakości.** — Archived 2026-12-04 → `context/archive/2026-12-02-channel-as-target-quality/`. Lesson: —.
+- **S-55: użytkownik zawęża listę do dnia albo zakresu dat publikacji (kalendarz warszawski) polami „Od” i „Do” w panelu filtrów, także razem z pozostałymi filtrami; wybrany zakres widać jako znacznik nad listą, a lista nie ma ukrytego domyślnego okresu.** — Archived 2026-12-08 → `context/archive/2026-12-07-publication-date-filter/`. Lesson: —.
