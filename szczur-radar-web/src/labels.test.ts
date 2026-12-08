@@ -12,6 +12,7 @@ import {
   postOrigin,
   postTitle,
   postType,
+  publicationRangeLabel,
 } from './labels'
 
 const NOW = Date.parse('2026-10-15T08:00:00Z')
@@ -138,6 +139,25 @@ describe('formatDate', () => {
   it('gives the Warsaw day of an instant', () => {
     expect(formatDate('2026-10-10T22:00:00Z')).toBe('11.10.2026')
     expect(formatDate('2026-10-11T21:59:59Z')).toBe('11.10.2026')
+  })
+})
+
+describe('publicationRangeLabel', () => {
+  // ui-design.md, "Daty, godziny i liczby": an en dash (U+2013) without spaces between the days.
+  it.each([
+    ['a range within a year', '2026-10-11', '2026-10-12', '11.10\u201312.10.2026'],
+    ['a range across a year', '2026-12-28', '2027-01-03', '28.12.2026\u20133.01.2027'],
+    ['one day', '2026-10-11', '2026-10-11', '11.10.2026'],
+    ['from alone', '2026-10-11', undefined, 'Od 11.10.2026'],
+    ['to alone', undefined, '2026-10-12', 'Do 12.10.2026'],
+  ])('writes %s as its text', (_, from, to, text) => {
+    expect(publicationRangeLabel(from, to)).toBe(text)
+  })
+
+  it('takes the days as they are written, with no time zone', () => {
+    // Midnight in UTC is still the day before in some zones; the text never moves to it.
+    expect(publicationRangeLabel('2026-10-01', '2026-10-01')).toBe('1.10.2026')
+    expect(publicationRangeLabel('2026-10-01', '2026-10-01')).toBe(formatDate('2026-09-30T22:00:00Z'))
   })
 })
 

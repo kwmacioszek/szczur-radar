@@ -1102,6 +1102,59 @@ describe('FeedView', () => {
       expect(wrapper.find('.posts').attributes('aria-busy')).toBeUndefined()
     })
 
+    describe('range of days of publication', () => {
+      it('loads the list again with the new day when from changes in the address', async () => {
+        vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 3))
+        const { router } = await mountFeed('/posts?q=orlen&from=2026-10-11&to=2026-10-12')
+        expect(fetchPosts).toHaveBeenLastCalledWith(
+          0,
+          50,
+          { q: 'orlen', from: '2026-10-11', to: '2026-10-12' },
+          'investment',
+        )
+
+        await router.push('/posts?q=orlen&from=2026-10-12&to=2026-10-12')
+        await flushPromises()
+
+        expect(fetchPosts).toHaveBeenCalledTimes(2)
+        expect(fetchPosts).toHaveBeenLastCalledWith(
+          0,
+          50,
+          { q: 'orlen', from: '2026-10-12', to: '2026-10-12' },
+          'investment',
+        )
+      })
+
+      it('keeps the range when paging and when the scope changes', async () => {
+        vi.mocked(fetchPosts).mockImplementation(async (page, _size, _filter, scope) =>
+          scoped([post('1')], { investment: 120, all: 120 }, scope, page),
+        )
+        const { wrapper, router } = await mountFeed('/posts?from=2026-10-11&to=2026-10-12')
+        const range = { from: '2026-10-11', to: '2026-10-12' }
+
+        await button(wrapper, 'Starsze').trigger('click')
+        await flushPromises()
+        expect(router.currentRoute.value.query).toEqual({ ...range, page: '1' })
+        expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, range, 'investment')
+
+        await wrapper
+          .find('[role="group"][aria-label="Zakres postów"]')
+          .findAll('button')
+          .find((candidate) => candidate.text().startsWith('Wszystkie'))!
+          .trigger('click')
+        await flushPromises()
+        expect(router.currentRoute.value.query).toEqual({ ...range, scope: 'all' })
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, range, 'all')
+        expect(wrapper.find('ol > li a').attributes('href')).toBe('/posts/1?from=2026-10-11&to=2026-10-12&scope=all')
+      })
+
+      it('drops a reversed range from the address instead of sending it', async () => {
+        vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 3))
+        await mountFeed('/posts?q=orlen&from=2026-10-12&to=2026-10-11')
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'orlen' }, 'investment')
+      })
+    })
+
     it('does not reload when the address changes outside the page and the filter', async () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 120))
       const { router } = await mountFeed('/posts?q=xtb')

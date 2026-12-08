@@ -523,6 +523,8 @@ class FeedScopeCostProbe {
 		values.put("pattern", pattern);
 		values.put("kind", null);
 		values.put("direction", null);
+		values.put("publishedFrom", null);
+		values.put("publishedBefore", null);
 		values.put("prefilter", Provenance.Source.PREFILTER.value());
 		values.put("irrelevant", Relevance.NOT_INVESTMENT_RELATED.value());
 		return values;

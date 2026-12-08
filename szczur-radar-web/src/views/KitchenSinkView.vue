@@ -293,11 +293,11 @@ function modelAssessment(targets: Target[], flags: Flag[], claims: Claim[] = [])
   }
 }
 
-/** The feed filter as applied from the address, every field set. */
-const activeFilter: PostFilter = { q: 'orlen', kind: 'company', direction: 'bullish' }
+/** The feed filter as applied from the address, every field set: four filters, the range of days counted once. */
+const activeFilter: PostFilter = { q: 'orlen', kind: 'company', direction: 'bullish', from: '2026-10-11', to: '2026-10-12' }
 
-/** The feed filter of the list's markers: a target and a stance. */
-const twoKeyFilter: PostFilter = { q: 'orlen', direction: 'bullish' }
+/** The feed filter of the list's markers: a target and a range of days, as in the design's prototype. */
+const twoKeyFilter: PostFilter = { q: 'orlen', from: '2026-10-11', to: '2026-10-12' }
 
 /** The open sample of "Filtry" (a click outside or Escape closes it, as in the app). */
 const filterOpen = ref(true)
@@ -1266,7 +1266,7 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
           <FilterChips class="sample-chips" :filter="twoKeyFilter" />
         </li>
         <li class="variant filter-sample" :class="{ open: filterOpen }">
-          <p class="sample-title">Otwarte, trzy filtry</p>
+          <p class="sample-title">Otwarte, cztery filtry z zakresem dni</p>
           <FeedFilter v-model:open="filterOpen" :filter="activeFilter" />
         </li>
       </ul>
@@ -1564,9 +1564,10 @@ h3 {
   margin-top: var(--space-3);
 }
 
-/* An open filter keeps room below its button for the panel, which overlays the page (one column at 375 px). */
+/* An open filter keeps room below its button for the panel, which overlays the page (one column at 375 px: its five
+   fields, "Od" and "Do" included, end about 39rem below the sample's top). */
 .filter-sample.open {
-  min-height: 33rem;
+  min-height: 43rem;
 }
 
 /* A bar like the application's: positioned, so the panel opens below it, aligned to its right edge. */

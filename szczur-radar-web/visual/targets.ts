@@ -39,7 +39,8 @@ const POSTS_PAGE = 50
 export const POSTS_SHOWN_ROWS = 6
 
 // dev/mock-api.js: of the 165 posts, 24 of variant 5 have the target "Orlen", bullish: 27, less the 3 that are instead
-// not investment related (e2e/feed.spec.ts).
+// not investment related (e2e/feed.spec.ts). All 24 are from 11 and 12 October, so the range of those two days keeps
+// them.
 const ORLEN_BULLISH_POSTS = 24
 
 // The scope "Wszystkie" on the same page: post 4 (the 5th row) is the prefilter's and post 7 (the 8th) the first not
@@ -238,16 +239,20 @@ export const VIEWS: readonly View[] = [
   },
   {
     name: 'view-posts-filters',
-    risk: 'otwarty panel filtrów ze znacznikami nie zmienia wyglądu i nie łamie dostępności',
-    path: '/posts?q=orlen&direction=bullish',
+    risk: 'otwarty panel filtrów z zakresem dat i znacznikami nie zmienia wyglądu i nie łamie dostępności',
+    path: '/posts?q=orlen&from=2026-10-11&to=2026-10-12',
     modes: { AUTH: 'user' },
-    // The filter in the address, its markers over the list, and the panel opened by a click on "Filtry: 2": the pointer
-    // then leaves for the window's corner, so no hover is on the screenshot (and a click gives no focus ring).
+    // The filter in the address (a target and a range of days, as in the design's prototype), its markers over the list,
+    // and the panel opened by a click on "Filtry: 2": the pointer then leaves for the window's corner, so no hover is on
+    // the screenshot (and a click gives no focus ring).
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
       await expect(feedScopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeEnabled()
-      await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveCount(2)
+      await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
+        'Cel: orlen',
+        '11.10–12.10.2026',
+      ])
       await freshnessLoaded(page)
       await waitForFonts(page)
       const toggle = main.getByRole('button', { name: 'Filtry: 2', exact: true })
@@ -256,6 +261,8 @@ export const VIEWS: readonly View[] = [
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
       const panel = main.getByRole('group', { name: 'Filtry', exact: true })
       await expect(panel.getByLabel('Spółka lub temat', { exact: true })).toHaveValue('orlen')
+      await expect(panel.getByLabel('Od', { exact: true })).toHaveValue('2026-10-11')
+      await expect(panel.getByLabel('Do', { exact: true })).toHaveValue('2026-10-12')
       await expect(panel.getByRole('button', { name: 'Filtruj', exact: true })).toBeVisible()
     },
     viewportOnly: true,

@@ -13,9 +13,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -121,6 +123,9 @@ class PrEnvScenariosIT {
 
 	/** The one day of a scenario's range. The fakes answer their fixture day for any range. */
 	private static final LocalDate DAY = LocalDate.parse("2026-10-27");
+
+	/** The day of Wykop's fixture in the Warsaw calendar; Reddit's is {@link #DAY}. */
+	private static final LocalDate WYKOP_DAY = LocalDate.parse("2026-10-01");
 
 	private static final MutableClock CLOCK = new MutableClock(NOW);
 
@@ -253,9 +258,10 @@ class PrEnvScenariosIT {
 	}
 
 	/**
-	 * S-17 step 1, S-20 step 5.2, S-27 steps 5.4–5.5 and S-32's PR-env step: an admin's range of one day, no
-	 * source named, ends with every step closed, each source's result, the deploy guard released, Reddit's post in
-	 * the feed with its raw payload and Wykop's post with the model's recorded targets.
+	 * S-17 step 1, S-20 step 5.2, S-27 steps 5.4–5.5, S-32's and S-55's PR-env steps: an admin's range of one day,
+	 * no source named, ends with every step closed, each source's result, the deploy guard released, the feed
+	 * narrowed by each source's day of publication, Reddit's post in the feed with its raw payload and Wykop's post
+	 * with the model's recorded targets.
 	 */
 	@Test
 	void aRangeOfTwoSourcesRunsFromItsStartToTheFeed() {
@@ -307,6 +313,21 @@ class PrEnvScenariosIT {
 		assertThat(items)
 			.filteredOn(item -> "not_investment_related".equals(item.at("/assessment/output/relevance").asString()))
 			.hasSize(NOT_INVESTMENT.size());
+
+		// S-55: the days of publication, in the Warsaw calendar, narrow the run's feed — Wykop's day and Reddit's day
+		// each give only their posts, and the days the posts fall on add up to the feed without the filter.
+		assertThat(feedOfTheDay(WYKOP_DAY).get("items")).isNotEmpty()
+			.allSatisfy(item -> assertThat(day(item.get("publishedAt"))).isEqualTo(WYKOP_DAY))
+			.allSatisfy(item -> assertThat(item.get("source").asString()).isEqualTo("wykop"));
+		assertThat(feedOfTheDay(DAY).get("items")).isNotEmpty()
+			.allSatisfy(item -> assertThat(day(item.get("publishedAt"))).isEqualTo(DAY))
+			.allSatisfy(item -> assertThat(item.get("source").asString()).isEqualTo("reddit"));
+		Set<LocalDate> days = items.stream()
+			.map(item -> day(item.get("publishedAt")))
+			.collect(Collectors.toCollection(TreeSet::new));
+		assertThat(days).containsExactly(WYKOP_DAY, DAY);
+		assertThat(days.stream().mapToInt(day -> feedOfTheDay(day).get("total").asInt()).sum())
+			.isEqualTo(all.get("total").asInt());
 		JsonNode reddit = items.stream()
 			.filter(item -> "reddit".equals(item.get("source").asString())
 					&& "inwestowanie".equals(item.get("channel").asString())
@@ -717,6 +738,11 @@ class PrEnvScenariosIT {
 		MvcTestResult result = mvc.get().uri(uri).with(asAdmin()).exchange();
 		assertThat(result).as("GET " + uri).hasStatusOk();
 		return JSON.readTree(body(result));
+	}
+
+	/** The feed's scope {@code all} of one day of publication ({@code from} = {@code to} = {@code day}). */
+	private JsonNode feedOfTheDay(LocalDate day) {
+		return get("/api/posts?scope=all&size=100&from=" + day + "&to=" + day);
 	}
 
 	/** {@code GET uri} with the cron's token: 200, its JSON. */

@@ -173,11 +173,15 @@ export interface FailedPost {
 /**
  * The feed filter (FR-011a): one target of the latest assessment meets every given condition. `q` is
  * contained in the target's quote (case-insensitive, at most 100 characters); an absent key is no condition.
+ * `from` and `to` (FR-035) are days of publication in the Warsaw calendar (`yyyy-MM-dd`), both inclusive, each
+ * optional: the post's `publishedAt` falls on one of the days from `from` to `to`.
  */
 export interface PostFilter {
   q?: string
   kind?: TargetKind
   direction?: Direction
+  from?: string
+  to?: string
 }
 
 /**
@@ -212,6 +216,8 @@ export function fetchPosts(
   if (filter.q) params.set('q', filter.q)
   if (filter.kind) params.set('kind', filter.kind)
   if (filter.direction) params.set('direction', filter.direction)
+  if (filter.from) params.set('from', filter.from)
+  if (filter.to) params.set('to', filter.to)
   params.set('scope', scope)
   return apiFetch<PostPage>(`/api/posts?${params}`)
 }

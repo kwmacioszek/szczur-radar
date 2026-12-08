@@ -115,7 +115,7 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			Pageable page);
 
 	/**
-	 * A page of the feed (FR-006, FR-007, FR-011a), newest first, with the counts of both scopes after the
+	 * A page of the feed (FR-006, FR-007, FR-011a, FR-035), newest first, with the counts of both scopes after the
 	 * filter. A post is in the feed only if it is assessed and has an {@code ok} assessment; its latest one
 	 * (the one the feed shows: latest {@code assessed_at}, then greatest id, as
 	 * {@link AssessmentRepository#findLatestOk}) decides the rest, so a post without one is in no scope:
@@ -123,9 +123,12 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	 * <li>{@code scope} — {@link PostScope#INVESTMENT} keeps only the posts that assessment finds investment
 	 * posts ({@link #INVESTMENT}: not the prefilter's, not {@code not_investment_related}; a model's
 	 * {@code unclear} is in), {@link PostScope#ALL} keeps every one;</li>
-	 * <li>the filter, only when it has a condition — one target of that assessment meets every given
-	 * condition itself: the same element of {@code targets[]}, so a quote of one target and the direction of
-	 * another never make a match, and a post without targets (the prefilter's output) never matches.</li>
+	 * <li>the filter's target conditions, only when it has one — one target of that assessment meets every
+	 * given condition itself: the same element of {@code targets[]}, so a quote of one target and the direction of
+	 * another never make a match, and a post without targets (the prefilter's output) never matches;</li>
+	 * <li>the filter's publication bounds, each only when given — {@code published_at} from
+	 * {@link PostFilter#publishedFrom()} (inclusive) and before {@link PostFilter#publishedBefore()}
+	 * (exclusive), whatever the targets.</li>
 	 * </ul>
 	 * Two queries: the page ({@link #FEED_PAGE}) and one count of both scopes ({@link #FEED_COUNTS}).
 	 */
@@ -136,9 +139,10 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 		String direction = filter.direction() == null ? null : filter.direction().value();
 		String prefilter = Provenance.Source.PREFILTER.value();
 		String irrelevant = Relevance.NOT_INVESTMENT_RELATED.value();
-		List<Post> found = findFeedPage(stage, status, filter.quotePattern(), kind, direction, prefilter, irrelevant,
-				scope == PostScope.INVESTMENT, size, page * size);
-		Object[] counts = countFeed(stage, status, filter.quotePattern(), kind, direction, prefilter, irrelevant)
+		List<Post> found = findFeedPage(stage, status, filter.quotePattern(), kind, direction, filter.publishedFrom(),
+				filter.publishedBefore(), prefilter, irrelevant, scope == PostScope.INVESTMENT, size, page * size);
+		Object[] counts = countFeed(stage, status, filter.quotePattern(), kind, direction, filter.publishedFrom(),
+				filter.publishedBefore(), prefilter, irrelevant)
 			.getFirst();
 		return new FeedPage(found,
 				new ScopeCounts(((Number) counts[0]).longValue(), ((Number) counts[1]).longValue()));
@@ -159,8 +163,10 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	 * The rows of the feed, for both of its queries: posts in {@code :stage} joined with their latest assessment
 	 * in {@code :status} ({@link #LATEST_OK}), and the target condition of {@link #findAssessedPage} — only when
 	 * the filter has a condition: a {@code null} parameter is no condition (cast, so Postgres knows its type
-	 * even when it is {@code null}), and with none the posts without targets stay. No scope condition: the
-	 * page adds it, the count counts both.
+	 * even when it is {@code null}), and with none the posts without targets stay. Then, outside the target
+	 * condition, the publication bounds {@code :publishedFrom} (inclusive) and {@code :publishedBefore}
+	 * (exclusive), as {@code timestamptz}, each no condition when {@code null}. No scope condition: the page
+	 * adds it, the count counts both.
 	 */
 	String FEED = LATEST_OK
 			+ " WHERE p.stage = :stage AND ((CAST(:pattern AS text) IS NULL AND CAST(:kind AS text) IS NULL"
@@ -169,7 +175,11 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			+ " WHERE (CAST(:pattern AS text) IS NULL"
 			+ " OR t -> 'anchor' ->> 'quote' ILIKE CAST(:pattern AS text) ESCAPE '" + PostFilter.LIKE_ESCAPE + "')"
 			+ " AND (CAST(:kind AS text) IS NULL OR t ->> 'kind' = CAST(:kind AS text))"
-			+ " AND (CAST(:direction AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST(:direction AS text))))";
+			+ " AND (CAST(:direction AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST(:direction AS text))))"
+			+ " AND (CAST(:publishedFrom AS timestamptz) IS NULL"
+			+ " OR p.published_at >= CAST(:publishedFrom AS timestamptz))"
+			+ " AND (CAST(:publishedBefore AS timestamptz) IS NULL"
+			+ " OR p.published_at < CAST(:publishedBefore AS timestamptz))";
 
 	/**
 	 * The one rule of {@link PostScope#INVESTMENT} on a row of {@link #FEED}: its latest {@code ok} assessment
@@ -196,13 +206,14 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/** {@link #FEED_PAGE}, with the values {@link #findAssessedPage} binds. */
 	@Query(value = FEED_PAGE, nativeQuery = true)
 	List<Post> findFeedPage(String stage, String status, @Nullable String pattern, @Nullable String kind,
-			@Nullable String direction, String prefilter, String irrelevant, boolean investmentOnly, int size,
-			int offset);
+			@Nullable String direction, @Nullable Instant publishedFrom, @Nullable Instant publishedBefore,
+			String prefilter, String irrelevant, boolean investmentOnly, int size, int offset);
 
 	/** {@link #FEED_COUNTS}: one row of {@code (investment, all)}. */
 	@Query(value = FEED_COUNTS, nativeQuery = true)
 	List<Object[]> countFeed(String stage, String status, @Nullable String pattern, @Nullable String kind,
-			@Nullable String direction, String prefilter, String irrelevant);
+			@Nullable String direction, @Nullable Instant publishedFrom, @Nullable Instant publishedBefore,
+			String prefilter, String irrelevant);
 
 	/**
 	 * Every target of the latest {@code ok} assessment of the assessed posts published in {@code [from, until)},

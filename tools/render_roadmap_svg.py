@@ -241,7 +241,7 @@ m5 = {  # lane, title (## Foundations / ## Slices), outcome (At a glance, shorte
     "S-52": ("B", "Domyślnie posty inwestycyjne", "listy domyślnie bez postów nieinwestycyjnych i odsiewu; przełącznik „Inwestycyjne N / Wszystkie M”", "done", "S-51", "investment-posts-by-default"),
     "S-53": ("B", "Podświetlone cytaty w panelu posta", "fragmenty, na których oparto ocenę, podświetlone w panelu posta; poprzedni i następny post", "done", "S-51", "reader-quote-highlighting"),
     "S-54": ("B", "Sortowanie listy", "kolejność listy w panelu filtrów: data, źródło i pola oceny (FR-008, FR-011b)", "proposed", "S-51", "post-list-sorting"),
-    "S-55": ("B", "Filtr po dacie publikacji", "dzień albo zakres dat polami „Od” i „Do” w panelu filtrów, ze znacznikiem nad listą", "proposed", "S-51", "publication-date-filter"),
+    "S-55": ("B", "Filtr po dacie publikacji", "dzień albo zakres dat polami „Od” i „Do” w panelu filtrów, ze znacznikiem nad listą", "done", "S-51", "publication-date-filter"),
     "S-56": ("B", "Wyszukiwanie w treści", "pole „Szukaj w postach” nad listą; filtr po celu osobno w panelu filtrów", "proposed", "S-51", "post-content-search"),
     "S-57": ("C", "Katalog celów", "tabela celów z liczbą postów i udziałem stanowisk, po tekście celu, bez rozpoznawania spółek", "progress", "S-52", "target-catalog"),
     "S-58": ("C", "Karta celu z proporcjami", "karta celu w panelu na ekranie katalogu: proporcje stanowisk (migawka, bez trendu) i wypowiedzi", "proposed", "S-57", "target-card-stance-shares"),

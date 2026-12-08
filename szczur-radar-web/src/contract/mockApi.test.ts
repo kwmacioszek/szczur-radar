@@ -161,6 +161,11 @@ const FAILED_DEAD = id(3, 3)
 const POST_0 = id(4, 0)
 const POST_REDDIT = id(4, 2)
 const UNKNOWN = id(9, 9)
+/**
+ * The investment posts of the feed published on 11.10.2026 in Warsaw (posts 78–162, without the prefilter's n % 6 === 4
+ * and those not investment related, n % 16 === 7); all 85 of that day.
+ */
+const INVESTMENT_11_10 = 66
 const ADMIN_EMAIL = 'admin@szczur-radar.pl'
 const PIPELINE_RUNS = '/api/admin/pipeline-runs'
 
@@ -668,6 +673,10 @@ const ROWS: Row[] = [
   { name: 'the feed with an empty scope', method: 'GET', path: '/api/posts?scope=', status: 200 },
   { name: 'the feed with an unknown scope', method: 'GET', path: '/api/posts?scope=zzz', status: 400, detail: 'invalid_request' },
   { name: 'the feed with a scope\'s constant name', method: 'GET', path: '/api/posts?scope=ALL', status: 400, detail: 'invalid_request' },
+  // the days of publication (FR-035): yyyy-MM-dd of a real day, from not after to, like PostController
+  { name: 'the feed from a day', method: 'GET', path: '/api/posts?from=2026-10-11', status: 200 },
+  { name: 'the feed from a day that is none', method: 'GET', path: '/api/posts?from=2026-13-01', status: 400, detail: 'invalid_request' },
+  { name: 'the feed with from after to', method: 'GET', path: '/api/posts?from=2026-10-12&to=2026-10-11', status: 400, detail: 'invalid_request' },
 
   // the catalogue's parameters: contract values or nothing (posts/TargetPeriod, TargetOrder and PostScope through
   // ContractValueBinding), q as the feed's
@@ -868,6 +877,51 @@ describe('dev/mock-api.js behaves like the API', () => {
         items: [], total: 0, scope, scopeCounts: { investment: 0, all: 0 },
       })
     }
+  })
+
+  describe('the feed\'s days of publication', () => {
+    type DayPage = { items: { publishedAt: string }[]; total: number; scopeCounts: { investment: number; all: number } }
+    const warsawDay = (instant: string) => new Date(instant).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' })
+
+    it('one day gives that Warsaw day\'s posts, counted in both scopes', async () => {
+      const api = await installMock()
+      const every = (await pages(api, '/api/posts', 50, '&scope=all')).items as DayPage['items']
+      // Computed from the mock's publishedAt, so the pinned numbers below are the mock's days.
+      expect(every.filter((item) => warsawDay(item.publishedAt) === '2026-10-11')).toHaveLength(85)
+      for (const scope of ['investment', 'all'] as const) {
+        const day = await pages(api, '/api/posts', 50, `&from=2026-10-11&to=2026-10-11&scope=${scope}`)
+        const first = day.bodies[0] as DayPage
+        expect(first, scope).toMatchObject({ scopeCounts: { investment: INVESTMENT_11_10, all: 85 } })
+        expect(first.total, scope).toBe(scope === 'all' ? 85 : INVESTMENT_11_10)
+        expect(day.items, scope).toHaveLength(first.total)
+        expect(new Set((day.items as DayPage['items']).map((item) => warsawDay(item.publishedAt)))).toEqual(new Set(['2026-10-11']))
+      }
+    })
+
+    it('from alone and to alone, on the two sides of one day, share every post between them', async () => {
+      const api = await installMock()
+      for (const scope of ['investment', 'all'] as const) {
+        const whole = (await ok(api, 'GET', `/api/posts?scope=${scope}`)) as DayPage
+        const later = (await ok(api, 'GET', `/api/posts?from=2026-10-12&scope=${scope}`)) as DayPage
+        const earlier = (await ok(api, 'GET', `/api/posts?to=2026-10-11&scope=${scope}`)) as DayPage
+        expect(later.total, scope).toBeGreaterThan(0)
+        expect(earlier.total, scope).toBeGreaterThan(0)
+        expect(later.total + earlier.total, scope).toBe(whole.total)
+        expect(later.scopeCounts.all + earlier.scopeCounts.all).toBe(whole.scopeCounts.all)
+        expect(later.scopeCounts.investment + earlier.scopeCounts.investment).toBe(whole.scopeCounts.investment)
+      }
+      const tenth = (await pages(api, '/api/posts', 50, '&to=2026-10-10&scope=all')).items as DayPage['items']
+      expect(tenth.map((item) => warsawDay(item.publishedAt))).toEqual(['2026-10-10', '2026-10-10'])
+    })
+
+    it('an empty day is no bound, and MODE empty counts nothing', async () => {
+      const api = await installMock()
+      expect(await ok(api, 'GET', '/api/posts?from=&to=&scope=all')).toEqual(await ok(api, 'GET', '/api/posts?scope=all'))
+      const empty = await installMock({ MODE: 'empty' })
+      expect(await ok(empty, 'GET', '/api/posts?from=2026-10-11&to=2026-10-11&scope=all')).toMatchObject({
+        items: [], total: 0, scopeCounts: { investment: 0, all: 0 },
+      })
+    })
   })
 
   it('FAILED many gives 57 failed posts: 50 on page 0 and 7 on page 1, and MODE empty still gives none', async () => {
