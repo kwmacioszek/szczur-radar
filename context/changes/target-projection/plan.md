@@ -432,7 +432,7 @@ Pomiar planistyczny z 2026-12-09 (lokalnie, 1 CPU, 196 tys. ocenionych postów; 
 - [x] 1.2 Sonda zapisuje raport punktu odniesienia wszystkich tras przy ok. 200 tys. postów w `evidence/read-cost-before.md`
 - [x] 1.3 Okno 30 dni sondy ma kształt produkcji (19–24 tys. wierszy celów, 6,5–8,5 tys. kluczy)
 - [x] 1.4 Przelicznik produkcja/sonda zapisany w dowodzie mieści się w przedziale 3–5
-- [ ] 1.5 Środowisko PR ma oceniony dzień, a jego odpowiedzi odniesienia są w `evidence/pr-env-before.md`
+- [x] 1.5 Środowisko PR ma oceniony dzień, a jego odpowiedzi odniesienia są w `evidence/pr-env-before.md`
 
 ### Phase 2: Zapis faktów
 
