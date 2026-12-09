@@ -15,6 +15,7 @@ import pl.szczurradar.api.pipeline.run.RunStatus;
 import pl.szczurradar.api.posts.Assessment;
 import pl.szczurradar.api.posts.AssessmentRepository;
 import pl.szczurradar.api.posts.Post;
+import pl.szczurradar.api.posts.PostFacts;
 import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.text.Nul;
 
@@ -55,11 +56,15 @@ public class PostTransitions {
 
 	private final AssessmentRepository assessments;
 
+	private final PostFacts facts;
+
 	private final TransactionTemplate transaction;
 
-	PostTransitions(JdbcClient jdbc, AssessmentRepository assessments, TransactionTemplate transaction) {
+	PostTransitions(JdbcClient jdbc, AssessmentRepository assessments, PostFacts facts,
+			TransactionTemplate transaction) {
 		this.jdbc = jdbc;
 		this.assessments = assessments;
+		this.facts = facts;
 		this.transaction = transaction;
 	}
 
@@ -85,13 +90,17 @@ public class PostTransitions {
 	/**
 	 * Stores {@code assessment} and moves the post on, in one transaction, only while {@code runId}
 	 * owns the post; otherwise nothing changes. A stored result (ok or failed) resets the post's technical
-	 * failures and their last message.
+	 * failures and their last message. An {@code ok} one writes the post's facts ({@link PostFacts#project}) in
+	 * the same transaction, so an assessed post is never without them: when they are not written (nothing written,
+	 * or a database error) it throws, and neither the assessment nor the stage change stays — the caller counts the
+	 * post's technical failure as for any failed write.
 	 *
 	 * @param attemptsBefore what {@link #claim} returned
 	 * @return whether it was stored
 	 */
 	public boolean record(UUID postId, UUID runId, int attemptsBefore, Assessment assessment) {
-		Outcome outcome = Outcome.after(assessment.getStatus() == AssessmentResult.Status.OK, attemptsBefore);
+		boolean ok = assessment.getStatus() == AssessmentResult.Status.OK;
+		Outcome outcome = Outcome.after(ok, attemptsBefore);
 		return Boolean.TRUE.equals(transaction.execute(status -> {
 			int moved = jdbc
 				.sql("UPDATE posts SET stage = :stage, assessment_attempts = :attempts, assessing_run_id = NULL,"
@@ -106,7 +115,13 @@ public class PostTransitions {
 			if (moved != 1) {
 				return false;
 			}
-			assessments.save(assessment);
+			// Flushed at once: the facts' statement goes through JDBC, which Hibernate's auto-flush does not reach,
+			// and reads the assessment's row (its id is generated before the INSERT).
+			assessments.saveAndFlush(assessment);
+			if (ok && !facts.project(postId, assessment.getId())) {
+				throw new IllegalStateException("the facts of post " + postId + " were not written from its assessment "
+						+ assessment.getId());
+			}
 			return true;
 		}));
 	}

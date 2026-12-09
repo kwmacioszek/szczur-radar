@@ -428,21 +428,21 @@ Pomiar planistyczny z 2026-12-09 (lokalnie, 1 CPU, 196 tys. ocenionych postów; 
 
 #### Automated
 
-- [x] 1.1 Backend przechodzi w całości
-- [x] 1.2 Sonda zapisuje raport punktu odniesienia wszystkich tras przy ok. 200 tys. postów w `evidence/read-cost-before.md`
-- [x] 1.3 Okno 30 dni sondy ma kształt produkcji (19–24 tys. wierszy celów, 6,5–8,5 tys. kluczy)
-- [x] 1.4 Przelicznik produkcja/sonda zapisany w dowodzie mieści się w przedziale 3–5
-- [x] 1.5 Środowisko PR ma oceniony dzień, a jego odpowiedzi odniesienia są w `evidence/pr-env-before.md`
+- [x] 1.1 Backend przechodzi w całości — 7967380
+- [x] 1.2 Sonda zapisuje raport punktu odniesienia wszystkich tras przy ok. 200 tys. postów w `evidence/read-cost-before.md` — 7967380
+- [x] 1.3 Okno 30 dni sondy ma kształt produkcji (19–24 tys. wierszy celów, 6,5–8,5 tys. kluczy) — 7967380
+- [x] 1.4 Przelicznik produkcja/sonda zapisany w dowodzie mieści się w przedziale 3–5 — 7967380
+- [x] 1.5 Środowisko PR ma oceniony dzień, a jego odpowiedzi odniesienia są w `evidence/pr-env-before.md` — 0e05ffc
 
 ### Phase 2: Zapis faktów
 
 #### Automated
 
-- [ ] 2.1 Backend przechodzi w całości, w tym `PostFactsIT`, `V17BackfillIT`, `PostColumnsIT`, `ClosedSetsIT`, `MigrationsIT`, `JpaSchemaIT` i `PrEnvScenariosIT`
-- [ ] 2.2 Testy mutacyjne przechodzą
-- [ ] 2.3 Test narzędzia kopii zapasowej przechodzi z nową tabelą
-- [ ] 2.4 Test zapisu oceny z faktami w jednej transakcji jest czerwony na swoim złamaniu
-- [ ] 2.5 `V17BackfillIT` jest czerwony na swoim złamaniu
+- [x] 2.1 Backend przechodzi w całości, w tym `PostFactsIT`, `V17BackfillIT`, `PostColumnsIT`, `ClosedSetsIT`, `MigrationsIT`, `JpaSchemaIT` i `PrEnvScenariosIT`
+- [x] 2.2 Testy mutacyjne przechodzą
+- [x] 2.3 Test narzędzia kopii zapasowej przechodzi z nową tabelą
+- [x] 2.4 Test zapisu oceny z faktami w jednej transakcji jest czerwony na swoim złamaniu
+- [x] 2.5 `V17BackfillIT` jest czerwony na swoim złamaniu
 - [ ] 2.6 API w środowisku PR wstało po migracji V17, a odpowiedzi z `evidence/pr-env-before.md` się nie zmieniły
 
 ### Phase 3: Odczyt z faktów

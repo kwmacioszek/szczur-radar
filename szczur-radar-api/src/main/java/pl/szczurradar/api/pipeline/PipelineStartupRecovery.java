@@ -18,6 +18,7 @@ import pl.szczurradar.api.notifications.RunNotifications;
 import pl.szczurradar.api.pipeline.run.InterruptionCause;
 import pl.szczurradar.api.pipeline.state.PostTransitions;
 import pl.szczurradar.api.pipeline.state.RunRecorder;
+import pl.szczurradar.api.posts.PostFacts;
 
 /**
  * At start-up, runs that nobody finished (queued or running when a deploy or restart stopped their
@@ -48,6 +49,9 @@ import pl.szczurradar.api.pipeline.state.RunRecorder;
  * yet) is logged, raised to the operator ({@link AlertEvent#RECOVERY_FAILED}) and does not stop the
  * server, which starts without its database too; unfinished runs then block new ones until the next
  * start, or until the next request to start runs cleans them up as orphans.
+ *
+ * <p>After the runs, whatever their recovery's result, the assessed posts without facts get them
+ * ({@link #projectMissingFacts()}, in a transaction of its own, with its own alert).
  */
 @Component
 @ConditionalOnWebApplication
@@ -61,6 +65,8 @@ public class PipelineStartupRecovery implements SmartInitializingSingleton {
 
 	private final RunNotifications notifications;
 
+	private final PostFacts facts;
+
 	private final TransactionTemplate transaction;
 
 	private final OperatorAlertQueue alerts;
@@ -69,20 +75,22 @@ public class PipelineStartupRecovery implements SmartInitializingSingleton {
 	private final @Nullable String deploymentId;
 
 	PipelineStartupRecovery(RunRecorder recorder, PostTransitions transitions, RunNotifications notifications,
-			TransactionTemplate transaction, OperatorAlertQueue alerts,
+			PostFacts facts, TransactionTemplate transaction, OperatorAlertQueue alerts,
 			@Value("${RAILWAY_DEPLOYMENT_ID:}") @Nullable String deploymentId) {
 		this.recorder = recorder;
 		this.transitions = transitions;
 		this.notifications = notifications;
+		this.facts = facts;
 		this.transaction = transaction;
 		this.alerts = alerts;
 		this.deploymentId = deploymentId == null || deploymentId.isBlank() ? null : deploymentId;
 	}
 
-	/** At start-up, before the web server opens its port. */
+	/** At start-up, before the web server opens its port: the runs, then the posts' missing facts. */
 	@Override
 	public void afterSingletonsInstantiated() {
 		recover();
+		projectMissingFacts();
 	}
 
 	/** @return the runs marked interrupted */
@@ -112,6 +120,37 @@ public class PipelineStartupRecovery implements SmartInitializingSingleton {
 		// After the commit: the notifications read the interrupted runs.
 		interrupted.forEach(notifications::runEnded);
 		return interrupted;
+	}
+
+	/**
+	 * Writes the facts of every assessed post that has none ({@link PostFacts#projectMissing}), in a transaction
+	 * of its own, after {@link #recover()} whatever its result: an older instance still running during a deploy
+	 * stores assessments without facts, and such a post would be missing from the list of posts and the catalogue
+	 * of targets. A failure is logged, raised to the operator ({@link AlertEvent#POST_FACTS_FAILED}: not
+	 * {@code RECOVERY_FAILED}, which tells of the runs, and which the queue would drop as a repeat when both fail)
+	 * and stops neither the start nor what {@link #recover()} did; the next start tries again.
+	 *
+	 * @return how many posts got their facts (0 after a failure)
+	 */
+	public int projectMissingFacts() {
+		Integer projected;
+		try {
+			projected = transaction.execute(status -> facts.projectMissing());
+		}
+		catch (RuntimeException ex) {
+			log.error("Writing the facts of assessed posts without them failed at start-up; those posts are not in the"
+					+ " list of posts nor in the catalogue of targets until a later start writes them", ex);
+			alerts.raise(AlertEvent.POST_FACTS_FAILED, null, "Writing the facts of assessed posts without them"
+					+ " failed at start-up (" + ex.getClass().getName() + "); those posts are not in the list of posts"
+					+ " nor in the catalogue of targets until a later start writes them; details in the API log");
+			return 0;
+		}
+		int written = projected == null ? 0 : projected;
+		if (written > 0) {
+			log.warn("Wrote the facts of {} assessed post(s) without them (assessed by an older instance, e.g. during a"
+					+ " deploy)", written);
+		}
+		return written;
 	}
 
 }

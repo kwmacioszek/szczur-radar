@@ -530,9 +530,13 @@ class PostRepositoryIT {
 		return post;
 	}
 
+	/** Stores an attempt of {@code post}; an {@code ok} one writes the post's facts anew, as {@link PostSeeds} does. */
 	private Assessment assess(UUID post, AssessmentResult result) {
 		Assessment saved = assessments.save(new Assessment(post, runId, ContractFixtures.validInput(), result));
 		entityManager.flush();
+		if (result.status() == AssessmentResult.Status.OK) {
+			PostSeeds.refreshFacts(jdbc, assessments, post);
+		}
 		return saved;
 	}
 

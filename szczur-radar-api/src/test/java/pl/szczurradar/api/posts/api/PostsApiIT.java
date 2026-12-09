@@ -158,6 +158,7 @@ class PostsApiIT {
 		UUID two = seeds.ok(post, "2026-10-02T08:00:00Z").getId();
 		jdbc.update("UPDATE assessments SET output = jsonb_set(output, '{relevance}', '\"unclear\"') WHERE id = ?",
 				PostSeeds.greater(one, two));
+		seeds.refreshFacts(post);
 		entityManager.clear();
 
 		assertThat(mvc.get().uri("/api/posts").with(asUser())).bodyJson()

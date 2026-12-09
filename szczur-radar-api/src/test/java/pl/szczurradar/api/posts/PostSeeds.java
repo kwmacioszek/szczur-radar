@@ -4,11 +4,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
 import jakarta.persistence.EntityManager;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.json.JsonMapper;
 
 import pl.szczurradar.api.agents.assessor.AssessmentResult;
@@ -34,7 +36,8 @@ import pl.szczurradar.api.user.UserRepository;
  * Posts in a given stage with their attempts, for the API's integration tests: stored through the
  * entities, the stage set as the pipeline's conditional updates would (then the persistence context is
  * cleared, so the next read sees the database, not a stale entity). Their first run is a finished one,
- * so it never makes the queue busy.
+ * so it never makes the queue busy. An {@code ok} attempt writes the post's facts anew ({@link PostFacts}), as
+ * {@code PostTransitions.record} does: set the stage first.
  */
 public final class PostSeeds {
 
@@ -106,21 +109,73 @@ public final class PostSeeds {
 		return ok(postId, assessedAt, ContractFixtures.validOutput());
 	}
 
-	/** An {@code ok} attempt of {@code postId} at {@code assessedAt} as a model answers it, with {@code output}. */
+	/**
+	 * An {@code ok} attempt of {@code postId} at {@code assessedAt} as a model answers it, with {@code output}; the
+	 * post's facts are written anew ({@link #refreshFacts(UUID)}).
+	 */
 	public Assessment ok(UUID postId, String assessedAt, AssessmentOutputV2 output) {
-		return assessments.saveAndFlush(new Assessment(postId, runId, ContractFixtures.validInput(),
+		Assessment saved = assessments.saveAndFlush(new Assessment(postId, runId, ContractFixtures.validInput(),
 				new AssessmentResult(AssessmentResult.Status.OK, output, null, List.of(), modelProvenance(assessedAt),
 						"{}")));
+		refreshFacts(postId);
+		return saved;
 	}
 
 	/**
 	 * An {@code ok} attempt of {@code postId} at {@code assessedAt} as the no-content prefilter decides it, without
-	 * a model call: {@link Prefilter#noContentOutput()} with the prefilter's provenance.
+	 * a model call: {@link Prefilter#noContentOutput()} with the prefilter's provenance; the post's facts are written
+	 * anew ({@link #refreshFacts(UUID)}).
 	 */
 	public Assessment prefiltered(UUID postId, String assessedAt) {
-		return assessments.saveAndFlush(new Assessment(postId, runId, ContractFixtures.validInput(),
+		Assessment saved = assessments.saveAndFlush(new Assessment(postId, runId, ContractFixtures.validInput(),
 				new AssessmentResult(AssessmentResult.Status.OK, Prefilter.noContentOutput(), null, List.of(),
 						Provenance.prefilter("V2", Instant.parse(assessedAt)), null)));
+		refreshFacts(postId);
+		return saved;
+	}
+
+	/**
+	 * Writes the facts of {@code postId} anew from its latest {@code ok} attempt, as {@code PostTransitions.record}
+	 * would have written them with it: the seeds store attempts past {@code record}. For a test that changes a stored
+	 * attempt with SQL; {@link #ok} and {@link #prefiltered} call it themselves. A post in another stage than
+	 * {@code assessed}, or without an {@code ok} attempt, is left without facts.
+	 */
+	public void refreshFacts(UUID postId) {
+		refreshFacts(jdbc, assessments, postId);
+	}
+
+	/**
+	 * {@link #refreshFacts(UUID)} for a test with its own seeds: the post's facts are cleared with SQL (only in a
+	 * test: the application never deletes facts), then written by {@link PostFacts#project} from the attempt
+	 * {@link AssessmentRepository#findLatestOk} finds — the code's rule, never a copy of it.
+	 */
+	public static void refreshFacts(JdbcTemplate jdbc, AssessmentRepository assessments, UUID postId) {
+		JdbcClient client = JdbcClient.create(jdbc);
+		client.sql("WITH cleared AS (DELETE FROM post_targets WHERE post_id = :post)"
+				+ " UPDATE posts SET investment = NULL WHERE id = :post")
+			.param("post", postId)
+			.update();
+		PostFacts facts = new PostFacts(client, assessments);
+		assessments.findLatestOk(List.of(postId)).forEach(latest -> facts.project(postId, latest.getId()));
+	}
+
+	/**
+	 * Takes posts the pipeline assessed out of {@code assessed} (as after an interruption or a failed attempt), to
+	 * {@code stage} with {@code attempts}: in one statement their targets are deleted and their investment flag
+	 * cleared ({@code ck_posts_investment_stage}: only an assessed post has facts), as a post in that stage never had
+	 * them, so a later {@code record} writes them again.
+	 *
+	 * @return how many posts changed
+	 */
+	public static int unassess(JdbcTemplate jdbc, PostStage stage, int attempts, Collection<UUID> postIds) {
+		return JdbcClient.create(jdbc)
+			.sql("WITH cleared AS (DELETE FROM post_targets WHERE post_id IN (:posts))"
+					+ " UPDATE posts SET stage = :stage, assessment_attempts = :attempts, investment = NULL"
+					+ " WHERE id IN (:posts)")
+			.param("posts", postIds)
+			.param("stage", stage.value())
+			.param("attempts", attempts)
+			.update();
 	}
 
 	/** A failed attempt of {@code postId} at {@code assessedAt}, with {@code failureClass}. */

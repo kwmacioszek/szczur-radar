@@ -2,8 +2,9 @@ package pl.szczurradar.api.alerts;
 
 /**
  * The events the API reports to the operator outside the application ({@link OperatorAlerts}). A
- * closed set: F-04's test signal, S-18's error paths that need a human, S-34's nightly summary and the quality
- * alarm of S-35, S-36 and S-60, which raise them through {@link OperatorAlertQueue}. Each has the ntfy priority of its message (S-34):
+ * closed set: F-04's test signal, S-18's error paths that need a human (with target-projection's facts written at
+ * start-up), S-34's nightly summary and the quality alarm of S-35, S-36 and S-60, which raise them through
+ * {@link OperatorAlertQueue}. Each has the ntfy priority of its message (S-34):
  * {@link #DEFAULT_PRIORITY} for a message that needs no reaction by itself, {@link #HIGH_PRIORITY} for one
  * that does.
  */
@@ -59,7 +60,15 @@ public enum AlertEvent {
 
 	/** Post results did not reach a run's counters, so its status may hide dead posts or errors. */
 	RUN_COUNTERS_LOST("post results did not reach a run's counters, its status may hide dead posts or errors;"
-			+ " check /admin and the API log", AlertEvent.HIGH_PRIORITY);
+			+ " check /admin and the API log", AlertEvent.HIGH_PRIORITY),
+
+	/**
+	 * The server's start could not write the facts of assessed posts that had none ({@code posts/PostFacts}), so
+	 * those posts are missing from the list and the catalogue of targets.
+	 */
+	POST_FACTS_FAILED("the facts of assessed posts that had none could not be written at start-up: those posts are"
+			+ " not in the list of posts nor in the catalogue of targets until a later start writes them; check the"
+			+ " API log", AlertEvent.HIGH_PRIORITY);
 
 	/** ntfy's default priority (3 of 1–5): a message that needs no reaction by itself. */
 	public static final int DEFAULT_PRIORITY = 3;

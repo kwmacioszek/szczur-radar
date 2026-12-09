@@ -24,6 +24,7 @@ import pl.szczurradar.api.agents.assessor.AssessmentResult;
 import pl.szczurradar.api.agents.assessor.ContractFixtures;
 import pl.szczurradar.api.agents.assessor.Prefilter;
 import pl.szczurradar.api.agents.assessor.Provenance;
+import pl.szczurradar.api.agents.assessor.contract.ContractJson;
 import pl.szczurradar.api.agents.assessor.contract.ItemType;
 import pl.szczurradar.api.cli.MigrateCommand;
 import pl.szczurradar.api.pipeline.run.RunStatus;
@@ -43,7 +44,8 @@ import pl.szczurradar.api.user.SystemAccount;
  * start) could create a run that recovery interrupts a moment later. Every run it interrupts notifies
  * the admins. A real server on a random port, as deployment {@value #DEPLOYMENT}
  * ({@code RAILWAY_DEPLOYMENT_ID}). And a recovery while the old worker still lives: it takes no new
- * post, and its late result, clean-up and release leave a post another run took alone.
+ * post, and its late result, clean-up and release leave a post another run took alone. An assessed post
+ * without facts (assessed by an older instance during a deploy) has them when the server has opened its port.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 		properties = { MigrateCommand.ENABLE_FLYWAY, "RAILWAY_DEPLOYMENT_ID=" + PipelineStartupRecoveryIT.DEPLOYMENT })
@@ -94,6 +96,13 @@ class PipelineStartupRecoveryIT {
 				+ " FROM pipeline_run_steps WHERE run_id = ? ORDER BY started_at, id", String.class,
 				unfinishedRun.ofAnotherDeployment))
 			.isEqualTo(List.of("select:succeeded:true", "assess:interrupted:true"));
+	}
+
+	@Test
+	void anAssessedPostWithoutFactsHasThemBeforeTheServerAcceptsConnections() {
+		assertThat(unfinishedRun.investmentWhenTheServerStarted).isTrue();
+		// ContractFixtures.validOutput()'s targets, in their order.
+		assertThat(unfinishedRun.targetsWhenTheServerStarted).containsExactly("1:XTB", "2:CDR");
 	}
 
 	@Test
@@ -186,8 +195,9 @@ class PipelineStartupRecoveryIT {
 	 * A queued run written when this bean is created — after the migrations (Spring Boot creates the
 	 * {@link JdbcTemplate} after Flyway) and before start-up recovery (every singleton is created before
 	 * any of them is told that all exist) — and its status when the web server has started. With it, a
-	 * run of another deployment left running in its assess step, a queued run of this deployment, and an
-	 * admin to notify.
+	 * run of another deployment left running in its assess step, a queued run of this deployment, an
+	 * admin to notify, and an assessed post with a model's {@code ok} assessment but no facts, as an older
+	 * instance stores it during a deploy; its facts are read when the web server has started.
 	 */
 	static final class UnfinishedRun implements ApplicationListener<WebServerInitializedEvent> {
 
@@ -201,7 +211,13 @@ class PipelineStartupRecoveryIT {
 
 		private final UUID admin;
 
+		private final UUID assessedWithoutFacts;
+
 		volatile @Nullable String statusWhenTheServerStarted;
+
+		volatile @Nullable Boolean investmentWhenTheServerStarted;
+
+		volatile List<String> targetsWhenTheServerStarted = List.of();
 
 		UnfinishedRun(JdbcTemplate jdbc) {
 			this.jdbc = jdbc;
@@ -218,12 +234,32 @@ class PipelineStartupRecoveryIT {
 					+ " VALUES ('retry', ?, ?) RETURNING id", UUID.class, SystemAccount.SCHEDULER.id(), DEPLOYMENT);
 			this.admin = jdbc.queryForObject("INSERT INTO users (email, role) VALUES ('recovery-admin@example.com',"
 					+ " 'admin') RETURNING id", UUID.class);
+			UUID assessingRun = jdbc.queryForObject("INSERT INTO pipeline_runs (kind, status, requested_by,"
+					+ " started_at, finished_at) VALUES ('retry', 'succeeded', ?, now(), now()) RETURNING id",
+					UUID.class, admin);
+			String hash = "0".repeat(64);
+			this.assessedWithoutFacts = jdbc.queryForObject("WITH raw AS (INSERT INTO raw_payloads (source,"
+					+ " content_encoding, media_type, payload, sha256) VALUES ('wykop', 'gzip', 'application/json',"
+					+ " '\\x00', ?) RETURNING id) INSERT INTO posts (source, item_type, source_item_id, channel,"
+					+ " language, published_at, raw_payload_id, content_hash, first_run_id, stage, assessment_attempts)"
+					+ " SELECT 'wykop', 'post', '90100', 'gielda', 'pl', now(), raw.id, ?, ?, 'assessed', 1 FROM raw"
+					+ " RETURNING id", UUID.class, hash, hash, assessingRun);
+			jdbc.update("INSERT INTO assessments (post_id, run_id, status, input, input_hash, output, violations,"
+					+ " result_source, provider, model, channel, service_tier, flex_fallback, output_mode,"
+					+ " prompt_version, contract_version, assessed_at, duration_ms, attempts) VALUES (?, ?, 'ok',"
+					+ " '{}', ?, CAST(? AS jsonb), '[]', 'model', 'openrouter', 'test-model', 'openrouter', 'default',"
+					+ " false, 'json_schema', 'p1', 'V2', now(), 1, 1)", assessedWithoutFacts, assessingRun, hash,
+					ContractJson.MAPPER.writeValueAsString(ContractFixtures.validOutput()));
 		}
 
 		@Override
 		public void onApplicationEvent(WebServerInitializedEvent event) {
 			statusWhenTheServerStarted = jdbc.queryForObject("SELECT status FROM pipeline_runs WHERE id = ?",
 					String.class, runId);
+			investmentWhenTheServerStarted = jdbc.queryForObject("SELECT investment FROM posts WHERE id = ?",
+					Boolean.class, assessedWithoutFacts);
+			targetsWhenTheServerStarted = jdbc.queryForList("SELECT ordinal || ':' || quote FROM post_targets"
+					+ " WHERE post_id = ? ORDER BY ordinal", String.class, assessedWithoutFacts);
 		}
 
 	}

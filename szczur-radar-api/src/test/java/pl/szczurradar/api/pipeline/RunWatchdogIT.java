@@ -55,6 +55,8 @@ import pl.szczurradar.api.pipeline.assess.AssessmentDispatcher;
 import pl.szczurradar.api.pipeline.assess.AssessmentPool;
 import pl.szczurradar.api.pipeline.run.PipelineRun;
 import pl.szczurradar.api.pipeline.run.RunKind;
+import pl.szczurradar.api.posts.PostSeeds;
+import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.sources.LocalApiServer.Reply;
 import pl.szczurradar.api.sources.reddit.LocalReddit;
 import pl.szczurradar.api.sources.wykop.LocalWykopServer;
@@ -175,8 +177,8 @@ class RunWatchdogIT {
 		assertThat(count("SELECT count(*) FROM pipeline_runs WHERE status IN ('queued', 'running')"))
 			.as("queued or running runs left by the previous scenario")
 			.isZero();
-		jdbc.execute("TRUNCATE notifications, pipeline_run_steps, pipeline_run_sources, assessments, posts,"
-				+ " raw_payloads, pipeline_runs");
+		jdbc.execute("TRUNCATE notifications, pipeline_run_steps, pipeline_run_sources, post_targets, assessments,"
+				+ " posts, raw_payloads, pipeline_runs");
 		linksPublished = false;
 		entriesDelay = null;
 		LocalReddit.reset();
@@ -212,7 +214,7 @@ class RunWatchdogIT {
 		// One of them is a leftover with a failed attempt; the model is asked about it, and never answers.
 		UUID leftover = jdbc.queryForObject("SELECT p.id FROM posts p WHERE EXISTS (SELECT 1 FROM assessments a"
 				+ " WHERE a.post_id = p.id AND a.result_source = 'model') ORDER BY p.id LIMIT 1", UUID.class);
-		jdbc.update("UPDATE posts SET stage = 'failed', assessment_attempts = 1 WHERE id = ?", leftover);
+		PostSeeds.unassess(jdbc, PostStage.FAILED, 1, List.of(leftover));
 		String body = MAPPER.writeValueAsString(jdbc.queryForObject("SELECT body FROM posts WHERE id = ?",
 				String.class, leftover)).replaceAll("^\"|\"$", "");
 		CountDownLatch called = new CountDownLatch(1);
@@ -299,7 +301,7 @@ class RunWatchdogIT {
 				+ " (SELECT 1 FROM assessments a WHERE a.post_id = p.id AND a.result_source = 'model')"
 				+ " ORDER BY p.id LIMIT 6", UUID.class);
 		assertThat(posts).hasSize(6);
-		posts.forEach(post -> jdbc.update("UPDATE posts SET stage = 'stored' WHERE id = ?", post));
+		PostSeeds.unassess(jdbc, PostStage.STORED, 0, posts);
 		// Every answer takes 1.5 s, under a third of the timeout: on the one thread a post is counted every
 		// 1.5 s, and the whole run takes about 9 s.
 		answer(request -> {
@@ -388,7 +390,7 @@ class RunWatchdogIT {
 				+ " (SELECT 1 FROM assessments a WHERE a.post_id = p.id AND a.result_source = 'model')"
 				+ " ORDER BY p.id LIMIT 4", UUID.class);
 		assertThat(posts).hasSize(4);
-		posts.forEach(post -> jdbc.update("UPDATE posts SET stage = 'stored' WHERE id = ?", post));
+		PostSeeds.unassess(jdbc, PostStage.STORED, 0, posts);
 		// Each call fails after 2 s, 3 s under the timeout, so the three in a row on the one thread take at least
 		// 6 s (their pauses): longer than the timeout, which only the outages' own progress keeps from stopping
 		// the run.

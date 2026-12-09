@@ -81,6 +81,8 @@ import pl.szczurradar.api.pipeline.state.PostTransitions;
 import pl.szczurradar.api.pipeline.state.RunRecorder;
 import pl.szczurradar.api.pipeline.step.SourceIngest;
 import pl.szczurradar.api.posts.PostRepository;
+import pl.szczurradar.api.posts.PostSeeds;
+import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.sources.LocalApiServer.Reply;
 import pl.szczurradar.api.sources.LocalApiServer.Request;
 import pl.szczurradar.api.sources.Source;
@@ -257,8 +259,8 @@ class PipelineRunIT {
 		assertThat(count("SELECT count(*) FROM pipeline_runs WHERE status IN ('queued', 'running')", null))
 			.as("queued or running runs left by the previous scenario")
 			.isZero();
-		jdbc.execute("TRUNCATE notifications, pipeline_run_steps, pipeline_run_sources, assessments, posts,"
-				+ " raw_payloads, pipeline_runs");
+		jdbc.execute("TRUNCATE notifications, pipeline_run_steps, pipeline_run_sources, post_targets, assessments,"
+				+ " posts, raw_payloads, pipeline_runs");
 		wykopDown = false;
 		wykopEmpty = false;
 		wykopTextless = 0;
@@ -367,7 +369,7 @@ class PipelineRunIT {
 				+ " WHERE p.item_type = 'post' AND a.result_source = 'model' ORDER BY p.published_at DESC, p.id LIMIT 1",
 				UUID.class);
 		String body = jdbc.queryForObject("SELECT body FROM posts WHERE id = ?", String.class, leftover);
-		jdbc.update("UPDATE posts SET stage = 'stored' WHERE id = ?", leftover);
+		PostSeeds.unassess(jdbc, PostStage.STORED, 0, List.of(leftover));
 		int attemptsOfLeftover = count("SELECT count(*) FROM assessments WHERE post_id = ?", leftover);
 		answer(request -> {
 			if (request.userMessage().contains(MAPPER.writeValueAsString(body).replaceAll("^\"|\"$", ""))) {
@@ -437,7 +439,7 @@ class PipelineRunIT {
 		UUID post = jdbc.queryForObject("SELECT p.id FROM posts p WHERE p.stage = 'assessed' AND EXISTS"
 				+ " (SELECT 1 FROM assessments a WHERE a.post_id = p.id AND a.result_source = 'model')"
 				+ " ORDER BY p.id DESC LIMIT 1", UUID.class);
-		jdbc.update("UPDATE posts SET stage = 'stored' WHERE id = ?", post);
+		PostSeeds.unassess(jdbc, PostStage.STORED, 0, List.of(post));
 		CountDownLatch called = new CountDownLatch(1);
 		CountDownLatch answered = held();
 		CountDownLatch interrupted = new CountDownLatch(1);
@@ -490,7 +492,7 @@ class PipelineRunIT {
 	void aRefusedLlmKeyFailsTheRunWithoutUsingAnAttempt() {
 		assessedDay();
 		UUID post = jdbc.queryForObject("SELECT id FROM posts WHERE stage = 'assessed' ORDER BY id LIMIT 1", UUID.class);
-		jdbc.update("UPDATE posts SET stage = 'failed', assessment_attempts = 2 WHERE id = ?", post);
+		PostSeeds.unassess(jdbc, PostStage.FAILED, 2, List.of(post));
 		int assessments = count("SELECT count(*) FROM assessments", null);
 		when(llmClient.check()).thenThrow(new LlmConfigurationException("HTTP 401: Authentication Fails", 1,
 				ServiceTier.DEFAULT, false,
@@ -513,7 +515,7 @@ class PipelineRunIT {
 	void aRunCountsEachPostAsItIsAssessed() {
 		assessedDay();
 		List<UUID> ids = modelAssessedPosts(2);
-		jdbc.update("UPDATE posts SET stage = 'stored' WHERE id IN (?, ?)", ids.get(0), ids.get(1));
+		PostSeeds.unassess(jdbc, PostStage.STORED, 0, ids);
 		// The first call answers at once (after 3 HTTP attempts and a flex fallback), the second waits.
 		AtomicInteger calls = new AtomicInteger();
 		CountDownLatch answered = held();
@@ -549,7 +551,7 @@ class PipelineRunIT {
 	void aRunInterruptedWhileAssessingGetsNoFurtherStepAndLogsNoError(CapturedOutput output) {
 		assessedDay();
 		UUID post = modelAssessedPosts(1).getFirst();
-		jdbc.update("UPDATE posts SET stage = 'stored' WHERE id = ?", post);
+		PostSeeds.unassess(jdbc, PostStage.STORED, 0, List.of(post));
 		CountDownLatch called = new CountDownLatch(1);
 		CountDownLatch answered = held();
 		answer(request -> {
@@ -661,9 +663,8 @@ class PipelineRunIT {
 	void aProviderUnavailableForThreeCallsInARowFailsTheRunWithoutUsingAnAttempt() {
 		assessedDay();
 		List<UUID> ids = modelAssessedPosts(4);
-		jdbc.update("UPDATE posts SET stage = 'stored', assessment_attempts = 0 WHERE id IN (?, ?, ?)", ids.get(0),
-				ids.get(1), ids.get(2));
-		jdbc.update("UPDATE posts SET stage = 'failed', assessment_attempts = 2 WHERE id = ?", ids.get(3));
+		PostSeeds.unassess(jdbc, PostStage.STORED, 0, ids.subList(0, 3));
+		PostSeeds.unassess(jdbc, PostStage.FAILED, 2, List.of(ids.get(3)));
 		int assessments = count("SELECT count(*) FROM assessments", null);
 		// The check passes (the mock's default); every call then finds the provider unavailable.
 		answer(request -> {
@@ -702,9 +703,8 @@ class PipelineRunIT {
 		// more than the breaker and the pool's 4 threads together, so the stop leaves posts untouched.
 		List<UUID> ids = modelAssessedPosts(16);
 		assertThat(ids).hasSizeGreaterThanOrEqualTo(7);
-		assertThat(jdbc.update("UPDATE posts p SET stage = 'stored', assessment_attempts = 0 WHERE p.stage = 'assessed'"
-				+ " AND EXISTS (SELECT 1 FROM assessments a WHERE a.post_id = p.id AND a.result_source = 'model')"))
-			.isEqualTo(ids.size());
+		assertThat(PostSeeds.unassess(jdbc, PostStage.STORED, 0, ids)).isEqualTo(ids.size());
+		assertThat(modelAssessedPosts(16)).as("model-assessed posts left assessed").isEmpty();
 		// The check passes (the mock's default); the provider then refuses every call: a failed result, no exception.
 		answer(request -> {
 			throw new LlmCallException(CallFailure.PROVIDER_ERROR, "HTTP 403: moderation", 1, ServiceTier.DEFAULT, false,
@@ -744,7 +744,7 @@ class PipelineRunIT {
 	void anOutageOfARunAStoppingInstanceInterruptedCountsNothing(CapturedOutput output) throws InterruptedException {
 		assessedDay();
 		UUID post = modelAssessedPosts(1).getFirst();
-		jdbc.update("UPDATE posts SET stage = 'failed', assessment_attempts = 1 WHERE id = ?", post);
+		PostSeeds.unassess(jdbc, PostStage.FAILED, 1, List.of(post));
 		CountDownLatch called = new CountDownLatch(1);
 		CountDownLatch answered = held();
 		CountDownLatch interrupted = new CountDownLatch(1);
