@@ -2597,6 +2597,7 @@ Change: `pr-env-scenarios-in-ci` (its folder moves to `context/archive/` when th
 | F `aFailedCronRunIsReportedOnlyByTheCron` — both sources empty in the cron's run: `failed`, the bell, no `taken` line and no message on the topic | S-18's rule "The cron's run is the cron's"; no PR-env step before |
 | G `aDayWithoutDataIsListedUntilEachSourceCoversIt` — `missing-days` with no run (empty), after D-3 (D-2 for `[wykop, reddit]`), after D-2 with Reddit down (D-2 for `[reddit]`), after D-2 again (empty); window D-15…D-2 | S-13 plan criterion 3.2 (D-3 → list D-2 → fill → empty list; PR env pr-106, evidence in issue #72; section S-13 has no PR-env subsection); S-20's per-source coverage |
 | H `theCronsNightEndsWithItsSummaryInTheTopic` — the cron's night, then `POST /internal/pipeline-runs/nightly-summary`: the `wykop:` and `reddit:` lines with fetched 16 and 20, the same text as `NIGHT_SUMMARY` on the topic, no `RUN_NEEDS_ATTENTION` for the night's runs (the `quality 7d` lines are not checked) | S-34's PR-env verification (plan criteria 4.4–4.5); the cron's `summary:` lines are `tools/pipeline-trigger/test.sh`'s |
+| I `theCatalogueCountsTheTargetsOfARealRun` — after an admin's range of the day, `GET /api/targets?period=30d&scope=all`: the window D-30…D-1, rows of both sources' targets, in each row `posts = bullish + bearish + other`, the rows' posts at least the posts with targets, `scopeCounts` equal to the assessed posts of the window (`all`) and the investment ones; `period=7d`: only Reddit's posts (D-2) and no row of Wykop's alone (D-28) | S-57's PR-env check "the catalogue counts the targets of a real run" (plan `target-catalog`, phase 1 §9); the screen itself stays in the PR-env check through `playwright-cli` (phase 4) |
 
 Steps not replayed stay on the manual list: S-17 steps 2–4 (the interruption by a deploy, the start-up time, the log's readability in Railway), the delivery of S-18's and S-34's messages to the phone (`send-test-alert` included), the real archive and LLM of S-27 (and its quality of assessments), the screenshots of S-13 and S-20.
 
@@ -2789,6 +2790,86 @@ The API and the web deploy apart, from the same commit:
 ### Rollback
 
 Revert the change: there is no migration and no data step. In the deploy window of a revert, an open new SPA on the reverted API shows the range's marker over an unfiltered list until it is reloaded.
+
+## S-57: katalog celów (target-catalog)
+
+**Status:** delivered by PR #209; production verification and closure in issue #189.
+
+Change: `target-catalog` (its folder moves to `context/archive/` when the change is archived). Until S-57 a target could be found only through the list's filter "Spółka lub temat", one post at a time. S-57 adds the screen "Cele" (`/targets`, the navigation's "Cele" between "Posty" and "Panel admina", for every account) and its route `GET /api/targets`: every target named in the posts of a period, with its count of posts and the share of the authors' stances on it (PRD: FR-037, FR-038, FR-011a and FR-007 with their v4 clarifications). No migration, no new variable, no IaC change, no change to the pipeline, the crons or the existing answers: the text of the feed's queries is the same (`PostRepository.LATEST_OK` is now the one shared fragment of "latest `ok` assessment").
+
+### What changes
+
+- **`GET /api/targets?period&scope&q&order&page&size`** (any logged-in user; `posts/api/TargetController`). `period` is `yesterday`, `7d` (the default) or `30d`: whole Warsaw calendar days ending yesterday (D-1, D-7…D-1, D-30…D-1), a post in it by `posts.published_at`; today is never in it, as the night's run fetches D-2…D-1. The rows are the targets of each post's latest `ok` assessment grouped by their key, the anchor's text without case and without a leading `#` (`text/AnchorText.normalize`: `#orlen` and `Orlen` are one target, `Orlenu` another). A post counts once per key in `posts` and once in one of `bullish`, `bearish` and `other` (any other direction, or one post's targets of a key in different stances), so `posts = bullish + bearish + other`; there is no minimum, a target of one post is listed. `q` keeps the keys that contain it normalized as a key; `order` is `posts` (the default) or `name`, both in Polish collation with the key last; `scope` is `investment` (the default) or `all`, the rows are the same in both (the posts out of the investment scope have no targets, contract-v2.md D15) and `scopeCounts` counts the period's posts in each scope (with `q`: the posts with a matching target). A bad parameter is 400 `invalid_request`.
+- **How it is computed.** One read-only transaction (`posts/TargetCatalog`): the query `PostRepository.TARGET_STANCES` streams the period's targets (fetch size 500) into `posts/TargetTally`, which groups, filters, orders and pages them in Java, and `PostRepository.PERIOD_COUNTS` counts both scopes in one pass. No index, projection or stored state; S-58 and S-59 reuse the tally.
+- **The SPA.** The table "Cel, Posty, Wzrostowe, Spadkowe, Pozostałe, Udział" with the scope switch, the group "Okres" ("Wczoraj", "7 dni", "30 dni"), the field "Szukaj celu" and the button "Kolejność: liczba postów" / "Kolejność: nazwa"; the state is in the address (`?period=30d&scope=all&q=…&order=name&page=…`). A target's name leads to `/posts?q=<key>` in the same scope until S-58 gives it its card; that list matches "contains" (`ILIKE`), so it may show more posts than the row counts. An empty period says "Brak celów w tym okresie" with "Pokaż 30 dni".
+- **The cost.** Measured on synthetic data (`context/changes/target-catalog/evidence/targets-cost.md`, Postgres 18 with the image's defaults, warm cache, ~270 posts a day): the whole request for 30 days (query, stream, grouping and counts) took **224.5 ms at 20 000 posts** and **234.4 ms at 100 000 posts**; it grows with the posts of the window, not of the table (a window over all 20 000 posts: 527 ms). The threshold of the decision is **300 ms**. Production has more posts a day since Reddit, so its 30-day window is larger than the measured one.
+
+### Deploy window
+
+The API and the web deploy apart, from the same commit. A new SPA on the old API shows "Nie udało się wczytać celów" on `/targets` until the API is deployed; "Spróbuj ponownie" or a reload after both deploys fixes it. An old SPA on the new API has no "Cele" in the navigation until it is reloaded; nothing else changes.
+
+### Runbook — after the merge (owner / agent; tracked in issue #189, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, not while the 02:00 UTC backup runs, and not while a run is `RUNNING`. A busy database would also skew the times of step 3.
+1. **CI on `main`** green; `railway-config` plans no change on production. The API's start log has no ERROR, and `/api/ready` answers 200.
+2. **The screen, logged in, on the public address** (the agent through `playwright-cli`, the owner logging in in its window; `lessons.md`): "Cele" in the navigation opens `/targets` with "7 dni" pressed; "30 dni" adds `?period=30d` and shows rows in which "Posty" is the sum of the three stances; a target's name opens `/posts?q=<key>` with the marker "Cel: <key>".
+3. **The cost on production's data, read-only.** Open psql with `railway connect postgres -e production` and run everything below in one read-only transaction. The two `EXPLAIN` statements are `PostRepository.TARGET_STANCES` and `PostRepository.PERIOD_COUNTS` for the default request's heaviest period (`30d`, the investment scope), with the values `findTargetStances` and `countPublishedIn` bind written in as literals; the window is the Warsaw days D-30…D-1, as the route computes it. Run each `EXPLAIN` three times and take the last `Execution Time` (warm cache).
+
+   ```sql
+   BEGIN READ ONLY;
+
+   SELECT (date_trunc('day', now() AT TIME ZONE 'Europe/Warsaw') - interval '30 days') AT TIME ZONE 'Europe/Warsaw' AS from_ts,
+          date_trunc('day', now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw' AS until_ts \gset
+
+   SELECT count(*) FROM posts WHERE stage = 'assessed';
+
+   -- the targets of the window (PostRepository.TARGET_STANCES)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT p.id, t -> 'anchor' ->> 'quote', t ->> 'kind', t -> 'stance' ->> 'direction'
+     FROM posts p CROSS JOIN LATERAL (SELECT a.output, a.result_source FROM assessments a
+       WHERE a.post_id = p.id AND a.status = 'ok' ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest
+     CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(latest.output -> 'targets') = 'array'
+       THEN latest.output -> 'targets' ELSE CAST('[]' AS jsonb) END) t
+     WHERE p.stage = 'assessed' AND p.published_at >= CAST(:'from_ts' AS timestamptz)
+       AND p.published_at < CAST(:'until_ts' AS timestamptz)
+     AND (NOT CAST(true AS boolean) OR (latest.result_source <> CAST('prefilter' AS text)
+       AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST('not_investment_related' AS text)))
+     AND jsonb_typeof(t -> 'anchor' -> 'quote') = 'string' AND jsonb_typeof(t -> 'kind') = 'string'
+     AND jsonb_typeof(t -> 'stance' -> 'direction') = 'string';
+
+   -- the counts of both scopes in the window (PostRepository.PERIOD_COUNTS)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT count(*) FILTER (WHERE (latest.result_source <> CAST('prefilter' AS text)
+       AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST('not_investment_related' AS text))), count(*)
+     FROM posts p CROSS JOIN LATERAL (SELECT a.output, a.result_source FROM assessments a
+       WHERE a.post_id = p.id AND a.status = 'ok' ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest
+     WHERE p.stage = 'assessed' AND p.published_at >= CAST(:'from_ts' AS timestamptz)
+       AND p.published_at < CAST(:'until_ts' AS timestamptz);
+
+   -- the targets whose kind or direction is outside TargetKind / Direction (expected: 0 rows)
+   SELECT p.id, t ->> 'kind' AS kind, t -> 'stance' ->> 'direction' AS direction, p.published_at
+     FROM posts p CROSS JOIN LATERAL (SELECT a.output FROM assessments a
+       WHERE a.post_id = p.id AND a.status = 'ok' ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest
+     CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(latest.output -> 'targets') = 'array'
+       THEN latest.output -> 'targets' ELSE CAST('[]' AS jsonb) END) t
+     WHERE p.stage = 'assessed'
+       AND jsonb_typeof(t -> 'anchor' -> 'quote') = 'string' AND jsonb_typeof(t -> 'kind') = 'string'
+       AND jsonb_typeof(t -> 'stance' -> 'direction') = 'string'
+       AND (t ->> 'kind' NOT IN ('company', 'asset', 'sector', 'macro_topic', 'other', 'unknown')
+         OR t -> 'stance' ->> 'direction' NOT IN ('bullish', 'bearish', 'neutral', 'mixed', 'not_expressed', 'unclear'))
+     LIMIT 20;
+
+   ROLLBACK;
+   ```
+
+   The last query must return **no rows**. `findTargetStances` treats an unknown kind or direction as a data error, not a row to leave out (plan `target-catalog`, phase 1 §2; `TargetsApiIT.anUnknownKindIsAnErrorNotARowLeftOut`), so one such target makes `GET /api/targets` answer 500 for every period whose window holds its post's `published_at`. A row with `published_at` in the last 30 days is a broken catalogue now: comment on #189 with the post ids, kinds and directions (no post content) and plan a fix before closing it. A row outside that window breaks nothing today; record it on #189 all the same. The query needs no merge, so it may run before the merge too.
+
+   The two `Execution Time`s are the database's part of the request; the stream and the grouping in Java come on top (in the measurement the whole request took a little over twice the two `Execution Time`s: 224.5 ms against 72.1 + 27.5 ms). Then load `/targets?period=30d` three times in the logged-in browser of step 2 and read the last answer's time of `GET /api/targets?period=30d` (the browser's network panel or `playwright-cli`). **At or under 300 ms** nothing is to be done; the time grows with the posts of the window, so repeat this step when the posts a day have doubled. **Above 300 ms:** plan the projection of the roadmap's parked item "Wydajność filtra feedu przy dużej liczbie postów" (`context/foundation/roadmap.md`, `## Parked`) as a change of its own, with these numbers and the evidence above as its reason. Nothing to roll back here: the catalogue still works, only slower.
+4. **Record and close.** Comment on issue #189: the merge commit, the deployment IDs, the result of step 2, the count of assessed posts, the posts of the window (the `count(*)` of the counts query), both `Execution Time`s and the route's time of step 3 against 300 ms (the numbers and the plans' top nodes, no post content and no session cookie). Close #189 only after this verification.
+
+### Rollback
+
+Revert the change: there is no migration and no data step. The deploy window above applies in reverse: an open new SPA on the reverted API shows the catalogue's error until it is reloaded.
 
 ## Phases
 

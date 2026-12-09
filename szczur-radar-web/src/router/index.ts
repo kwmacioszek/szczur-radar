@@ -18,6 +18,7 @@ import FeedView from '../views/FeedView.vue'
 import LoginView from '../views/LoginView.vue'
 import PostPanel from '../views/PostPanel.vue'
 import RunDetailView from '../views/RunDetailView.vue'
+import TargetsView from '../views/TargetsView.vue'
 import AdminFailedPostsView from '../views/admin/AdminFailedPostsView.vue'
 import AdminPanelView from '../views/admin/AdminPanelView.vue'
 import AdminQualityView from '../views/admin/AdminQualityView.vue'
@@ -27,7 +28,7 @@ import { scrollBehavior } from './scroll'
 export { safeRedirect } from './redirect'
 
 /** The item of the main navigation a page belongs to (components/AppShell.vue marks it with aria-current). */
-export type AppSection = 'posts' | 'admin'
+export type AppSection = 'posts' | 'targets' | 'admin'
 
 /** The width of a shell page's column: the shell sets it (components/AppShell.vue), a view has no container of its own. */
 export type PageColumn = 'narrow' | 'wide'
@@ -68,6 +69,8 @@ export const routes: RouteRecordRaw[] = [
         meta: { section: 'posts' },
         children: [{ path: ':id', name: 'post', component: PostPanel, meta: { section: 'posts' } }],
       },
+      // The catalogue of targets (S-57): a table, in the wide column.
+      { path: 'targets', name: 'targets', component: TargetsView, meta: { section: 'targets', column: 'wide' } },
       // The admin panel: one layout (its heading and the bar of its parts) around the part of each address; the
       // children inherit its meta. A run's page is not a part: it has its own heading.
       {

@@ -243,7 +243,7 @@ m5 = {  # lane, title (## Foundations / ## Slices), outcome (At a glance, shorte
     "S-54": ("B", "Sortowanie listy", "kolejność listy w panelu filtrów: data, źródło i pola oceny (FR-008, FR-011b)", "proposed", "S-51", "post-list-sorting"),
     "S-55": ("B", "Filtr po dacie publikacji", "dzień albo zakres dat polami „Od” i „Do” w panelu filtrów, ze znacznikiem nad listą", "done", "S-51", "publication-date-filter"),
     "S-56": ("B", "Wyszukiwanie w treści", "pole „Szukaj w postach” nad listą; filtr po celu osobno w panelu filtrów", "proposed", "S-51", "post-content-search"),
-    "S-57": ("C", "Katalog celów", "tabela celów z liczbą postów i udziałem stanowisk, po tekście celu, bez rozpoznawania spółek", "proposed", "S-52", "target-catalog"),
+    "S-57": ("C", "Katalog celów", "tabela celów z liczbą postów i udziałem stanowisk, po tekście celu, bez rozpoznawania spółek", "done", "S-52", "target-catalog"),
     "S-58": ("C", "Karta celu z proporcjami", "karta celu w panelu na ekranie katalogu: proporcje stanowisk (migawka, bez trendu) i wypowiedzi", "proposed", "S-57", "target-card-stance-shares"),
     "S-59": ("C", "Przegląd dnia", "ekran startowy: pięć liczb dnia, trzy najczęściej omawiane cele i tabela celów dnia", "proposed", "S-55, S-58", "daily-overview"),
     "S-60": ("D", "Miara „kanał jako cel”", "operator widzi udział celów równych kanałowi posta per źródło, z sygnałem przy progu", "done", "S-50", "channel-as-target-quality"),

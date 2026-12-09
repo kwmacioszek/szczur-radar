@@ -21,6 +21,7 @@ vi.mock('../views/FeedView.vue', () => ({ default: page }))
 vi.mock('../views/PostPanel.vue', () => ({ default: page }))
 vi.mock('../views/admin/AdminPanelView.vue', () => ({ default: page }))
 vi.mock('../views/RunDetailView.vue', () => ({ default: page }))
+vi.mock('../views/TargetsView.vue', () => ({ default: page }))
 vi.mock('../views/LoginView.vue', () => ({ default: page }))
 
 const MINUTE = 60 * 1000
@@ -132,19 +133,20 @@ describe('AppShell', () => {
   })
 
   describe('navigation', () => {
-    it('gives a plain user only "Posty"', async () => {
+    it('gives a plain user "Posty" and "Cele"', async () => {
       const { wrapper } = await mountShell('user')
-      expect(wrapper.findAll('nav a').map((item) => item.text())).toEqual(['Posty'])
+      expect(wrapper.findAll('nav a').map((item) => item.text())).toEqual(['Posty', 'Cele'])
     })
 
-    it('gives an admin "Posty" and "Panel admina"', async () => {
+    it('gives an admin "Posty", "Cele" and "Panel admina"', async () => {
       const { wrapper } = await mountShell('admin')
-      expect(wrapper.findAll('nav a').map((item) => item.text())).toEqual(['Posty', 'Panel admina'])
+      expect(wrapper.findAll('nav a').map((item) => item.text())).toEqual(['Posty', 'Cele', 'Panel admina'])
     })
 
     it.each([
       ['/posts', 'Posty'],
       ['/posts/1', 'Posty'],
+      ['/targets', 'Cele'],
       ['/admin', 'Panel admina'],
       ['/admin/runs/1', 'Panel admina'],
     ])('marks the section of %s as the current page: %s, and no other item', async (path, current) => {
@@ -245,6 +247,22 @@ describe('AppShell', () => {
       await flushPromises()
 
       expect(fetchFreshness).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not read it again when the catalogue of targets changes its address keys, even a minute later', async () => {
+      const { router } = await mountShell('user', '/targets')
+      vi.setSystemTime(START.getTime() + MINUTE)
+
+      await router.push('/targets?period=30d')
+      await router.push('/targets?period=30d&order=name&page=1')
+      await router.replace('/targets?period=30d&q=orlen')
+      await flushPromises()
+      expect(fetchFreshness).toHaveBeenCalledTimes(1)
+
+      // Leaving the catalogue is a page change.
+      await router.push('/posts')
+      await flushPromises()
+      expect(fetchFreshness).toHaveBeenCalledTimes(2)
     })
 
     it('does not read it again after a page change within the minute', async () => {

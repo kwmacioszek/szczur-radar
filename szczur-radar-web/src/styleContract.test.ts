@@ -16,12 +16,14 @@ import iconSprite from './components/IconSprite.vue?raw'
 import loadingState from './components/LoadingState.vue?raw'
 import notificationBell from './components/NotificationBell.vue?raw'
 import notificationMenu from './components/NotificationMenu.vue?raw'
+import optionGroup from './components/OptionGroup.vue?raw'
 import pageHeader from './components/PageHeader.vue?raw'
 import pagerNav from './components/PagerNav.vue?raw'
 import postAssessment from './components/PostAssessment.vue?raw'
 import postInspector from './components/PostInspector.vue?raw'
 import postPanelBar from './components/PostPanelBar.vue?raw'
 import postRow from './components/PostRow.vue?raw'
+import proportionBar from './components/ProportionBar.vue?raw'
 import scopeSwitch from './components/ScopeSwitch.vue?raw'
 import sidePanel from './components/SidePanel.vue?raw'
 import stanceText from './components/StanceText.vue?raw'
@@ -40,6 +42,7 @@ import kitchenSinkView from './views/KitchenSinkView.vue?raw'
 import loginView from './views/LoginView.vue?raw'
 import postPanel from './views/PostPanel.vue?raw'
 import runDetailView from './views/RunDetailView.vue?raw'
+import targetsView from './views/TargetsView.vue?raw'
 
 type Theme = 'light' | 'dark'
 
@@ -179,6 +182,9 @@ const CLEANED: Record<string, string> = {
   'src/components/AdminPartsNav.vue': adminPartsNav,
   'src/components/DataTable.vue': dataTable,
   'src/components/ScopeSwitch.vue': scopeSwitch,
+  'src/components/ProportionBar.vue': proportionBar,
+  'src/components/OptionGroup.vue': optionGroup,
+  'src/views/TargetsView.vue': targetsView,
 }
 
 /** The hardcoded-value scan of /10x-ui: colour literals, arbitrary values and palette classes. */

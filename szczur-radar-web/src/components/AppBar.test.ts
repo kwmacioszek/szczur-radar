@@ -10,12 +10,14 @@ const router = createRouter({
   history: createMemoryHistory(),
   routes: [
     { path: '/posts', name: 'posts', component: { render: () => null } },
+    { path: '/targets', name: 'targets', component: { render: () => null } },
     { path: '/admin', name: 'admin', component: { render: () => null } },
   ],
 })
 
 const ITEMS = [
   { label: 'Posty', to: { name: 'posts' }, current: true },
+  { label: 'Cele', to: { name: 'targets' }, current: false },
   { label: 'Panel admina', to: { name: 'admin' }, current: false },
 ]
 
@@ -47,14 +49,17 @@ describe('AppBar', () => {
 
   it('lists the links of its items in the main navigation, in order', () => {
     const links = mountBar().get('nav[aria-label="Główna"]').findAll('a')
-    expect(links.map((link) => link.text())).toEqual(['Posty', 'Panel admina'])
-    expect(links.map((link) => link.attributes('href'))).toEqual(['/posts', '/admin'])
+    expect(links.map((link) => link.text())).toEqual(['Posty', 'Cele', 'Panel admina'])
+    expect(links.map((link) => link.attributes('href'))).toEqual(['/posts', '/targets', '/admin'])
   })
 
   it('marks only the current item with aria-current, also where the address is not exactly its own', () => {
-    const wrapper = mountBar({ items: [{ ...ITEMS[0], current: false }, { ...ITEMS[1], current: true }] })
-    const [posts, admin] = wrapper.get('nav').findAll('a')
+    const wrapper = mountBar({
+      items: [{ ...ITEMS[0], current: false }, ITEMS[1], { ...ITEMS[2], current: true }],
+    })
+    const [posts, targets, admin] = wrapper.get('nav').findAll('a')
     expect(posts.attributes('aria-current')).toBeUndefined()
+    expect(targets.attributes('aria-current')).toBeUndefined()
     expect(admin.attributes('aria-current')).toBe('page')
     expect(wrapper.findAll('[aria-current]')).toHaveLength(1)
   })

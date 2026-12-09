@@ -3,7 +3,7 @@ project: "Szczur Radar"
 version: 6
 status: draft # draft | active | locked
 created: 2026-09-27
-updated: 2026-12-08
+updated: 2026-12-09
 prd_version: 4
 main_goal: quality
 top_blocker: capacity # 19 pozycji, jeden recenzent i osoba mergująca; fundament UI dotyka wspólnych plików (tokeny, komponenty, router), więc pierwsze fale są sekwencyjne; darmowe runnery GitHuba muszą zmieścić testy w przeglądarce i zrzuty
@@ -131,7 +131,7 @@ Na Wykopie (#gielda) i Reddicie codziennie pojawiają się setki postów o inwes
 | S-54 | post-list-sorting             | użytkownik ustawia kolejność listy postów w panelu filtrów (data, źródło, pola oceny) | S-51          | FR-008, FR-011b | proposed |
 | S-55 | publication-date-filter       | użytkownik zawęża listę do dnia albo zakresu dat publikacji polami „Od” i „Do” w panelu filtrów | S-51          | FR-035 | done |
 | S-56 | post-content-search           | użytkownik wyszukuje posty po słowach w tytule i treści w polu „Szukaj w postach” nad listą | S-51          | FR-036 | proposed |
-| S-57 | target-catalog                | użytkownik widzi katalog celów z liczbą postów i udziałem stanowisk i przechodzi do postów wybranego celu | S-52          | FR-037, FR-038, FR-011a (doprecyzowanie v4) | proposed |
+| S-57 | target-catalog                | użytkownik widzi katalog celów z liczbą postów i udziałem stanowisk i przechodzi do postów wybranego celu | S-52          | FR-037, FR-038, FR-011a (doprecyzowanie v4) | done        |
 | S-58 | target-card-stance-shares     | użytkownik otwiera kartę celu w panelu na ekranie katalogu: proporcje stanowisk autorów i wypowiedzi o tym celu | S-57          | FR-038 | proposed |
 | S-59 | daily-overview                | użytkownik widzi po zalogowaniu przegląd dnia: pięć liczb dnia, trzy najczęściej omawiane cele i tabelę celów dnia | S-55, S-58    | FR-039 | proposed |
 | S-60 | channel-as-target-quality     | operator widzi udział celów równych kanałowi posta per źródło (noc i część „Jakość ocen”) i dostaje sygnał po przekroczeniu progu | S-50          | FR-033 (doprecyzowanie v4) | done |
@@ -383,9 +383,9 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Parallel with:** S-53, S-54, S-55, S-56, S-50
 - **Blockers:** —
 - **Unknowns:**
-  - Jaki jest domyślny okres katalogu i od ilu postów cel trafia do katalogu? Projekt proponuje okres „Dziś / 7 dni / 30 dni” z domyślnym „7 dni” i brak progu (cel z jednym postem jest w katalogu). — Owner: user. Block: no.
-- **Risk:** odmiany („Orlen”, „Orlenu”, „#orlen”) zostają osobnymi pozycjami z wyboru (agregacja po tekście, Non-Goals `prd.md:369`); cel równy kanałowi posta zanieczyściłby katalog przy zmianie modelu (S-60); udział stanowisk w tabeli wymaga tej samej agregacji co karta celu, więc liczenie proporcji w API powstaje tutaj, a S-58 z niego korzysta.
-- **Status:** proposed
+  - Jaki jest domyślny okres katalogu i od ilu postów cel trafia do katalogu? Projekt proponuje okres „Dziś / 7 dni / 30 dni” z domyślnym „7 dni” i brak progu (cel z jednym postem jest w katalogu). — Owner: user. Block: no. Rozstrzygnięte w planie `target-catalog` (2026-12-07): okres „Wczoraj / 7 dni / 30 dni” z dni warszawskich zakończonych na wczoraj (przebieg nocny pobiera D-2…D-1, więc „Dziś” byłoby zwykle puste), domyślnie „7 dni”, bez progu.
+- **Risk:** odmiany („Orlen”, „Orlenu”) zostają osobnymi pozycjami z wyboru (agregacja po tekście, Non-Goals `prd.md:374`), a „#orlen” i „ORLEN” łączą się z „Orlen” (bez wielkości liter i wiodącego `#`, `prd.md:140`); cel równy kanałowi posta zanieczyściłby katalog przy zmianie modelu (S-60); udział stanowisk w tabeli wymaga tej samej agregacji co karta celu, więc liczenie proporcji w API powstaje tutaj, a S-58 z niego korzysta.
+- **Status:** done
 
 ### S-58: Karta celu z proporcjami stanowisk
 
@@ -453,7 +453,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 
 ## Open Roadmap Questions
 
-1. **Weryfikacja produkcji z M-1:** lokalizacja bazy dla filtra S-04 (runbook z issue #17, krok 2: `C`/`POSIX` po cichu psuje `KĘTY`→`Kęty`) i pierwsza noc S-06 (runbook z issue #19). Owner: operator. Block: — (przeniesione z M-2; wynik `C`/`POSIX` dałby nowy wycinek; dotyczy też dopasowania tekstu w S-56 i S-57).
+1. **Weryfikacja produkcji z M-1:** lokalizacja bazy dla filtra S-04 (runbook z issue #17, krok 2: `C`/`POSIX` po cichu psuje `KĘTY`→`Kęty`) i pierwsza noc S-06 (runbook z issue #19). Owner: operator. Block: — (przeniesione z M-2; wynik `C`/`POSIX` dałby nowy wycinek; dotyczy też dopasowania tekstu w S-56 i S-57). Lokalizacja bazy rozstrzygnięta: sprawdzona na produkcji 2026-10-18, `c | en_US.utf8 | en_US.utf8`, jak w PR env (`deploy-plan.md`, sekcja S-04, issue #17); S-57 grupuje cele w Javie (`AnchorText.normalize`), a lokalizacja dotyczy tylko przejścia do `/posts?q=<klucz>` (`ILIKE`).
 2. **Ustalenia z żywego Railway** (audyt M-2, Open Questions 2–7): czy redeploy po `config apply` zmiany, która deployuje, czeka na CI (S-21); czy reguła „deployment crashed” obejmuje crash loop API; okno SIGTERM→SIGKILL; przyczyna przebiegu „trwającego” 22 h z 2026-10-09. Owner: operator. Block: —. Rozstrzygnięte przez audyt `post-m2-audit` (P2): merge samej dokumentacji daje `SKIPPED` na wszystkich usługach; apply `source.checkSuites` nie wywołuje żadnego deploymentu; deployment API z czerwonym CI jest pomijany przez Wait for CI.
 3. **Kanał i próg dla FR-025 (powiadomienia o obiecującym trendzie)** — nie ustalono, czym jest „obiecujący trend” liczbowo ani gdzie ma trafiać powiadomienie. Owner: użytkownik. Block: — (FR-025 odroczone).
 4. **Budżet kosztów LLM na przebieg** — guardrail PRD każe minimalizować koszt zapytań, ale nie podaje pułapu (na dzień ani na post); twardy pułap to $10/mies. na kluczu OpenRouter produkcji. Drugie źródło zwiększy liczbę ocen. Owner: użytkownik. Rozstrzygnięte 2026-10-31 w S-28: limit $10/mies. zostaje, bez osobnego pułapu; koszt łączny z Wykopem to $3,21/mies. na `flex` (górna granica $4,67), Reddit włączany.
@@ -578,3 +578,4 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **S-53: użytkownik widzi w panelu posta podświetlone w treści fragmenty, na których oparto ocenę (anchory celów i cytaty tez; także w tytule, gdy cytat z niego pochodzi, oraz miejsce celu bez twierdzeń), może podświetlenie wyłączyć i przechodzi do poprzedniego i następnego posta bieżącej listy; to część panelu z S-51, a nie osobny ekran.** — Archived 2026-12-05 → `context/archive/2026-12-02-reader-quote-highlighting/`. Lesson: —.
 - **S-60: operator widzi osobno dla każdego źródła udział celów, których anchor równa się kanałowi posta, w oknie 7 dni w podsumowaniu nocy i w części „Jakość ocen” panelu admina, w tym samym wzorze miary co pozostałe, i dostaje sygnał przy przejściu progu tym samym kanałem co pozostałe miary jakości.** — Archived 2026-12-04 → `context/archive/2026-12-02-channel-as-target-quality/`. Lesson: —.
 - **S-55: użytkownik zawęża listę do dnia albo zakresu dat publikacji (kalendarz warszawski) polami „Od” i „Do” w panelu filtrów, także razem z pozostałymi filtrami; wybrany zakres widać jako znacznik nad listą, a lista nie ma ukrytego domyślnego okresu.** — Archived 2026-12-08 → `context/archive/2026-12-07-publication-date-filter/`. Lesson: —.
+- **S-57: użytkownik widzi katalog celów z postów z wybranego okresu jako tabelę: nazwa celu, liczba postów i udział stanowisk (wzrostowe, spadkowe, pozostałe); filtruje go po nazwie, zmienia okres i zakres postów i przechodzi do postów wybranego celu; cele są grupowane po znormalizowanym tekście `anchor`, bez rozpoznawania spółek; w nawigacji pojawia się „Cele”.** — Archived 2026-12-09 → `context/archive/2026-12-07-target-catalog/`. Lesson: —.

@@ -12,6 +12,7 @@ import type { NotificationList } from '../api/notifications'
 import type { MissingDays, Run, SourceState } from '../api/pipeline'
 import type { FailedPost, Page, PostItem, PostPage, RestoreResult } from '../api/posts'
 import type { QualityWindow } from '../api/quality'
+import type { TargetPage } from '../api/targets'
 
 /** A range run of the daily cron that ended partial: one source failed, elements were skipped, a post died. */
 export const sampleRun: Run = {
@@ -1071,6 +1072,28 @@ export const sampleAssessmentQualityChannelUnavailable: QualityWindow = {
   ],
 }
 
+/**
+ * A page of the catalogue of targets for 7 days in the investment scope: targets of several kinds, the most posts
+ * first, with empty stances; more posts in the period than with targets, and more in the scope all.
+ */
+export const sampleTargetsPage: TargetPage = {
+  items: [
+    { key: 'xtb', name: 'XTB', kind: 'company', posts: 3, bullish: 2, bearish: 0, other: 1 },
+    { key: 'cdr', name: 'CDR', kind: 'company', posts: 2, bullish: 0, bearish: 2, other: 0 },
+    { key: 'stopy procentowe', name: 'stopy procentowe', kind: 'macro_topic', posts: 1, bullish: 0, bearish: 0, other: 1 },
+    { key: 'złoto', name: 'Złoto', kind: 'asset', posts: 1, bullish: 0, bearish: 0, other: 1 },
+  ],
+  page: 0,
+  size: 50,
+  total: 4,
+  period: '7d',
+  from: '2026-10-13',
+  to: '2026-10-19',
+  order: 'posts',
+  scope: 'investment',
+  scopeCounts: { investment: 4, all: 6 },
+}
+
 /** Every contract file (its name next to this one) with its sample; shapes.test.ts requires one for each file. */
 export const SAMPLES: Record<string, unknown> = {
   'run.json': sampleRun,
@@ -1091,4 +1114,5 @@ export const SAMPLES: Record<string, unknown> = {
   'assessment-quality-few-attempts.json': sampleAssessmentQualityFewAttempts,
   'assessment-quality-language-unavailable.json': sampleAssessmentQualityLanguageUnavailable,
   'assessment-quality-channel-unavailable.json': sampleAssessmentQualityChannelUnavailable,
+  'targets-page.json': sampleTargetsPage,
 }

@@ -39,6 +39,7 @@ import {
   TARGET_KINDS,
 } from '../api/posts'
 import type { QualityStatus } from '../api/quality'
+import { TARGETS_PAGE_SIZE, type TargetOrder, type TargetPeriod } from '../api/targets'
 import { DAY_MAX_YEAR, MAX_QUERY_LENGTH } from '../feedFilter'
 import { CHANNEL_PREFIXES, ITEM_TYPE_WORDS, labels } from '../labels'
 import { MAX_RANGE_DAYS } from '../missingDays'
@@ -107,6 +108,7 @@ describe('limits', () => {
     ['FEED_PAGE_SIZE', FEED_PAGE_SIZE],
     ['FAILED_PAGE_SIZE', FAILED_PAGE_SIZE],
     ['RUNS_PAGE_SIZE', RUNS_PAGE_SIZE],
+    ['TARGETS_PAGE_SIZE', TARGETS_PAGE_SIZE],
   ])('%s, the page size the SPA asks for, is within 1…pageMaxSize', (_name, size) => {
     expect(size).toBeGreaterThanOrEqual(1)
     expect(size).toBeLessThanOrEqual(rules.limits.pageMaxSize)
@@ -283,6 +285,8 @@ const ROLES = ['user', 'admin'] as const satisfies readonly Role[]
 const NOTIFICATION_KINDS = ['run_attention'] as const satisfies readonly NotificationKind[]
 const POST_STAGES = ['stored', 'assessing', 'assessed', 'failed', 'dead'] as const satisfies readonly PostStage[]
 const POST_SCOPES = ['investment', 'all'] as const satisfies readonly PostScope[]
+const TARGET_PERIODS = ['yesterday', '7d', '30d'] as const satisfies readonly TargetPeriod[]
+const TARGET_ORDERS = ['posts', 'name'] as const satisfies readonly TargetOrder[]
 const RESULT_SOURCES = ['model', 'prefilter'] as const satisfies readonly ResultSource[]
 const QUOTE_DOCUMENTS = ['item', 'parent_post', 'parent_comment'] as const satisfies readonly QuoteDocument[]
 const QUOTE_FIELDS = ['title', 'body'] as const satisfies readonly QuoteField[]
@@ -314,6 +318,8 @@ const UNION_TUPLES: Partial<Record<ValueSet, readonly string[]>> = {
   notificationKind: NOTIFICATION_KINDS satisfies Exhaustive<NotificationKind, typeof NOTIFICATION_KINDS>,
   postStage: POST_STAGES satisfies Exhaustive<PostStage, typeof POST_STAGES>,
   postScope: POST_SCOPES satisfies Exhaustive<PostScope, typeof POST_SCOPES>,
+  targetPeriod: TARGET_PERIODS satisfies Exhaustive<TargetPeriod, typeof TARGET_PERIODS>,
+  targetOrder: TARGET_ORDERS satisfies Exhaustive<TargetOrder, typeof TARGET_ORDERS>,
   resultSource: RESULT_SOURCES satisfies Exhaustive<ResultSource, typeof RESULT_SOURCES>,
   document: QUOTE_DOCUMENTS satisfies Exhaustive<QuoteDocument, typeof QUOTE_DOCUMENTS>,
   field: QUOTE_FIELDS satisfies Exhaustive<QuoteField, typeof QUOTE_FIELDS>,

@@ -52,6 +52,15 @@ function feedScopeOption(main: Locator, name: string): Locator {
   return main.getByRole('group', { name: 'Zakres postów', exact: true }).getByRole('button', { name, exact: true })
 }
 
+// dev/mock-api.js: with the tests' stopped clock only the period "30 dni" has targets, 11 of them on one page; the
+// default "7 dni" has none (e2e/targets.spec.ts).
+const TARGETS_30D = 11
+
+/** The links of the catalogue's targets: each the header of its row. */
+function targetLinks(main: Locator): Locator {
+  return main.getByRole('table').getByRole('rowheader').getByRole('link')
+}
+
 /** The rows of the list of posts: each row is one link in an item of its day's list. */
 export function postRows(main: Locator): Locator {
   return main.getByRole('listitem').getByRole('link')
@@ -294,6 +303,60 @@ export const VIEWS: readonly View[] = [
     viewportOnly: true,
   },
   {
+    name: 'view-targets',
+    risk: 'katalog celów z tabelą i paskami proporcji nie zmienia wyglądu i nie łamie dostępności',
+    path: '/targets?period=30d',
+    modes: { AUTH: 'user' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(targetLinks(main)).toHaveCount(TARGETS_30D)
+      await expect(feedScopeOption(main, 'Inwestycyjne 128')).toHaveAttribute('aria-pressed', 'true')
+      await expect(feedScopeOption(main, 'Wszystkie 165')).toBeVisible()
+      await expect(main.getByText(`${TARGETS_30D} celów w postach z ostatnich 30 dni`, { exact: true })).toBeVisible()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-targets-empty',
+    risk: 'pusty katalog celów domyślnego okresu nie zmienia wyglądu i nie łamie dostępności',
+    path: '/targets',
+    modes: { AUTH: 'user' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(main.getByRole('heading', { level: 2, name: 'Brak celów w tym okresie', exact: true })).toBeVisible()
+      await expect(main.getByRole('button', { name: 'Pokaż 30 dni', exact: true })).toBeVisible()
+      await expect(feedScopeOption(main, 'Inwestycyjne 0')).toBeEnabled()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-targets-loading',
+    risk: 'szkielet ładowania katalogu celów nie zmienia wyglądu i nie łamie dostępności',
+    path: '/targets?period=30d',
+    modes: { AUTH: 'user', MODE: 'loading' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(main.getByText('Wczytywanie…', { exact: true })).toBeVisible()
+      // The switch has no counts until the catalogue is there.
+      await expect(feedScopeOption(main, 'Inwestycyjne')).toBeDisabled()
+      await expect(feedScopeOption(main, 'Wszystkie')).toBeDisabled()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-targets-error',
+    risk: 'błąd katalogu celów z ponowieniem nie zmienia wyglądu i nie łamie dostępności',
+    path: '/targets?period=30d',
+    modes: { AUTH: 'user', MODE: 'error' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(
+        main.getByRole('alert').getByRole('heading', { level: 2, name: 'Nie udało się wczytać celów', exact: true }),
+      ).toBeVisible()
+      await freshnessLoaded(page)
+    },
+  },
+  {
     name: 'view-admin',
     risk: 'część „Przebiegi” panelu admina nie zmienia wyglądu i nie łamie dostępności',
     path: '/admin',
@@ -533,6 +596,14 @@ function scopeOption(region: Locator): Locator {
 }
 
 /**
+ * The option not chosen in the working group of „Grupa opcji”: the section's groups share their option names, so the
+ * group is found by its own name.
+ */
+function groupOption(region: Locator): Locator {
+  return region.getByRole('group', { name: 'Okres', exact: true }).getByRole('button', { name: '30 dni', exact: true })
+}
+
+/**
  * A cell of a run's row in the runs table of „Tabela”, in its second column, which is in the frame at 375 px: the
  * pointer over it is over the row, and the frame does not scroll sideways to bring it into view.
  */
@@ -544,7 +615,7 @@ function runRowCell(region: Locator): Locator {
 
 // The catalogue gives each control of a state its own accessible name within its region (no `nth`): the primary and the
 // plain button, the icon-only one, the link, the e-mail and search fields, the theme toggle and (below) the scope
-// switch's option, the bar's link, the admin panel's parts and a cell of a table's row.
+// switch's option, the option group's option, the bar's link, the admin panel's parts and a cell of a table's row.
 export const STATES: readonly State[] = [
   {
     name: 'state-przycisk-primary-hover',
@@ -651,6 +722,20 @@ export const STATES: readonly State[] = [
     risk: 'pierścień fokusu niewybranej opcji przełącznika zakresu nie zmienia wyglądu',
     region: 'Przełącznik zakresu',
     control: scopeOption,
+    state: 'focus',
+  },
+  {
+    name: 'state-grupa-opcji-hover',
+    risk: 'hover niewybranej opcji grupy opcji nie zmienia wyglądu',
+    region: 'Grupa opcji',
+    control: groupOption,
+    state: 'hover',
+  },
+  {
+    name: 'state-grupa-opcji-focus',
+    risk: 'pierścień fokusu niewybranej opcji grupy opcji nie zmienia wyglądu',
+    region: 'Grupa opcji',
+    control: groupOption,
     state: 'focus',
   },
   {
