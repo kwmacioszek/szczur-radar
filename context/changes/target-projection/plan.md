@@ -454,18 +454,18 @@ Pomiar planistyczny z 2026-12-09 (lokalnie, 1 CPU, 196 tys. ocenionych postów; 
 - [x] 3.3 W kodzie produkcyjnym nie ma `LATEST_OK` ani odczytu `assessments` w zapytaniach listy i katalogu `PostRepository` (`findAssessedPage`, `findTargetStances`, `countPublishedIn`); zapytanie nocy `countWhoseLatestAssessmentIsIn` zostaje — 8f766b2
 - [x] 3.4 Sonda przechodzi z progiem 250 ms dla każdej trasy, a raport jest w `evidence/read-cost-after.md` — 8f766b2
 - [x] 3.5 Test równości liczników obu zakresów przy filtrze celu jest czerwony na swoim złamaniu — 8f766b2
-- [x] 3.6 Odpowiedzi środowiska PR po deployu tej fazy są identyczne z `evidence/pr-env-before.md`
+- [x] 3.6 Odpowiedzi środowiska PR po deployu tej fazy są identyczne z `evidence/pr-env-before.md` — 0fcd6f8
 
 ### Phase 4: Miara, dokumentacja i weryfikacja w środowisku PR
 
 #### Automated
 
-- [ ] 4.1 Backend przechodzi
+- [x] 4.1 Backend przechodzi
 - [ ] 4.2 CI na gałęzi PR jest zielone we wszystkich zadaniach
-- [ ] 4.3 Doprecyzowanie miary jest w `prd.md` pod wymaganiem o czasie odpowiedzi
-- [ ] 4.4 Sekcja `target-projection` jest w `deploy-plan.md` ze statusem, oknem deployu, runbookiem i powrotem
-- [ ] 4.5 Roadmapa ma dopisek przy pozycji z „Parked” i w blokach S-58 i S-59, a `docs/visuals/roadmap.svg` odpowiada danym
-- [ ] 4.6 Nowy przebieg w środowisku PR daje posty na liście i cele w katalogu, zapisane w `evidence/pr-env-after.md`
+- [x] 4.3 Doprecyzowanie miary jest w `prd.md` pod wymaganiem o czasie odpowiedzi
+- [x] 4.4 Sekcja `target-projection` jest w `deploy-plan.md` ze statusem, oknem deployu, runbookiem i powrotem
+- [x] 4.5 Roadmapa ma dopisek przy pozycji z „Parked” i w blokach S-58 i S-59, a `docs/visuals/roadmap.svg` odpowiada danym
+- [x] 4.6 Nowy przebieg w środowisku PR daje posty na liście i cele w katalogu, zapisane w `evidence/pr-env-after.md`
 
 #### Manual
 
