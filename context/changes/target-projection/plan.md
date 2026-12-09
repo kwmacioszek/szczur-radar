@@ -460,12 +460,12 @@ Pomiar planistyczny z 2026-12-09 (lokalnie, 1 CPU, 196 tys. ocenionych postów; 
 
 #### Automated
 
-- [x] 4.1 Backend przechodzi
-- [ ] 4.2 CI na gałęzi PR jest zielone we wszystkich zadaniach
-- [x] 4.3 Doprecyzowanie miary jest w `prd.md` pod wymaganiem o czasie odpowiedzi
-- [x] 4.4 Sekcja `target-projection` jest w `deploy-plan.md` ze statusem, oknem deployu, runbookiem i powrotem
-- [x] 4.5 Roadmapa ma dopisek przy pozycji z „Parked” i w blokach S-58 i S-59, a `docs/visuals/roadmap.svg` odpowiada danym
-- [x] 4.6 Nowy przebieg w środowisku PR daje posty na liście i cele w katalogu, zapisane w `evidence/pr-env-after.md`
+- [x] 4.1 Backend przechodzi — 6cb56a3
+- [x] 4.2 CI na gałęzi PR jest zielone we wszystkich zadaniach — 6cb56a3
+- [x] 4.3 Doprecyzowanie miary jest w `prd.md` pod wymaganiem o czasie odpowiedzi — 6cb56a3
+- [x] 4.4 Sekcja `target-projection` jest w `deploy-plan.md` ze statusem, oknem deployu, runbookiem i powrotem — 6cb56a3
+- [x] 4.5 Roadmapa ma dopisek przy pozycji z „Parked” i w blokach S-58 i S-59, a `docs/visuals/roadmap.svg` odpowiada danym — 6cb56a3
+- [x] 4.6 Nowy przebieg w środowisku PR daje posty na liście i cele w katalogu, zapisane w `evidence/pr-env-after.md` — 6cb56a3
 
 #### Manual
 
