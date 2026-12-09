@@ -206,8 +206,11 @@ assessed, and of the assessed 8 % prefiltered, 12 % `not_investment_related`, 25
 and 55 % with 1–6 targets; 23 % of the targets' quotes are one-off phrases, the rest come from 3000 names with a power
 law in four spellings; an assessment row of production's size (`output` about 600 B) and about 3 % of the posts with a
 failed attempt before the `ok` one. The probe checks the shape of the catalogue's 30-day window (19 000–24 000 target
-rows, 6 500–8 500 keys; production 21 867 and 7 583) and fails outside it. Then `VACUUM ANALYZE` and a change of the
-newest fifth of the posts (the worst state of the visibility map).
+rows, 6 500–8 500 keys; production 21 867 and 7 583) and fails outside it. Flyway migrates the database before the
+data, so the backfill of `V17` finds nothing there: after the data the probe runs that backfill's own two statements,
+read from `db/migration/V17__post_facts.sql`, which write the facts the routes read (`posts.investment`,
+`post_targets`). Then `VACUUM ANALYZE` and a change of the newest fifth of the posts (the worst state of the
+visibility map).
 
 Each route sends the repository's own SQL (`PostRepository` constants, with the values `findAssessedPage`,
 `findTargetStances` and `countPublishedIn` bind) as parameters of a statement prepared on the server, on a connection
@@ -215,13 +218,15 @@ with `plan_cache_mode = force_custom_plan` and on one with `force_generic_plan` 
 generic plan), 3 warm-up runs and 10 measured ones each. A feed route is its page and its counts; a catalogue route is
 `TargetCatalog.page` without HTTP and JSON (the targets streamed into `TargetTally`, its first page and the period's
 counts). The report (markdown: the Postgres version, the CPU limit, the rows, the window's shape, then the median and
-the maximum of each route in both modes) goes to the standard output and, with `-Dcost.out=<path>`, to that file;
-`-Dcost.threshold=<ms>` fails the run for every route whose worse median is above it, and names them. Until the reads
-change (target-projection, phase 3), the report ends with the calibration of the factor between production and the
-probe, from the two catalogue queries measured on production.
+the maximum of each route in both modes, next to its worse median before the reads changed) goes to the standard
+output and, with `-Dcost.out=<path>`, to that file; `-Dcost.threshold=<ms>` fails the run for every route whose worse
+median is above it, and names them. The threshold has no default: it is the measure (about 1 s of server time a route
+on production) divided by the factor production/probe, which the report before the change measured on the two
+catalogue queries of production (`context/changes/target-projection/evidence/read-cost-before.md`: 2.21), so 450 ms
+by the owner's decision of 2026-12-09.
 
 ```bash
-./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.out=<path> [-Dcost.threshold=250]
+./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.out=<path> [-Dcost.threshold=450]
 ```
 
 The evidence of S-52 and S-57 (`context/archive/2026-12-02-investment-posts-by-default/evidence/feed-scope-cost.md`,

@@ -145,18 +145,33 @@ public final class PostSeeds {
 	}
 
 	/**
-	 * {@link #refreshFacts(UUID)} for a test with its own seeds: the post's facts are cleared with SQL (only in a
-	 * test: the application never deletes facts), then written by {@link PostFacts#project} from the attempt
+	 * {@link #refreshFacts(UUID)} for a test with its own seeds: the post's facts are cleared
+	 * ({@link #clearFacts(JdbcTemplate, UUID)}), then written by {@link PostFacts#project} from the attempt
 	 * {@link AssessmentRepository#findLatestOk} finds — the code's rule, never a copy of it.
 	 */
 	public static void refreshFacts(JdbcTemplate jdbc, AssessmentRepository assessments, UUID postId) {
-		JdbcClient client = JdbcClient.create(jdbc);
-		client.sql("WITH cleared AS (DELETE FROM post_targets WHERE post_id = :post)"
-				+ " UPDATE posts SET investment = NULL WHERE id = :post")
+		clearFacts(jdbc, postId);
+		PostFacts facts = new PostFacts(JdbcClient.create(jdbc), assessments);
+		assessments.findLatestOk(List.of(postId)).forEach(latest -> facts.project(postId, latest.getId()));
+	}
+
+	/**
+	 * Takes the facts of {@code postId} away, in one statement: its targets and its investment flag, as for a post an
+	 * older instance assessed during a deploy, without facts until the next start writes them. SQL only in a test:
+	 * the application never deletes facts.
+	 */
+	public void clearFacts(UUID postId) {
+		clearFacts(jdbc, postId);
+		entityManager.clear();
+	}
+
+	/** {@link #clearFacts(UUID)} for a test with its own seeds. */
+	public static void clearFacts(JdbcTemplate jdbc, UUID postId) {
+		JdbcClient.create(jdbc)
+			.sql("WITH cleared AS (DELETE FROM post_targets WHERE post_id = :post)"
+					+ " UPDATE posts SET investment = NULL WHERE id = :post")
 			.param("post", postId)
 			.update();
-		PostFacts facts = new PostFacts(client, assessments);
-		assessments.findLatestOk(List.of(postId)).forEach(latest -> facts.project(postId, latest.getId()));
 	}
 
 	/**

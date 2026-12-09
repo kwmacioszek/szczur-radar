@@ -3,6 +3,7 @@ package pl.szczurradar.api.measurement;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +23,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -89,8 +91,11 @@ import pl.szczurradar.api.user.SystemAccount;
 
 /**
  * The cost of the reads of the feed ({@code GET /api/posts}) and the catalogue of targets ({@code GET /api/targets})
- * on data shaped as production's at about 200 000 posts (target-projection, plan phase 1 §1). The gate of the
- * measure in phase 3: {@code -Dcost.threshold=<ms>} fails every route whose worse median is above it.
+ * on data shaped as production's at about 200 000 posts (target-projection, plan phase 1 §1), and the gate of the
+ * measure (phase 3): {@code -Dcost.threshold=<ms>} fails every route whose worse median is above it. The threshold is
+ * the measure — about 1 s of server time a route on production — divided by the factor production/probe measured
+ * before the reads changed ({@code context/changes/target-projection/evidence/read-cost-before.md}: 2.21, so 450 ms
+ * by the owner's decision of 2026-12-09); the probe has no default.
  *
  * <pre>
  * ./mvnw -Pmeasurement test -Dtest=ReadCostProbe [-Dcost.out=&lt;path&gt;] [-Dcost.threshold=&lt;ms&gt;]
@@ -103,6 +108,9 @@ import pl.szczurradar.api.user.SystemAccount;
  *       day for {@value #DAYS} days ending {@link #YESTERDAY}; their stages, assessments and targets in production's
  *       shares; the outputs built from the contract's records and written as the application writes them. The
  *       probe checks the shape of the catalogue's 30-day window against production's and fails outside it.</li>
+ *   <li><b>Facts:</b> Flyway migrated the empty database, so the backfill of {@code V17} found nothing; after the
+ *       data the probe runs that backfill's own statements, read from the migration ({@link #FACTS_MIGRATION}), as
+ *       production's deploy ran them.</li>
  *   <li><b>State:</b> {@code VACUUM ANALYZE}, then a change of the newest {@value #CHANGED_DAYS} days of posts (a
  *       fifth): the worst state of the visibility map, as after a night of assessments.</li>
  *   <li><b>Routes</b> ({@link #routes}): the repository's own SQL with the values {@code findAssessedPage},
@@ -113,7 +121,8 @@ import pl.szczurradar.api.user.SystemAccount;
  *       {@code plan_cache_mode = force_custom_plan} and on one with {@code force_generic_plan} (the plan the pool's
  *       connections reach), {@value #WARM_UP} warm-up runs and {@value #RUNS} measured ones in each; the time is the
  *       client's, from sending the first statement to reading the last row.</li>
- *   <li><b>Report</b> (markdown): to {@code cost.out} when given, and always to the standard output.</li>
+ *   <li><b>Report</b> (markdown): to {@code cost.out} when given, and always to the standard output; next to each
+ *       route its worse median before the reads changed ({@link #BEFORE_MS}).</li>
  * </ul>
  */
 @Tag("measurement")
@@ -184,6 +193,26 @@ class ReadCostProbe {
 
 	private static final Pattern NAMED = Pattern.compile("(?<![:\\w]):([a-zA-Z]\\w*)");
 
+	/**
+	 * The migration whose backfill writes the facts of the assessments ({@code posts.investment},
+	 * {@code post_targets}).
+	 */
+	private static final String FACTS_MIGRATION = "db/migration/V17__post_facts.sql";
+
+	/**
+	 * The worse median of each route before the reads changed (the feed and the catalogue on the latest {@code ok}
+	 * assessment's JSON, commit {@code 1d5a48e}), copied from the report "before",
+	 * {@code context/changes/target-projection/evidence/read-cost-before.md} (2026-12-09); the routes keep their names.
+	 */
+	private static final Map<String, Double> BEFORE_MS = Map.ofEntries(
+			Map.entry("Lista, Inwestycyjne, bez filtra", 892.5), Map.entry("Lista, Wszystkie, bez filtra", 895.0),
+			Map.entry("Lista, rzadkie `q`", 1220.0), Map.entry("Lista, `q` bez trafień", 2507.4),
+			Map.entry("Lista, szerokie `q`", 1236.3), Map.entry("Lista, rodzaj i kierunek", 1159.2),
+			Map.entry("Lista, rzadkie `q` i tydzień dat", 64.5),
+			Map.entry("Lista, daleka strona bez filtra (strona 2000)", 1503.9),
+			Map.entry("Lista, daleka strona z rzadkim `q` (strona 40)", 1710.8), Map.entry("Katalog, 30 dni", 278.0),
+			Map.entry("Katalog, 7 dni", 57.2), Map.entry("Katalog, 30 dni, szerokie `q`, kolejność po nazwie", 197.2));
+
 	@Test
 	void measure() throws Exception {
 		long started = System.nanoTime();
@@ -200,12 +229,16 @@ class ReadCostProbe {
 				.load()
 				.migrate();
 			Generator generator = new Generator();
+			List<Route> routes = routes(generator.rareName());
+			assertThat(routes.stream().map(Route::name).toList()).as("the routes of the report \"before\"")
+				.containsExactlyInAnyOrderElementsOf(BEFORE_MS.keySet());
 			Map<PlanMode, Connection> connections = new EnumMap<>(PlanMode.class);
 			try (Connection custom = connect(postgres, PlanMode.CUSTOM);
 					Connection generic = connect(postgres, PlanMode.GENERIC)) {
 				connections.put(PlanMode.CUSTOM, custom);
 				connections.put(PlanMode.GENERIC, generic);
 				generator.fill(custom);
+				long[] facts = facts(custom);
 				long generated = System.nanoTime();
 				Shape shape = shape(custom);
 				assertThat(shape.month().rows()).as("target rows of the 30-day window")
@@ -214,12 +247,11 @@ class ReadCostProbe {
 					.isBetween(MIN_WINDOW_KEYS, MAX_WINDOW_KEYS);
 				Stats stats = stats(custom, generator.rareName());
 				int changed = prepareState(custom);
-				header(report, custom, postgres, generator, shape, stats, changed);
-				for (Route route : routes(generator.rareName())) {
+				header(report, custom, postgres, generator, shape, stats, facts, changed);
+				for (Route route : routes) {
 					measured.add(measure(route, connections));
 				}
 				table(report, measured, threshold);
-				calibration(report, connections);
 				report.append("Czas sondy: dane ").append(seconds(generated - started)).append(", pomiar ")
 					.append(seconds(System.nanoTime() - generated)).append(".\n");
 			}
@@ -238,8 +270,8 @@ class ReadCostProbe {
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
-	// Routes: what the application sends for each request. Phase 3 swaps the statements of feedStatements,
-	// targetStances and periodCounts; the routes themselves stay.
+	// Routes: what the application sends for each request. The routes and their names are those of the report
+	// "before"; their statements are the repository's of the time.
 
 	private static List<Route> routes(String rare) {
 		PostFilter none = filter(null, null, null, null, null);
@@ -274,39 +306,43 @@ class ReadCostProbe {
 				to == null ? null : startOf(to.plusDays(1)));
 	}
 
-	/** A route of the feed: its page and its counts. */
+	/**
+	 * A route of the feed: its page and its counts, as {@code PostRepository.findAssessedPage} chooses them — without
+	 * a target condition the page and the counts of both scopes, with one the page and one count, both scopes'.
+	 */
 	private static Route feed(String name, PostFilter filter, PostScope scope, int page) {
-		List<Bound> statements = feedStatements(filter, scope, page);
-		return new Route(name, db -> {
-			int rows = rows(db, statements.get(0));
-			ScopeCounts counts = counts(db, statements.get(1));
-			return rows + " postów na stronie; Inwestycyjne " + counts.investment() + ", Wszystkie " + counts.all();
-		});
-	}
-
-	/** The statements of {@code PostRepository.findAssessedPage}: the page, then the counts of both scopes. */
-	private static List<Bound> feedStatements(PostFilter filter, PostScope scope, int page) {
 		Map<String, Object> values = new LinkedHashMap<>();
 		values.put("stage", PostStage.ASSESSED.value());
-		values.put("status", AssessmentResult.Status.OK.value());
 		values.put("pattern", text(filter.quotePattern()));
 		values.put("kind", text(filter.kind() == null ? null : filter.kind().value()));
 		values.put("direction", text(filter.direction() == null ? null : filter.direction().value()));
 		values.put("publishedFrom", instant(filter.publishedFrom()));
 		values.put("publishedBefore", instant(filter.publishedBefore()));
-		values.put("prefilter", Provenance.Source.PREFILTER.value());
-		values.put("irrelevant", Relevance.NOT_INVESTMENT_RELATED.value());
-		Map<String, Object> pageValues = new LinkedHashMap<>(values);
-		pageValues.put("investmentOnly", scope == PostScope.INVESTMENT);
-		pageValues.put("size", PAGE_SIZE);
-		pageValues.put("offset", page * PAGE_SIZE);
-		return List.of(Bound.of(PostRepository.FEED_PAGE, pageValues), Bound.of(PostRepository.FEED_COUNTS, values));
+		values.put("investmentOnly", scope == PostScope.INVESTMENT);
+		values.put("size", PAGE_SIZE);
+		values.put("offset", page * PAGE_SIZE);
+		boolean targets = filter.hasTargetCondition();
+		Bound pageStatement = Bound.of(targets ? PostRepository.TARGET_FEED_PAGE : PostRepository.FEED_PAGE, values);
+		Bound countStatement = Bound.of(targets ? PostRepository.TARGET_FEED_COUNT : PostRepository.FEED_COUNTS,
+				values);
+		return new Route(name, db -> {
+			int rows = rows(db, pageStatement);
+			ScopeCounts counts;
+			if (targets) {
+				long matching = count(db, countStatement);
+				counts = new ScopeCounts(matching, matching);
+			}
+			else {
+				counts = counts(db, countStatement);
+			}
+			return rows + " postów na stronie; Inwestycyjne " + counts.investment() + ", Wszystkie " + counts.all();
+		});
 	}
 
 	/** A route of the catalogue: {@code TargetCatalog.page} of {@code period} in the investment scope, page 0. */
 	private static Route catalogue(String name, TargetPeriod period, String q, TargetOrder order) {
 		return new Route(name, db -> {
-			Catalogue found = catalogue(db, period, PostScope.INVESTMENT, q, order);
+			Catalogue found = catalogue(db, period, q, order);
 			return found.rows() + " wierszy celów, " + found.keys() + " celów, " + found.page() + " na stronie;"
 					+ " Inwestycyjne " + found.counts().investment() + ", Wszystkie " + found.counts().all();
 		});
@@ -321,7 +357,7 @@ class ReadCostProbe {
 	 * into a {@link TargetTally}, its page, and the counts of the period — or, with a name's condition, the posts
 	 * with a matching target in both scopes.
 	 */
-	private static Catalogue catalogue(Connection db, TargetPeriod period, PostScope scope, String q, TargetOrder order)
+	private static Catalogue catalogue(Connection db, TargetPeriod period, String q, TargetOrder order)
 			throws SQLException {
 		Instant from = startOf(period.from(YESTERDAY));
 		Instant until = startOf(YESTERDAY.plusDays(1));
@@ -329,7 +365,7 @@ class ReadCostProbe {
 		try {
 			TargetTally tally = new TargetTally();
 			long rows = 0;
-			try (PreparedStatement statement = targetStances(from, until, scope).prepare(db)) {
+			try (PreparedStatement statement = targetStances(from, until).prepare(db)) {
 				statement.setFetchSize(PostRepository.TARGET_STANCES_FETCH_SIZE);
 				try (ResultSet result = statement.executeQuery()) {
 					while (result.next()) {
@@ -363,10 +399,8 @@ class ReadCostProbe {
 	}
 
 	/** {@link PostRepository#TARGET_STANCES} with the values {@code findTargetStances} binds. */
-	private static Bound targetStances(Instant from, Instant until, PostScope scope) {
-		Map<String, Object> values = periodValues(from, until);
-		values.put("investmentOnly", scope == PostScope.INVESTMENT);
-		return Bound.of(PostRepository.TARGET_STANCES, values);
+	private static Bound targetStances(Instant from, Instant until) {
+		return Bound.of(PostRepository.TARGET_STANCES, periodValues(from, until));
 	}
 
 	/** {@link PostRepository#PERIOD_COUNTS} with the values {@code countPublishedIn} binds. */
@@ -377,9 +411,6 @@ class ReadCostProbe {
 	private static Map<String, Object> periodValues(Instant from, Instant until) {
 		Map<String, Object> values = new LinkedHashMap<>();
 		values.put("stage", PostStage.ASSESSED.value());
-		values.put("status", AssessmentResult.Status.OK.value());
-		values.put("prefilter", Provenance.Source.PREFILTER.value());
-		values.put("irrelevant", Relevance.NOT_INVESTMENT_RELATED.value());
 		values.put("from", from);
 		values.put("until", until);
 		return values;
@@ -460,6 +491,14 @@ class ReadCostProbe {
 				rows++;
 			}
 			return rows;
+		}
+	}
+
+	/** The one value of a count. */
+	private static long count(Connection db, Bound statement) throws SQLException {
+		try (PreparedStatement prepared = statement.prepare(db); ResultSet result = prepared.executeQuery()) {
+			result.next();
+			return result.getLong(1);
 		}
 	}
 
@@ -936,7 +975,7 @@ class ReadCostProbe {
 	}
 
 	private static Window window(Connection db, TargetPeriod period) throws SQLException {
-		Catalogue found = catalogue(db, period, PostScope.INVESTMENT, null, TargetOrder.POSTS);
+		Catalogue found = catalogue(db, period, null, TargetOrder.POSTS);
 		return new Window(found.counts(), found.rows(), found.keys());
 	}
 
@@ -988,6 +1027,34 @@ class ReadCostProbe {
 				postsSize, assessmentsSize, targets[0], targets[1], targets[2], targets[3], targets[4]);
 	}
 
+	/**
+	 * The facts of the generated assessments, written by the backfill of migration {@code V17} — its own two
+	 * statements, read from {@link #FACTS_MIGRATION}: {@code UPDATE posts} of {@code investment}, then
+	 * {@code INSERT INTO post_targets} —, as production's deploy wrote them; Flyway ran them on the empty database.
+	 * Returns the posts with facts and the target rows.
+	 */
+	private static long[] facts(Connection db) throws SQLException, IOException {
+		String migration;
+		try (InputStream in = ReadCostProbe.class.getClassLoader().getResourceAsStream(FACTS_MIGRATION)) {
+			migration = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+		}
+		List<String> backfill = Arrays.stream(migration.replaceAll("(?m)^\\s*--.*$", "").split(";"))
+			.map(String::strip)
+			.filter(statement -> statement.startsWith("UPDATE posts ")
+					|| statement.startsWith("INSERT INTO post_targets "))
+			.toList();
+		if (backfill.size() != 2) {
+			throw new IllegalStateException("no backfill of two statements in " + FACTS_MIGRATION + ": " + backfill);
+		}
+		try (Statement statement = db.createStatement()) {
+			for (String sql : backfill) {
+				statement.executeUpdate(sql);
+			}
+		}
+		return longs(db, "SELECT count(*) FILTER (WHERE investment IS NOT NULL), (SELECT count(*) FROM post_targets)"
+				+ " FROM posts");
+	}
+
 	/** {@code VACUUM ANALYZE}, then a change of the newest {@value #CHANGED_DAYS} days of posts; the posts changed. */
 	private static int prepareState(Connection db) throws SQLException {
 		try (Statement statement = db.createStatement()) {
@@ -1004,7 +1071,7 @@ class ReadCostProbe {
 	// Report.
 
 	private static void header(StringBuilder report, Connection db, PostgreSQLContainer postgres, Generator generator,
-			Shape shape, Stats stats, int changed) throws SQLException {
+			Shape shape, Stats stats, long[] facts, int changed) throws SQLException {
 		report.append("# Koszt odczytu listy i katalogu (target-projection)\n\n");
 		report.append("Wygenerowane przez")
 			.append(" `szczur-radar-api/src/test/java/pl/szczurradar/api/measurement/ReadCostProbe.java`")
@@ -1043,7 +1110,10 @@ class ReadCostProbe {
 		report.append("- cytaty celów: 23 % jednorazowych fraz, reszta z ").append(NAMES)
 			.append(" nazw o rozkładzie potęgowym rangi (log-jednostajnym), w czterech pisowniach: jak w nazwie,")
 			.append(" małymi literami, z `#` i wielkimi literami (jeden klucz). Wiersze celów w całej historii: ")
-			.append(n(stats.targets())).append(".\n\n");
+			.append(n(stats.targets())).append(";\n");
+		report.append("- fakty ocen (`posts.investment`, `post_targets`) zapisane po danych poleceniami backfillu")
+			.append(" migracji V17, czytanymi z `").append(FACTS_MIGRATION).append("`: posty z faktami ")
+			.append(n(facts[0])).append(", wiersze `post_targets` ").append(n(facts[1])).append(".\n\n");
 		report.append("Wartości filtrów (udział w wierszach celów całej historii):\n\n");
 		report.append("- rzadkie `q`: `").append(generator.rareName()).append("` (nazwa rangi ").append(RARE_RANK)
 			.append("): ").append(n(stats.rare())).append(" (").append(percent(stats.rare(), stats.targets()))
@@ -1072,14 +1142,18 @@ class ReadCostProbe {
 			.append(" `findTargetStances` i `countPublishedIn`, jako parametry polecenia przygotowanego na serwerze")
 			.append(" (pgjdbc `prepareThreshold=1`; każde wystąpienie parametru nazwanego osobno, jak wysyła")
 			.append(" Hibernate).\n");
-		report.append("- Trasa listy: strona (").append(PAGE_SIZE).append(" postów) i liczniki obu zakresów. Trasa")
-			.append(" katalogu: jedna transakcja, strumień wierszy celów (fetch size ")
+		report.append("- Trasa listy: strona (").append(PAGE_SIZE).append(" postów) i liczniki obu zakresów, bez")
+			.append(" warunku celu `FEED_PAGE` i `FEED_COUNTS`, z warunkiem `TARGET_FEED_PAGE` i `TARGET_FEED_COUNT`")
+			.append(" (jedna liczba obu zakresów). Trasa katalogu: jedna transakcja, strumień wierszy celów")
+			.append(" (`TARGET_STANCES`, fetch size ")
 			.append(PostRepository.TARGET_STANCES_FETCH_SIZE).append(") do `TargetTally`, pierwsza strona (")
 			.append(PAGE_SIZE).append(") i liczniki okresu (`PERIOD_COUNTS`, a z `q` liczba postów z tally), bez HTTP")
 			.append(" i JSON.\n");
 		report.append("- Każda trasa na połączeniu z `plan_cache_mode = force_custom_plan` i osobno z")
 			.append(" `force_generic_plan`, w każdym ").append(WARM_UP).append(" wykonania rozgrzewki i ").append(RUNS)
-			.append(" mierzonych. Czas klienta: od wysłania pierwszego polecenia do odczytu ostatniego wiersza.\n\n");
+			.append(" mierzonych. Czas klienta: od wysłania pierwszego polecenia do odczytu ostatniego wiersza.\n");
+		report.append("- „Przed”: gorsza mediana tej samej trasy w raporcie sprzed zmiany odczytu")
+			.append(" (`context/changes/target-projection/evidence/read-cost-before.md`, 2026-12-09).\n\n");
 	}
 
 	private static void window(StringBuilder report, String name, Window window) {
@@ -1091,12 +1165,13 @@ class ReadCostProbe {
 	private static void table(StringBuilder report, List<Measured> measured, Integer threshold) {
 		report.append("## Trasy\n\n");
 		report.append("| Trasa | Wynik | Plan niestandardowy: mediana | maks. | Plan ogólny: mediana | maks. |")
-			.append(" Gorsza mediana |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |\n");
+			.append(" Gorsza mediana | Przed (gorsza mediana) |\n")
+			.append("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n");
 		for (Measured route : measured) {
 			report.append("| ").append(route.name()).append(" | ").append(route.result()).append(" | ")
 				.append(ms(route.custom().median())).append(" | ").append(ms(route.custom().max())).append(" | ")
 				.append(ms(route.generic().median())).append(" | ").append(ms(route.generic().max())).append(" | **")
-				.append(ms(route.worse())).append("** |\n");
+				.append(ms(route.worse())).append("** | ").append(ms(BEFORE_MS.get(route.name()))).append(" |\n");
 		}
 		report.append('\n');
 		if (threshold != null) {
@@ -1111,84 +1186,6 @@ class ReadCostProbe {
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
-	// Calibration (temporary): the factor between production and this probe, from the two catalogue queries measured
-	// on production before the change (plan, phase 1 §2). Phase 3 removes this section and its constants; the
-	// evidence "before" keeps its numbers.
-
-	/**
-	 * Production's {@code Execution Time} of {@link PostRepository#TARGET_STANCES} for 30 days, the lowest and the
-	 * highest the plan quotes (phase 1 §2) from {@code context/changes/target-projection/frame.md}, "Weryfikacja na
-	 * produkcji" (2026-12-09, 24 326 assessed posts, 21 867 target rows in the window).
-	 */
-	private static final double PRODUCTION_STANCES_LOW_MS = 327;
-
-	private static final double PRODUCTION_STANCES_HIGH_MS = 372;
-
-	/** The same of {@link PostRepository#PERIOD_COUNTS} for 30 days. */
-	private static final double PRODUCTION_COUNTS_LOW_MS = 105;
-
-	private static final double PRODUCTION_COUNTS_HIGH_MS = 158;
-
-	private static void calibration(StringBuilder report, Map<PlanMode, Connection> connections) throws SQLException {
-		Instant from = startOf(TargetPeriod.LAST_30_DAYS.from(YESTERDAY));
-		Instant until = startOf(YESTERDAY.plusDays(1));
-		Measured stances = measure(new Route("`TARGET_STANCES`, 30 dni (strumień)", db -> {
-			db.setAutoCommit(false);
-			try (PreparedStatement statement = targetStances(from, until, PostScope.INVESTMENT).prepare(db)) {
-				statement.setFetchSize(PostRepository.TARGET_STANCES_FETCH_SIZE);
-				long rows = 0;
-				try (ResultSet result = statement.executeQuery()) {
-					while (result.next()) {
-						stance(result);
-						rows++;
-					}
-				}
-				db.commit();
-				return rows + " wierszy celów";
-			}
-			finally {
-				db.setAutoCommit(true);
-			}
-		}), connections);
-		Measured counts = measure(new Route("`PERIOD_COUNTS`, 30 dni", db -> {
-			ScopeCounts found = counts(db, periodCounts(from, until));
-			return "Inwestycyjne " + found.investment() + ", Wszystkie " + found.all();
-		}), connections);
-		double productionStances = (PRODUCTION_STANCES_LOW_MS + PRODUCTION_STANCES_HIGH_MS) / 2;
-		double productionCounts = (PRODUCTION_COUNTS_LOW_MS + PRODUCTION_COUNTS_HIGH_MS) / 2;
-		double probeStances = (stances.custom().median() + stances.generic().median()) / 2;
-		double probeCounts = (counts.custom().median() + counts.generic().median()) / 2;
-		report.append("## Kalibracja przelicznika produkcja/sonda (tymczasowa, tylko przed zmianą odczytu)\n\n");
-		report.append("Produkcja: `Execution Time` z `EXPLAIN (ANALYZE, BUFFERS)` (frame, „Weryfikacja na produkcji”,")
-			.append(" 2026-12-09). Sonda: czas klienta tych samych zapytań, mediana z ").append(RUNS)
-			.append(" wykonań; zawiera przesłanie wierszy, więc przelicznik jest raczej zaniżony.\n\n");
-		report.append("| Zapytanie | Wynik | Produkcja | Sonda, plan niestandardowy | Przelicznik |")
-			.append(" Sonda, plan ogólny | Przelicznik |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |\n");
-		calibrationRow(report, stances, PRODUCTION_STANCES_LOW_MS, PRODUCTION_STANCES_HIGH_MS);
-		calibrationRow(report, counts, PRODUCTION_COUNTS_LOW_MS, PRODUCTION_COUNTS_HIGH_MS);
-		double production = productionStances + productionCounts;
-		double combined = production / (probeStances + probeCounts);
-		report.append("\nPrzelicznik łączny: (").append(dec(productionStances)).append(" + ")
-			.append(dec(productionCounts)).append(") / (").append(dec(probeStances)).append(" + ")
-			.append(dec(probeCounts)).append(") = **").append(factor(combined))
-			.append("** (mediana sondy każdego zapytania to średnia median obu trybów planu);")
-			.append(" w planie niestandardowym ")
-			.append(factor(production / (stances.custom().median() + counts.custom().median())))
-			.append(", w planie ogólnym ")
-			.append(factor(production / (stances.generic().median() + counts.generic().median()))).append(".\n\n");
-		report.append("calibration_factor: ").append(String.format(Locale.ROOT, "%.2f", combined)).append("\n\n");
-	}
-
-	private static void calibrationRow(StringBuilder report, Measured query, double low, double high) {
-		report.append("| ").append(query.name()).append(" | ").append(query.result()).append(" | ").append(dec(low))
-			.append("–").append(dec(high)).append(" ms | ").append(ms(query.custom().median())).append(" | ")
-			.append(factor(low / query.custom().median())).append("–").append(factor(high / query.custom().median()))
-			.append(" | ").append(ms(query.generic().median())).append(" | ")
-			.append(factor(low / query.generic().median())).append("–").append(factor(high / query.generic().median()))
-			.append(" |\n");
-	}
-
-	// ---------------------------------------------------------------------------------------------------------------
 	// Helpers.
 
 	private static String ms(double value) {
@@ -1197,10 +1194,6 @@ class ReadCostProbe {
 
 	private static String dec(double value) {
 		return String.format(Locale.ROOT, "%.1f", value).replace('.', ',');
-	}
-
-	private static String factor(double value) {
-		return String.format(Locale.ROOT, "%.2f", value).replace('.', ',');
 	}
 
 	private static String n(long value) {

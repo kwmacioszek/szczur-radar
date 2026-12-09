@@ -43,12 +43,18 @@ public record PostFilter(@Nullable String quote, @Nullable TargetKind kind, @Nul
 
 	/** Whether no condition is given: the feed as without a filter. */
 	public boolean isEmpty() {
-		return quote == null && kind == null && direction == null && publishedFrom == null && publishedBefore == null;
+		return !hasTargetCondition() && publishedFrom == null && publishedBefore == null;
+	}
+
+	/** Whether a condition on a target is given ({@link #quote()}, {@link #kind()} or {@link #direction()}). */
+	public boolean hasTargetCondition() {
+		return quote != null || kind != null || direction != null;
 	}
 
 	/**
-	 * The {@code ILIKE} pattern "contains {@link #quote()}": {@code %}, {@code _} and {@link #LIKE_ESCAPE}
-	 * escaped, so they match only themselves; {@code null} without a quote.
+	 * The {@code LIKE} pattern "contains {@link #quote()}": {@code %}, {@code _} and {@link #LIKE_ESCAPE}
+	 * escaped, so they match only themselves; {@code null} without a quote. The query compares it, lower-cased by
+	 * the database, with the quote's lower-case copy, so case does not matter.
 	 */
 	public @Nullable String quotePattern() {
 		if (quote == null) {

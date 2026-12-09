@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.Nullable;
@@ -23,6 +24,7 @@ import pl.szczurradar.api.agents.assessor.AssessmentResult;
 import pl.szczurradar.api.agents.assessor.ContractFixtures;
 import pl.szczurradar.api.agents.assessor.Prefilter;
 import pl.szczurradar.api.agents.assessor.Provenance;
+import pl.szczurradar.api.agents.assessor.contract.Direction;
 import pl.szczurradar.api.agents.assessor.contract.ItemType;
 import pl.szczurradar.api.agents.assessor.validation.FailureClass;
 import pl.szczurradar.api.agents.assessor.validation.Violation;
@@ -403,6 +405,36 @@ class PostRepositoryIT {
 		assertThat(onlyBefore.counts()).isEqualTo(new ScopeCounts(3, 4));
 		assertThat(neither.posts()).hasSize(5);
 		assertThat(neither.counts()).isEqualTo(new ScopeCounts(4, 5));
+	}
+
+	/**
+	 * The feed and the catalogue read the facts alone: an assessed post with an {@code ok} assessment but without its
+	 * facts (an older instance assessed it during a deploy) is in no scope of the feed, with a target condition or
+	 * without, and neither in the period's counts nor among the targets of the catalogue.
+	 */
+	@Test
+	void anAssessedPostWithoutFactsIsNeitherInTheFeedNorInTheCatalogue() {
+		Instant at = Instant.parse("2026-10-06T10:00:00Z");
+		UUID withFacts = stage(post(ItemType.POST, "80221", "2026-10-01T08:00:00Z"), PostStage.ASSESSED, 0);
+		UUID withoutFacts = stage(post(ItemType.POST, "80222", "2026-10-01T09:00:00Z"), PostStage.ASSESSED, 0);
+		List.of(withFacts, withoutFacts).forEach(post -> assess(post, ok(at)));
+		PostSeeds.clearFacts(jdbc, withoutFacts);
+		Instant from = Instant.parse("2026-10-01T00:00:00Z");
+		Instant until = Instant.parse("2026-10-02T00:00:00Z");
+
+		for (PostFilter filter : List.of(new PostFilter(null, null, null, null, null),
+				new PostFilter("xtb", null, null, null, null),
+				new PostFilter(null, null, Direction.BULLISH, from, until))) {
+			for (PostScope scope : PostScope.values()) {
+				FeedPage page = posts.findAssessedPage(filter, scope, 0, 10);
+				assertThat(page.posts()).as("%s %s", filter, scope).extracting(Post::getId).containsExactly(withFacts);
+				assertThat(page.counts()).as("%s %s", filter, scope).isEqualTo(new ScopeCounts(1, 1));
+			}
+		}
+		assertThat(posts.countPublishedIn(from, until)).isEqualTo(new ScopeCounts(1, 1));
+		try (Stream<TargetStance> targets = posts.findTargetStances(from, until)) {
+			assertThat(targets.map(TargetStance::postId).distinct()).containsExactly(withFacts);
+		}
 	}
 
 	@Test

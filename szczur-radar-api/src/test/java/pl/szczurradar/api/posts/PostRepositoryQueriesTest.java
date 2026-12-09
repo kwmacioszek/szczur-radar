@@ -5,54 +5,59 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 /**
- * The text of the feed's queries, pinned as it was before the catalogue of targets (S-57) split their shared
- * part ("posts with their latest {@code ok} assessment") into a constant of its own: the feed's SQL is the same
- * byte for byte, so its plans and costs (S-52) still hold. The copy has the publication bounds of S-55 (FR-035),
- * which changed the feed's SQL on purpose and measured it in its own change.
+ * The text of the feed's queries, pinned as {@code measurement/ReadCostProbe} measured it when the feed began to read
+ * the facts of the assessments (target-projection, phase 3): two texts chosen in Java — without a target condition
+ * the index of {@code posts}, with one the table of targets alone, the pattern lower-cased once by the database —,
+ * and each page choosing its posts' ids before it reads their rows. A shape that looks equal can plan otherwise (a
+ * switch {@code IS NULL OR EXISTS}, {@code lower()} of the parameter at every row, the rows of {@code posts} read
+ * before the page is cut), so the SQL is the same byte for byte as measured.
  * <p>
- * This copy pins that refactor only; it is not a second definition of the feed. A change of the feed's SQL made on
- * purpose updates the copy here in the same commit, after measuring its plans again as S-52 did.
+ * This copy pins the measured text only; it is not a second definition of the feed. A change of the feed's SQL made
+ * on purpose updates the copy here in the same commit, after measuring its routes again with {@code ReadCostProbe}.
  */
 class PostRepositoryQueriesTest {
 
-	private static final String FEED = " FROM posts p CROSS JOIN LATERAL (SELECT a.output, a.result_source"
-			+ " FROM assessments a WHERE a.post_id = p.id AND a.status = :status"
-			+ " ORDER BY a.assessed_at DESC, a.id DESC LIMIT 1) latest"
-			+ " WHERE p.stage = :stage AND ((CAST(:pattern AS text) IS NULL AND CAST(:kind AS text) IS NULL"
-			+ " AND CAST(:direction AS text) IS NULL)"
-			+ " OR EXISTS (SELECT 1 FROM jsonb_array_elements(latest.output -> 'targets') t"
-			+ " WHERE (CAST(:pattern AS text) IS NULL"
-			+ " OR t -> 'anchor' ->> 'quote' ILIKE CAST(:pattern AS text) ESCAPE '!')"
-			+ " AND (CAST(:kind AS text) IS NULL OR t ->> 'kind' = CAST(:kind AS text))"
-			+ " AND (CAST(:direction AS text) IS NULL OR t -> 'stance' ->> 'direction' = CAST(:direction AS text))))"
+	private static final String FEED_POSTS = " FROM posts p WHERE p.stage = :stage AND p.investment IS NOT NULL"
 			+ " AND (CAST(:publishedFrom AS timestamptz) IS NULL"
 			+ " OR p.published_at >= CAST(:publishedFrom AS timestamptz))"
 			+ " AND (CAST(:publishedBefore AS timestamptz) IS NULL"
 			+ " OR p.published_at < CAST(:publishedBefore AS timestamptz))";
 
-	private static final String INVESTMENT = "(latest.result_source <> CAST(:prefilter AS text)"
-			+ " AND (latest.output ->> 'relevance') IS DISTINCT FROM CAST(:irrelevant AS text))";
+	private static final String MATCHING_TARGETS = " FROM post_targets t WHERE (CAST(:pattern AS text) IS NULL"
+			+ " OR t.quote_lower LIKE (SELECT lower(CAST(:pattern AS text))) ESCAPE '!')"
+			+ " AND (CAST(:kind AS text) IS NULL OR t.kind = CAST(:kind AS text))"
+			+ " AND (CAST(:direction AS text) IS NULL OR t.direction = CAST(:direction AS text))"
+			+ " AND (CAST(:publishedFrom AS timestamptz) IS NULL"
+			+ " OR t.published_at >= CAST(:publishedFrom AS timestamptz))"
+			+ " AND (CAST(:publishedBefore AS timestamptz) IS NULL"
+			+ " OR t.published_at < CAST(:publishedBefore AS timestamptz))";
+
+	private static final String PAGE_END = ") page JOIN posts p ON p.id = page.id"
+			+ " ORDER BY page.published_at DESC, page.id DESC";
 
 	@Test
-	void theFeedIsTheSameText() {
-		assertThat(PostRepository.FEED).isEqualTo(FEED);
+	void theFeedsPageWithoutATargetConditionIsTheSameText() {
+		assertThat(PostRepository.FEED_PAGE).isEqualTo("SELECT p.* FROM (SELECT p.id, p.published_at" + FEED_POSTS
+				+ " AND (p.investment OR NOT CAST(:investmentOnly AS boolean))"
+				+ " ORDER BY p.published_at DESC, p.id DESC LIMIT :size OFFSET :offset" + PAGE_END);
 	}
 
 	@Test
-	void theInvestmentRuleIsTheSameText() {
-		assertThat(PostRepository.INVESTMENT).isEqualTo(INVESTMENT);
+	void theFeedsCountsWithoutATargetConditionAreTheSameText() {
+		assertThat(PostRepository.FEED_COUNTS)
+			.isEqualTo("SELECT count(*) FILTER (WHERE p.investment), count(*)" + FEED_POSTS);
 	}
 
 	@Test
-	void theFeedsPageIsTheSameText() {
-		assertThat(PostRepository.FEED_PAGE).isEqualTo("SELECT p.*" + FEED + " AND (NOT CAST(:investmentOnly AS boolean)"
-				+ " OR " + INVESTMENT + ") ORDER BY p.published_at DESC, p.id DESC LIMIT :size OFFSET :offset");
+	void theFeedsPageWithATargetConditionIsTheSameText() {
+		assertThat(PostRepository.TARGET_FEED_PAGE).isEqualTo("SELECT p.* FROM (SELECT t.post_id AS id, t.published_at"
+				+ MATCHING_TARGETS + " GROUP BY t.post_id, t.published_at"
+				+ " ORDER BY t.published_at DESC, t.post_id DESC LIMIT :size OFFSET :offset" + PAGE_END);
 	}
 
 	@Test
-	void theFeedsCountIsTheSameText() {
-		assertThat(PostRepository.FEED_COUNTS).isEqualTo("SELECT count(*) FILTER (WHERE " + INVESTMENT + "), count(*)"
-				+ FEED);
+	void theFeedsCountWithATargetConditionIsTheSameText() {
+		assertThat(PostRepository.TARGET_FEED_COUNT).isEqualTo("SELECT count(DISTINCT t.post_id)" + MATCHING_TARGETS);
 	}
 
 }

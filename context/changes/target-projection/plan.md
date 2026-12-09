@@ -443,17 +443,17 @@ Pomiar planistyczny z 2026-12-09 (lokalnie, 1 CPU, 196 tys. ocenionych postów; 
 - [x] 2.3 Test narzędzia kopii zapasowej przechodzi z nową tabelą — a13d6fa
 - [x] 2.4 Test zapisu oceny z faktami w jednej transakcji jest czerwony na swoim złamaniu — a13d6fa
 - [x] 2.5 `V17BackfillIT` jest czerwony na swoim złamaniu — a13d6fa
-- [x] 2.6 API w środowisku PR wstało po migracji V17, a odpowiedzi z `evidence/pr-env-before.md` się nie zmieniły
+- [x] 2.6 API w środowisku PR wstało po migracji V17, a odpowiedzi z `evidence/pr-env-before.md` się nie zmieniły — 42e5c12
 
 ### Phase 3: Odczyt z faktów
 
 #### Automated
 
-- [ ] 3.1 Backend przechodzi w całości, w tym `PostRepositoryQueriesTest`, `PostRepositoryIT`, `PostsApiIT`, `TargetsApiIT` i `PrEnvScenariosIT`
-- [ ] 3.2 Testy mutacyjne przechodzą
-- [ ] 3.3 W kodzie produkcyjnym nie ma `LATEST_OK` ani odczytu `assessments` w zapytaniach listy i katalogu `PostRepository` (`findAssessedPage`, `findTargetStances`, `countPublishedIn`); zapytanie nocy `countWhoseLatestAssessmentIsIn` zostaje
-- [ ] 3.4 Sonda przechodzi z progiem 250 ms dla każdej trasy, a raport jest w `evidence/read-cost-after.md`
-- [ ] 3.5 Test równości liczników obu zakresów przy filtrze celu jest czerwony na swoim złamaniu
+- [x] 3.1 Backend przechodzi w całości, w tym `PostRepositoryQueriesTest`, `PostRepositoryIT`, `PostsApiIT`, `TargetsApiIT` i `PrEnvScenariosIT`
+- [x] 3.2 Testy mutacyjne przechodzą
+- [x] 3.3 W kodzie produkcyjnym nie ma `LATEST_OK` ani odczytu `assessments` w zapytaniach listy i katalogu `PostRepository` (`findAssessedPage`, `findTargetStances`, `countPublishedIn`); zapytanie nocy `countWhoseLatestAssessmentIsIn` zostaje
+- [x] 3.4 Sonda przechodzi z progiem 250 ms dla każdej trasy, a raport jest w `evidence/read-cost-after.md`
+- [x] 3.5 Test równości liczników obu zakresów przy filtrze celu jest czerwony na swoim złamaniu
 - [ ] 3.6 Odpowiedzi środowiska PR po deployu tej fazy są identyczne z `evidence/pr-env-before.md`
 
 ### Phase 4: Miara, dokumentacja i weryfikacja w środowisku PR
