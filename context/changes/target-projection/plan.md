@@ -449,12 +449,12 @@ Pomiar planistyczny z 2026-12-09 (lokalnie, 1 CPU, 196 tys. ocenionych postów; 
 
 #### Automated
 
-- [x] 3.1 Backend przechodzi w całości, w tym `PostRepositoryQueriesTest`, `PostRepositoryIT`, `PostsApiIT`, `TargetsApiIT` i `PrEnvScenariosIT`
-- [x] 3.2 Testy mutacyjne przechodzą
-- [x] 3.3 W kodzie produkcyjnym nie ma `LATEST_OK` ani odczytu `assessments` w zapytaniach listy i katalogu `PostRepository` (`findAssessedPage`, `findTargetStances`, `countPublishedIn`); zapytanie nocy `countWhoseLatestAssessmentIsIn` zostaje
-- [x] 3.4 Sonda przechodzi z progiem 250 ms dla każdej trasy, a raport jest w `evidence/read-cost-after.md`
-- [x] 3.5 Test równości liczników obu zakresów przy filtrze celu jest czerwony na swoim złamaniu
-- [ ] 3.6 Odpowiedzi środowiska PR po deployu tej fazy są identyczne z `evidence/pr-env-before.md`
+- [x] 3.1 Backend przechodzi w całości, w tym `PostRepositoryQueriesTest`, `PostRepositoryIT`, `PostsApiIT`, `TargetsApiIT` i `PrEnvScenariosIT` — 8f766b2
+- [x] 3.2 Testy mutacyjne przechodzą — 8f766b2
+- [x] 3.3 W kodzie produkcyjnym nie ma `LATEST_OK` ani odczytu `assessments` w zapytaniach listy i katalogu `PostRepository` (`findAssessedPage`, `findTargetStances`, `countPublishedIn`); zapytanie nocy `countWhoseLatestAssessmentIsIn` zostaje — 8f766b2
+- [x] 3.4 Sonda przechodzi z progiem 250 ms dla każdej trasy, a raport jest w `evidence/read-cost-after.md` — 8f766b2
+- [x] 3.5 Test równości liczników obu zakresów przy filtrze celu jest czerwony na swoim złamaniu — 8f766b2
+- [x] 3.6 Odpowiedzi środowiska PR po deployu tej fazy są identyczne z `evidence/pr-env-before.md`
 
 ### Phase 4: Miara, dokumentacja i weryfikacja w środowisku PR
 
