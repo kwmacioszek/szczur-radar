@@ -438,12 +438,12 @@ Pomiar planistyczny z 2026-12-09 (lokalnie, 1 CPU, 196 tys. ocenionych postów; 
 
 #### Automated
 
-- [x] 2.1 Backend przechodzi w całości, w tym `PostFactsIT`, `V17BackfillIT`, `PostColumnsIT`, `ClosedSetsIT`, `MigrationsIT`, `JpaSchemaIT` i `PrEnvScenariosIT`
-- [x] 2.2 Testy mutacyjne przechodzą
-- [x] 2.3 Test narzędzia kopii zapasowej przechodzi z nową tabelą
-- [x] 2.4 Test zapisu oceny z faktami w jednej transakcji jest czerwony na swoim złamaniu
-- [x] 2.5 `V17BackfillIT` jest czerwony na swoim złamaniu
-- [ ] 2.6 API w środowisku PR wstało po migracji V17, a odpowiedzi z `evidence/pr-env-before.md` się nie zmieniły
+- [x] 2.1 Backend przechodzi w całości, w tym `PostFactsIT`, `V17BackfillIT`, `PostColumnsIT`, `ClosedSetsIT`, `MigrationsIT`, `JpaSchemaIT` i `PrEnvScenariosIT` — a13d6fa
+- [x] 2.2 Testy mutacyjne przechodzą — a13d6fa
+- [x] 2.3 Test narzędzia kopii zapasowej przechodzi z nową tabelą — a13d6fa
+- [x] 2.4 Test zapisu oceny z faktami w jednej transakcji jest czerwony na swoim złamaniu — a13d6fa
+- [x] 2.5 `V17BackfillIT` jest czerwony na swoim złamaniu — a13d6fa
+- [x] 2.6 API w środowisku PR wstało po migracji V17, a odpowiedzi z `evidence/pr-env-before.md` się nie zmieniły
 
 ### Phase 3: Odczyt z faktów
 
