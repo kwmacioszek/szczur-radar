@@ -1,8 +1,10 @@
 package pl.szczurradar.api.posts;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +29,12 @@ import pl.szczurradar.api.agents.assessor.contract.Relevance;
  * {@code persistence/V17BackfillIT} compares with this class. Values are bound from their enums, never written
  * into the SQL. Besides {@code PostTransitions}, this is the only writer of {@code posts}, and only of
  * {@code investment}: {@code updated_at} stays.
+ *
+ * <p>The reads of {@code post_targets} (the list with a target condition, the catalogue) ask neither the post's
+ * stage nor its flag: they rely on targets existing only for an {@code assessed} investment post, which the
+ * database binds only half ({@code ck_posts_investment_stage} ties the flag to the stage, nothing ties the targets
+ * to the flag). Code that changes the flag or moves a post out of {@code assessed} deletes its {@code post_targets}
+ * rows in the same statement, as {@code PostSeeds.unassess} does in the tests.
  */
 @Component
 public class PostFacts {
@@ -86,25 +94,52 @@ public class PostFacts {
 	/**
 	 * Writes the facts of every {@code assessed} post that has none (one an older instance assessed during a
 	 * deploy) from its latest {@code ok} assessment ({@link AssessmentRepository#findLatestOk}, the one rule of
-	 * "latest"); a post without one is left as it is. In the caller's transaction, if any.
+	 * "latest"); a post without one is left as it is. Call it outside a transaction: each post's facts are one
+	 * statement that commits on its own, so a post whose facts the database refuses (a target outside a
+	 * {@code CHECK} of {@code post_targets}, no anchor's text) stays without them and is reported in
+	 * {@link Missing#refused()}, and the posts after it still get theirs — in a transaction, the refused statement
+	 * would abort it, and every later post with it. Any other error (the database gone) ends it with its exception;
+	 * the facts written before it stay.
 	 *
-	 * @return how many posts got their facts
+	 * @return how many posts got their facts, and the posts whose facts the database refused
 	 */
-	public int projectMissing() {
+	public Missing projectMissing() {
 		List<UUID> missing = jdbc.sql("SELECT id FROM posts WHERE stage = :assessed AND investment IS NULL ORDER BY id")
 			.param("assessed", PostStage.ASSESSED.value())
 			.query(UUID.class)
 			.list();
-		int projected = 0;
+		int written = 0;
+		List<Refusal> refused = new ArrayList<>();
 		for (int from = 0; from < missing.size(); from += MISSING_CHUNK) {
 			for (Assessment latest : assessments
 				.findLatestOk(missing.subList(from, Math.min(from + MISSING_CHUNK, missing.size())))) {
-				if (project(latest.getPostId(), latest.getId())) {
-					projected++;
+				try {
+					if (project(latest.getPostId(), latest.getId())) {
+						written++;
+					}
+				}
+				catch (DataIntegrityViolationException ex) {
+					refused.add(new Refusal(latest.getPostId(), ex));
 				}
 			}
 		}
-		return projected;
+		return new Missing(written, refused);
+	}
+
+	/**
+	 * What {@link #projectMissing} did: how many posts got their facts, and the posts whose facts the database
+	 * refused, in the order they were tried; those stay without facts.
+	 */
+	public record Missing(int written, List<Refusal> refused) {
+
+		public Missing {
+			refused = List.copyOf(refused);
+		}
+
+	}
+
+	/** A post whose facts the database refused, and its refusal (its message may hold SQL: the log's only). */
+	public record Refusal(UUID postId, DataIntegrityViolationException cause) {
 	}
 
 }

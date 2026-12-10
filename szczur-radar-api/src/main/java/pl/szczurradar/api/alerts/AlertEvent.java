@@ -66,9 +66,9 @@ public enum AlertEvent {
 	 * The server's start could not write the facts of assessed posts that had none ({@code posts/PostFacts}), so
 	 * those posts are missing from the list and the catalogue of targets.
 	 */
-	POST_FACTS_FAILED("the facts of assessed posts that had none could not be written at start-up: those posts are"
-			+ " not in the list of posts nor in the catalogue of targets until a later start writes them; check the"
-			+ " API log", AlertEvent.HIGH_PRIORITY);
+	POST_FACTS_FAILED("the facts of assessed posts that had none could not be written at start-up, for some posts the"
+			+ " database refused or for all when the writing failed: those posts are not in the list of posts nor in"
+			+ " the catalogue of targets until a later start writes them; check the API log", AlertEvent.HIGH_PRIORITY);
 
 	/** ntfy's default priority (3 of 1–5): a message that needs no reaction by itself. */
 	public static final int DEFAULT_PRIORITY = 3;

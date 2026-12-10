@@ -142,7 +142,7 @@ class V17BackfillIT {
 		jdbc.update("DELETE FROM post_targets");
 		jdbc.update("UPDATE posts SET investment = NULL");
 
-		assertThat(facts.projectMissing()).isEqualTo(10);
+		assertThat(facts.projectMissing()).isEqualTo(new PostFacts.Missing(10, List.of()));
 
 		assertThat(flags()).as("the flags PostFacts writes").isEqualTo(flags);
 		assertThat(allTargets()).as("the targets PostFacts writes").isEqualTo(targets);

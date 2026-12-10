@@ -12,12 +12,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
-import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import pl.szczurradar.api.alerts.AlertEvent;
@@ -30,8 +33,8 @@ import pl.szczurradar.api.posts.PostFacts;
 /**
  * {@link PipelineStartupRecovery} whose transaction fails (e.g. the database not reachable yet), which
  * {@code PipelineStartupRecoveryIT} cannot stage: logged, raised to the operator once, nobody notified,
- * and the start goes on; and the posts' missing facts, written after the runs' recovery whatever its result,
- * with an alert of their own when they cannot be.
+ * and the start goes on; and the posts' missing facts, written after the runs' recovery whatever its result and
+ * outside a transaction, with an alert of their own when the writing fails or the database refuses some posts.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class PipelineStartupRecoveryTest {
@@ -63,7 +66,7 @@ class PipelineStartupRecoveryTest {
 
 	@Test
 	void factsThatCannotBeWrittenAreLoggedAndRaisedOnTheirOwnAndTheStartGoesOn(CapturedOutput output) {
-		when(transaction.execute(any())).thenThrow(new DataAccessResourceFailureException("connection refused"));
+		when(facts.projectMissing()).thenThrow(new DataAccessResourceFailureException("connection refused"));
 
 		assertThat(recovery.projectMissingFacts()).isZero();
 
@@ -75,12 +78,39 @@ class PipelineStartupRecoveryTest {
 	}
 
 	@Test
+	void aPostWhoseFactsTheDatabaseRefusesIsReportedAndTheOthersAreWritten(CapturedOutput output) {
+		UUID refusedPost = UUID.randomUUID();
+		when(facts.projectMissing()).thenReturn(new PostFacts.Missing(3, List.of(new PostFacts.Refusal(refusedPost,
+				new DataIntegrityViolationException("violates check constraint \"ck_post_targets_kind\""
+						+ " in INSERT INTO post_targets")))));
+
+		assertThat(recovery.projectMissingFacts()).isEqualTo(3);
+
+		assertThat(output).contains("WARN", "Wrote the facts of 3 assessed post(s) without them")
+			.contains("ERROR", "The database refused the facts of 1 assessed post(s) at start-up: [" + refusedPost + "]",
+					"ck_post_targets_kind");
+		verify(alerts).raise(eq(AlertEvent.POST_FACTS_FAILED), isNull(),
+				argThat(detail -> detail.contains("refused the facts of 1 assessed post(s)")
+						&& detail.contains(DataIntegrityViolationException.class.getName())
+						&& !detail.contains("ck_post_targets_kind") && !detail.contains(refusedPost.toString())));
+		verify(alerts, times(1)).raise(any(), any(), any());
+	}
+
+	@Test
+	void theFactsAreWrittenOutsideATransactionSoARefusalCannotAbortTheOthers() {
+		// In a Postgres transaction a refused statement aborts it, and every later post's facts with it.
+		when(facts.projectMissing()).thenReturn(new PostFacts.Missing(1, List.of()));
+
+		recovery.projectMissingFacts();
+
+		verify(facts).projectMissing();
+		verifyNoInteractions(transaction);
+	}
+
+	@Test
 	void theFactsAreWrittenAfterAFailedRecoveryOfTheRuns(CapturedOutput output) {
-		// The runs' recovery fails, the facts' transaction runs its callback.
-		when(transaction.execute(any()))
-			.thenThrow(new DataAccessResourceFailureException("connection refused"))
-			.thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
-		when(facts.projectMissing()).thenReturn(2);
+		when(transaction.execute(any())).thenThrow(new DataAccessResourceFailureException("connection refused"));
+		when(facts.projectMissing()).thenReturn(new PostFacts.Missing(2, List.of()));
 
 		recovery.afterSingletonsInstantiated();
 
@@ -92,13 +122,11 @@ class PipelineStartupRecoveryTest {
 
 	@Test
 	void noPostWithoutFactsLogsNothing(CapturedOutput output) {
-		when(transaction.execute(any()))
-			.thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
-		when(facts.projectMissing()).thenReturn(0);
+		when(facts.projectMissing()).thenReturn(new PostFacts.Missing(0, List.of()));
 
 		assertThat(recovery.projectMissingFacts()).isZero();
 
-		assertThat(output).doesNotContain("Wrote the facts");
+		assertThat(output).doesNotContain("Wrote the facts").doesNotContain("refused the facts");
 		verifyNoInteractions(alerts);
 	}
 

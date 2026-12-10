@@ -2892,9 +2892,11 @@ Change: `target-projection` (its folder moves to `context/archive/` when the cha
   - `pipeline/state/PostTransitions.record` writes an `ok` assessment's facts through `posts/PostFacts` in the same transaction as the assessment. When they cannot be written, it throws: neither the assessment nor the stage change stays, and the post counts one technical failure, as for any failed write.
   - A failed assessment writes no facts. The application never overwrites or deletes facts.
   - `PostFacts` is the one place of the scope rule in the code. "The latest `ok` assessment" is one rule, `AssessmentRepository.findLatestOk`. `PostRepository.INVESTMENT`, `LATEST_OK` and `FEED` are gone.
-- **At every start of the API.** After the start-up recovery of runs (`PipelineStartupRecovery`), and before the port opens, the API writes the facts of every assessed post that has none, in a transaction of its own. Those are posts an older instance assessed during a deploy.
+- **At every start of the API.** After the start-up recovery of runs (`PipelineStartupRecovery`), and before the port opens, the API writes the facts of every assessed post that has none, each post's in a statement of its own. Those are posts an older instance assessed during a deploy.
   - When there were some, it logs a WARN with their count.
-  - When the write fails, it logs an ERROR and raises the new event `POST_FACTS_FAILED` (ntfy, priority 4). The start goes on, and the next start tries again.
+  - When the database refuses a post's facts, that post stays without them and the others get theirs; one ERROR names the posts, and one new event `POST_FACTS_FAILED` (ntfy, priority 4) reports their count.
+  - When the writing fails (the database gone), it logs an ERROR and raises `POST_FACTS_FAILED`; the facts written before it stay.
+  - The start goes on in both cases, and the next start tries again.
 - **The reads.**
   - The list without a target condition: `FEED_PAGE` and `FEED_COUNTS` on the index of `posts`.
   - The list with `q`, a kind or a direction: `TARGET_FEED_PAGE` and one count for both scopes, `TARGET_FEED_COUNT`, from `post_targets` alone. `q` matches `quote_lower LIKE` the pattern lower-cased by the database, instead of an `ILIKE` on the JSON.
@@ -2910,7 +2912,7 @@ Change: `target-projection` (its folder moves to `context/archive/` when the cha
   | The list with a rare `q` | 1220.0 ms | 123.2 ms |
   | The catalogue, 30 days | 278.0 ms | 71.0 ms |
 
-  A read with a target filter is one pass over `post_targets`, and grows with the targets of the whole history. The catalogue grows with the posts a day, not with the history.
+  A read with a target filter is one pass over `post_targets`, and grows with the targets of the whole history. The catalogue's counting (`TargetTally`) grows with the posts a day, but its read is one pass over `post_targets` too: the table has no index on `published_at`, so that part grows with the history as well. At about 302 000 target rows the probe's 7-day catalogue took 25 ms against 71 ms for 30 days, and a week of days no longer narrows a list with a rare `q` (64.5 ms before, 92.5 ms after). When the probe's times grow, an index on `post_targets (published_at)` (BRIN or btree) is the first step.
 
 ### Deploy window
 
@@ -2976,7 +2978,7 @@ This step is optional, at the owner's decision. It needs no merge, and it change
 2. **Start.**
    - The API's start log has no ERROR, and `/api/ready` answers 200.
    - A WARN `Wrote the facts of N assessed post(s) without them (assessed by an older instance, e.g. during a deploy)` appears only if the old instance assessed posts after the migration. Normally no run was going, so there is no such line.
-   - An ERROR `Writing the facts of assessed posts without them failed at start-up; …` with `Szczur Radar POST_FACTS_FAILED` in ntfy: go to step 7.
+   - An ERROR `Writing the facts of assessed posts without them failed at start-up; …` or `The database refused the facts of N assessed post(s) at start-up: …` with `Szczur Radar POST_FACTS_FAILED` in ntfy: go to step 7.
 3. **The data, read-only.** Open psql with `railway connect postgres -e production`, then run:
 
    ```sql
@@ -3080,9 +3082,8 @@ This step is optional, at the owner's decision. It needs no merge, and it change
    - Without this step, autovacuum sets the map in its own time; until then the reads are correct, only slower.
 7. **Watch the API's log** (`railway logs -s szczur-radar-api -e production`) after the deploy, and at later starts:
    - **WARN `Wrote the facts of N assessed post(s) without them …`** is expected only after a deploy during which the old instance assessed posts, and N is the posts of that interrupted run. The same WARN at a start with no deploy before it means something stores `ok` assessments without their facts. That is a bug: open an issue with the count and the times (no post content).
-   - **ERROR `Writing the facts of assessed posts without them failed at start-up; …`** comes with `Szczur Radar POST_FACTS_FAILED` in ntfy (priority 4). Those posts are in neither the list nor the catalogue until a later start writes them. All of them are written in one transaction, so one target the table refuses keeps every post without facts from getting them. The log's stack trace names the exception's class:
-     - **The database was not reachable at start:** the next start retries. The API sleeps when idle; a redeploy starts it at once.
-     - **A refused target** (a constraint of `post_targets`, `ck_post_targets_kind` / `ck_post_targets_direction`, or `NOT NULL` of `quote`): the query of "Before the merge" names the posts. Fix it in a change of its own, with a new migration or a code fix, never an edit of V17. Then the next start writes the facts.
+   - **ERROR `Writing the facts of assessed posts without them failed at start-up; …`** comes with `Szczur Radar POST_FACTS_FAILED` in ntfy (priority 4): the writing ended, most likely because the database was not reachable at start. The posts still without facts are in neither the list nor the catalogue until a later start writes them; the next start retries. The API sleeps when idle; a redeploy starts it at once.
+   - **ERROR `The database refused the facts of N assessed post(s) at start-up: [ids]; …`** comes with `Szczur Radar POST_FACTS_FAILED` in ntfy: those posts have a target that `post_targets` refuses (a constraint, `ck_post_targets_kind` / `ck_post_targets_direction`, or `NOT NULL` of `quote`; the first refusal's stack trace in the log names it). Only they are missing from the list and the catalogue; every other post got its facts. The query of "Before the merge" shows them too. Fix it in a change of its own, with a new migration or a code fix, never an edit of V17. Then the next start writes their facts.
    - **More technical failures on `record`.** The night's summary and the bell show technical errors. In the log, the dispatcher's ERROR `Assessing post … in run … failed; the post is put back without an attempt, technical failure N` has as its cause `IllegalStateException: the facts of post … were not written …` or a database exception from `PostTransitions.record`. That means facts that cannot be written for an `ok` assessment, so the post goes back without an attempt, and goes on hold after repeated failures. Handle it as the ERROR above.
 8. **Record and close.** Comment on issue #210 with:
    - the merge commit and the deployment IDs;

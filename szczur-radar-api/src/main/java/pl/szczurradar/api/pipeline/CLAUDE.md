@@ -402,7 +402,7 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
   | --- | --- | --- |
   | `RunNotifications.runEnded` fails (on an interrupted thread: its attempt with the flag cleared fails too) | `NOTIFICATION_FAILED` | the run |
   | `PipelineStartupRecovery.recover` fails | `RECOVERY_FAILED` | none |
-  | `PipelineStartupRecovery.projectMissingFacts` fails (target-projection; ERROR `Writing the facts of assessed posts without them failed at start-up; …`): those posts are in no scope of the list and not in the catalogue until a later start writes them. Its own event, not `RECOVERY_FAILED`, which tells of the runs and which the queue's repeat window (same event, no run) would drop when both fail | `POST_FACTS_FAILED` | none |
+  | `PipelineStartupRecovery.projectMissingFacts` fails (target-projection; ERROR `Writing the facts of assessed posts without them failed at start-up; …` when the writing ends, e.g. the database gone, or ERROR `The database refused the facts of N assessed post(s) at start-up: [ids]; …` with the first refusal when it refused some posts, which the others' facts do not wait for): those posts are in no scope of the list and not in the catalogue until a later start writes them. Its own event, not `RECOVERY_FAILED`, which tells of the runs and which the queue's repeat window (same event, no run) would drop when both fail | `POST_FACTS_FAILED` | none |
   | `PipelineRunService.close` fails for a run still running, or whose state cannot be read even with the flag cleared (not for one that had already ended: INFO) | `RUN_CLOSE_FAILED` | the run |
   | `PipelineRunService.onClose`: interrupting this instance's runs fails (ERROR `The pipeline runs of this instance could not be interrupted on shutdown: [ids]`; raised only when it had runs) | `RUN_CLOSE_FAILED`, the ids in the detail | none |
   | `RunWatchdog`: a check throws | `WATCHDOG_FAILED` | the run (so once per repeat window and run) |
@@ -582,10 +582,13 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
   auto-flush does not reach) and then writes the facts of an `ok` one in the same transaction; when they are
   not written it throws, nothing of the attempt stays, and the post is the dispatcher's technical failure. A
   failed assessment writes no facts. An older instance during a deploy stores assessments without them, so the
-  server's start, after `recover()` whatever its result and in a transaction of its own,
+  server's start, after `recover()` whatever its result,
   writes the facts of every assessed post that has none from its latest `ok` assessment
   (`PipelineStartupRecovery.projectMissingFacts` → `PostFacts.projectMissing`; WARN with the count when there
-  were some, ERROR and `POST_FACTS_FAILED` when it fails, and the start goes on). Only an `assessed` post has
+  were some, ERROR and `POST_FACTS_FAILED` when it fails, and the start goes on). No transaction around it: each
+  post's facts are one statement that commits on its own (in a Postgres transaction a refused statement would
+  abort the rest), so a post whose facts the database refuses stays without them, is named in one ERROR and one
+  `POST_FACTS_FAILED`, and the others get theirs. Only an `assessed` post has
   facts (`ck_posts_investment_stage`), and no code moves a post out of `assessed`; a test that does uses
   `posts/PostSeeds.unassess`. A new way to store an `ok` assessment writes its facts through `PostFacts`,
   never a copy of its rule.
@@ -738,9 +741,12 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
   late result, clean-up and release change nothing of a post a new run took); an assessed post without facts
   has them before the port opens (`anAssessedPostWithoutFactsHasThemBeforeTheServerAcceptsConnections`).
   `PipelineStartupRecoveryTest` (no Spring context): facts that cannot be written are an ERROR and
-  `POST_FACTS_FAILED` of their own and the start goes on, the facts are written after a failed recovery of the
-  runs, and nothing is logged when no post lacks facts. `posts/PostFactsIT` (on Postgres): what the facts are (the scope rule, D15 on
-  them, the newest `ok` assessment, written once, a refused target leaving no fact of the post) and, through
+  `POST_FACTS_FAILED` of their own and the start goes on, posts whose facts the database refused are one ERROR
+  with their ids and one `POST_FACTS_FAILED` without the refusal's message while the others are written, the
+  facts are written outside a transaction and after a failed recovery of the runs, and nothing is logged when no
+  post lacks facts. `posts/PostFactsIT` (on Postgres): what the facts are (the scope rule, D15 on
+  them, the newest `ok` assessment, written once, a refused target leaving no fact of the post, `projectMissing` reporting a refused post and writing the posts
+  after it) and, through
   `PostTransitions.record`, that an `ok` assessment's facts come with it and that facts which cannot be written
   leave neither the assessment nor the stage change.
 - `OrphanedRunIT` (`PIPELINE_STALL_TIMEOUT=60s`, which no scenario waits for: a dead run is

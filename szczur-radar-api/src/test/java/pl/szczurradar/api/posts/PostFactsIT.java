@@ -47,7 +47,8 @@ import pl.szczurradar.api.user.UserRepository;
 
 /**
  * {@link PostFacts} on Postgres: the scope rule and the targets of the facts, written once, never overwritten, whole
- * or not at all; {@link PostFacts#projectMissing} from the latest {@code ok} assessment; and
+ * or not at all; {@link PostFacts#projectMissing} from the latest {@code ok} assessment, each post on its own, so a
+ * post whose facts the table refuses is reported and the posts after it get theirs; and
  * {@code PostTransitions.record} writing them in the assessment's own transaction, so a post whose facts cannot be
  * written keeps neither the assessment nor its new stage. Not rolled back (a failed statement would abort a test's
  * transaction): each test starts from empty posts and runs.
@@ -241,7 +242,7 @@ class PostFactsIT {
 		facts.project(withFacts, attempt(withFacts, model("2026-10-12T08:00:00Z"),
 				ContractFixtures.validOutput()).getId());
 
-		assertThat(facts.projectMissing()).isEqualTo(2);
+		assertThat(facts.projectMissing()).isEqualTo(new PostFacts.Missing(2, List.of()));
 
 		assertThat(investment(twoOk)).isTrue();
 		assertThat(targets(twoOk)).extracting(TargetRow::quote).containsExactly("XTB", "CDR");
@@ -250,7 +251,35 @@ class PostFactsIT {
 		assertThat(investment(withoutOk)).isNull();
 		assertThat(investment(stored)).isNull();
 		assertThat(targets(withFacts)).hasSize(2);
-		assertThat(facts.projectMissing()).as("nothing is missing any more").isZero();
+		assertThat(facts.projectMissing()).as("nothing is missing any more")
+			.isEqualTo(new PostFacts.Missing(0, List.of()));
+	}
+
+	@Test
+	void aPostWhoseFactsTheTableRefusesIsReportedAndThePostsAfterItGetTheirs() {
+		UUID one = seeds.post(PostStage.ASSESSED, 0, PUBLISHED_AT);
+		Assessment oneOk = attempt(one, model("2026-10-12T08:00:00Z"), ContractFixtures.validOutput());
+		UUID other = seeds.post(PostStage.ASSESSED, 0, PUBLISHED_AT);
+		Assessment otherOk = attempt(other, model("2026-10-12T08:00:00Z"), ContractFixtures.validOutput());
+		// The posts are tried in the order of their ids: the refused one goes first, so a refusal that stopped
+		// the writing (or aborted a transaction around it) would leave the other without facts.
+		boolean oneFirst = one.compareTo(other) < 0;
+		UUID refused = oneFirst ? one : other;
+		UUID written = oneFirst ? other : one;
+		jdbc.update("UPDATE assessments SET output = jsonb_set(output, '{targets,1,kind}', '\"person\"') WHERE id = ?",
+				(oneFirst ? oneOk : otherOk).getId());
+
+		PostFacts.Missing missing = facts.projectMissing();
+
+		assertThat(missing.written()).isOne();
+		assertThat(missing.refused()).singleElement().satisfies(refusal -> {
+			assertThat(refusal.postId()).isEqualTo(refused);
+			assertThat(refusal.cause()).hasMessageContaining("ck_post_targets_kind");
+		});
+		assertThat(investment(refused)).isNull();
+		assertThat(targets(refused)).isEmpty();
+		assertThat(investment(written)).isTrue();
+		assertThat(targets(written)).hasSize(2);
 	}
 
 	@Test

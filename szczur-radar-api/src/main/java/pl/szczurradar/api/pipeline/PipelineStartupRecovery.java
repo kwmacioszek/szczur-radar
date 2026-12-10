@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -51,7 +52,7 @@ import pl.szczurradar.api.posts.PostFacts;
  * start, or until the next request to start runs cleans them up as orphans.
  *
  * <p>After the runs, whatever their recovery's result, the assessed posts without facts get them
- * ({@link #projectMissingFacts()}, in a transaction of its own, with its own alert).
+ * ({@link #projectMissingFacts()}, each post's in a statement of its own, with its own alert).
  */
 @Component
 @ConditionalOnWebApplication
@@ -123,34 +124,48 @@ public class PipelineStartupRecovery implements SmartInitializingSingleton {
 	}
 
 	/**
-	 * Writes the facts of every assessed post that has none ({@link PostFacts#projectMissing}), in a transaction
-	 * of its own, after {@link #recover()} whatever its result: an older instance still running during a deploy
-	 * stores assessments without facts, and such a post would be missing from the list of posts and the catalogue
-	 * of targets. A failure is logged, raised to the operator ({@link AlertEvent#POST_FACTS_FAILED}: not
-	 * {@code RECOVERY_FAILED}, which tells of the runs, and which the queue would drop as a repeat when both fail)
-	 * and stops neither the start nor what {@link #recover()} did; the next start tries again.
+	 * Writes the facts of every assessed post that has none ({@link PostFacts#projectMissing}), after
+	 * {@link #recover()} whatever its result: an older instance still running during a deploy stores assessments
+	 * without facts, and such a post would be missing from the list of posts and the catalogue of targets. No
+	 * transaction around it: each post's facts commit on their own, so a post whose facts the database refuses
+	 * stays without them while the others get theirs. A refusal, or a failure that ends the writing (the database
+	 * gone), is logged and raised to the operator ({@link AlertEvent#POST_FACTS_FAILED}: not
+	 * {@code RECOVERY_FAILED}, which tells of the runs, and which the queue would drop as a repeat when both fail);
+	 * it stops neither the start nor what {@link #recover()} did, and every start tries again.
 	 *
-	 * @return how many posts got their facts (0 after a failure)
+	 * @return how many posts got their facts (0 after a failure that ended the writing)
 	 */
 	public int projectMissingFacts() {
-		Integer projected;
+		PostFacts.Missing missing;
 		try {
-			projected = transaction.execute(status -> facts.projectMissing());
+			missing = facts.projectMissing();
 		}
 		catch (RuntimeException ex) {
-			log.error("Writing the facts of assessed posts without them failed at start-up; those posts are not in the"
-					+ " list of posts nor in the catalogue of targets until a later start writes them", ex);
+			log.error("Writing the facts of assessed posts without them failed at start-up; those still without them are"
+					+ " not in the list of posts nor in the catalogue of targets until a later start writes them", ex);
 			alerts.raise(AlertEvent.POST_FACTS_FAILED, null, "Writing the facts of assessed posts without them"
-					+ " failed at start-up (" + ex.getClass().getName() + "); those posts are not in the list of posts"
-					+ " nor in the catalogue of targets until a later start writes them; details in the API log");
+					+ " failed at start-up (" + ex.getClass().getName() + "); those still without them are not in the"
+					+ " list of posts nor in the catalogue of targets until a later start writes them; details in the"
+					+ " API log");
 			return 0;
 		}
-		int written = projected == null ? 0 : projected;
-		if (written > 0) {
+		if (missing.written() > 0) {
 			log.warn("Wrote the facts of {} assessed post(s) without them (assessed by an older instance, e.g. during a"
-					+ " deploy)", written);
+					+ " deploy)", missing.written());
 		}
-		return written;
+		List<PostFacts.Refusal> refused = missing.refused();
+		if (!refused.isEmpty()) {
+			DataIntegrityViolationException first = refused.getFirst().cause();
+			log.error("The database refused the facts of {} assessed post(s) at start-up: {}; they are not in the list of"
+					+ " posts nor in the catalogue of targets, the other posts got theirs, and every start tries again;"
+					+ " the first refusal:", refused.size(), refused.stream().map(PostFacts.Refusal::postId).toList(),
+					first);
+			alerts.raise(AlertEvent.POST_FACTS_FAILED, null, "The database refused the facts of " + refused.size()
+					+ " assessed post(s) at start-up (" + first.getClass().getName() + "); they are not in the list of"
+					+ " posts nor in the catalogue of targets, the other posts got theirs, and every start tries again;"
+					+ " the posts and the refusal in the API log");
+		}
+		return missing.written();
 	}
 
 }

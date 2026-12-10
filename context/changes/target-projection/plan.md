@@ -431,7 +431,7 @@ Pomiar planistyczny z 2026-12-09 (lokalnie, 1 CPU, 196 tys. ocenionych postów; 
 - [x] 1.1 Backend przechodzi w całości — 7967380
 - [x] 1.2 Sonda zapisuje raport punktu odniesienia wszystkich tras przy ok. 200 tys. postów w `evidence/read-cost-before.md` — 7967380
 - [x] 1.3 Okno 30 dni sondy ma kształt produkcji (19–24 tys. wierszy celów, 6,5–8,5 tys. kluczy) — 7967380
-- [x] 1.4 Przelicznik produkcja/sonda zapisany w dowodzie mieści się w przedziale 3–5 — 7967380
+- [x] 1.4 Przelicznik produkcja/sonda zapisany w dowodzie mieści się w przedziale 3–5 — 7967380 (przelicznik 2,21 → próg 450 ms, decyzja właściciela, zob. `change.md`)
 - [x] 1.5 Środowisko PR ma oceniony dzień, a jego odpowiedzi odniesienia są w `evidence/pr-env-before.md` — 0e05ffc
 
 ### Phase 2: Zapis faktów
@@ -452,7 +452,7 @@ Pomiar planistyczny z 2026-12-09 (lokalnie, 1 CPU, 196 tys. ocenionych postów; 
 - [x] 3.1 Backend przechodzi w całości, w tym `PostRepositoryQueriesTest`, `PostRepositoryIT`, `PostsApiIT`, `TargetsApiIT` i `PrEnvScenariosIT` — 8f766b2
 - [x] 3.2 Testy mutacyjne przechodzą — 8f766b2
 - [x] 3.3 W kodzie produkcyjnym nie ma `LATEST_OK` ani odczytu `assessments` w zapytaniach listy i katalogu `PostRepository` (`findAssessedPage`, `findTargetStances`, `countPublishedIn`); zapytanie nocy `countWhoseLatestAssessmentIsIn` zostaje — 8f766b2
-- [x] 3.4 Sonda przechodzi z progiem 250 ms dla każdej trasy, a raport jest w `evidence/read-cost-after.md` — 8f766b2
+- [x] 3.4 Sonda przechodzi z progiem 250 ms dla każdej trasy, a raport jest w `evidence/read-cost-after.md` — 8f766b2 (przelicznik 2,21 → próg 450 ms, decyzja właściciela, zob. `change.md`)
 - [x] 3.5 Test równości liczników obu zakresów przy filtrze celu jest czerwony na swoim złamaniu — 8f766b2
 - [x] 3.6 Odpowiedzi środowiska PR po deployu tej fazy są identyczne z `evidence/pr-env-before.md` — 0fcd6f8
 
