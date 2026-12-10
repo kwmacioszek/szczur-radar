@@ -231,8 +231,8 @@ class PrEnvScenariosIT {
 		assertThat(OwnRuns.of(service)).as("runs of the service left by the previous scenario").isEmpty();
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM pipeline_runs WHERE status IN ('queued', 'running')",
 				Integer.class)).as("queued or running runs left by the previous scenario").isZero();
-		jdbc.execute("TRUNCATE notifications, pipeline_run_steps, pipeline_run_sources, assessments, posts,"
-				+ " raw_payloads, pipeline_runs");
+		jdbc.execute("TRUNCATE notifications, pipeline_run_steps, pipeline_run_sources, post_targets, assessments,"
+				+ " posts, raw_payloads, pipeline_runs");
 		LocalWykop.reset();
 		redditOfTheDay();
 		LocalNtfy.clear();

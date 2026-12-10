@@ -27,6 +27,7 @@ readonly TABLES=(
     "activation_tokens 7 present"         # a used activation link deletes its row (auth/activation)
     "notifications 9 counted"
     "pipeline_run_sources 12 counted"
+    "post_targets 17 counted"
 )
 
 # The tables of TABLES that a database at Flyway version $1 has, one per line, whose mode is $2

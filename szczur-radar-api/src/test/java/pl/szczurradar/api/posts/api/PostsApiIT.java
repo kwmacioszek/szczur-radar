@@ -7,7 +7,10 @@ import static pl.szczurradar.api.agents.assessor.ContractFixtures.target;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -158,6 +161,7 @@ class PostsApiIT {
 		UUID two = seeds.ok(post, "2026-10-02T08:00:00Z").getId();
 		jdbc.update("UPDATE assessments SET output = jsonb_set(output, '{relevance}', '\"unclear\"') WHERE id = ?",
 				PostSeeds.greater(one, two));
+		seeds.refreshFacts(post);
 		entityManager.clear();
 
 		assertThat(mvc.get().uri("/api/posts").with(asUser())).bodyJson()
@@ -459,6 +463,52 @@ class PostsApiIT {
 		assertFeed(feed("q", "!"), 1, exclamation);
 	}
 
+	/**
+	 * The quote's lower-case copy and the pattern are lower-cased by the same function of the database, so Polish
+	 * capitals find their small letters and small letters their capitals.
+	 */
+	@Test
+	void theTextIgnoresTheCaseOfPolishLettersBothWays() {
+		UUID small = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		UUID capitals = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T10:00:00Z");
+		seeds.ok(small, "2026-10-02T08:00:00Z",
+				output(target("t1", TargetKind.ASSET, "żółta łódź", Direction.BULLISH, Assertiveness.UNHEDGED)));
+		seeds.ok(capitals, "2026-10-02T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, "ŚLĄSK ŹRÓDŁO", Direction.BEARISH, Assertiveness.UNHEDGED)));
+
+		assertFeed(feed("q", "ŻÓŁTA ŁÓDŹ"), 1, small);
+		assertFeed(feed("q", "Łódź"), 1, small);
+		assertFeed(feed("q", "śląsk źródło"), 1, capitals);
+		assertFeed(feed("q", "ąsk Źr"), 1, capitals);
+	}
+
+	/**
+	 * {@code %}, {@code _} and the escape character {@code !} match only themselves, also once the database has
+	 * lower-cased the pattern: {@code x_b} and {@code x%b} do not find {@code XTB}.
+	 */
+	@Test
+	void theUnderscoreThePercentAndTheEscapeAreLiteral() {
+		UUID xtb = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T08:00:00Z");
+		UUID underscore = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		UUID percent = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T10:00:00Z");
+		UUID exclamation = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T11:00:00Z");
+		seeds.ok(xtb, "2026-10-02T08:00:00Z");
+		seeds.ok(underscore, "2026-10-02T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, "PKO_BP", Direction.BULLISH, Assertiveness.UNHEDGED)));
+		seeds.ok(percent, "2026-10-02T08:00:00Z",
+				output(target("t1", TargetKind.MACRO_TOPIC, "WIG20 +5%", Direction.BULLISH, Assertiveness.UNHEDGED)));
+		seeds.ok(exclamation, "2026-10-02T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, "Kupuj PKO!", Direction.BULLISH, Assertiveness.UNHEDGED)));
+
+		assertFeed(feed("q", "_"), 1, underscore);
+		assertFeed(feed("q", "O_b"), 1, underscore);
+		assertFeed(feed("q", "x_b"), 0);
+		assertFeed(feed("q", "x%b"), 0);
+		assertFeed(feed("q", "5%"), 1, percent);
+		assertFeed(feed("q", "O!"), 1, exclamation);
+		assertFeed(feed("q", "!%"), 0);
+	}
+
 	@Test
 	void theFilterLooksOnlyAtTheLatestOkAssessment() {
 		UUID post = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
@@ -685,6 +735,102 @@ class PostsApiIT {
 			assertFeed(byDirection, 1, orlen);
 			assertScope(byDirection, scope, 1, 1);
 		}
+	}
+
+	/**
+	 * With a target condition both counts are the posts that match, read from their targets: equal in both scopes and
+	 * to the total, though the same day has an investment post that does not match, a post found not investment
+	 * related, a prefiltered one and an assessed post without facts. A post with two matching targets is on the page
+	 * once and counts once.
+	 */
+	@Test
+	void withATargetConditionBothScopeCountsAreThePostsThatMatchEachOnce() {
+		UUID xtb = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T08:00:00Z");
+		UUID xtbTwice = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T09:00:00Z");
+		UUID orlen = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T10:00:00Z");
+		UUID withoutFacts = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T13:00:00Z");
+		List.of(xtb, withoutFacts).forEach(post -> seeds.ok(post, "2026-10-12T08:00:00Z"));
+		seeds.ok(xtbTwice, "2026-10-12T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, "XTB", Direction.BULLISH, Assertiveness.UNHEDGED),
+						target("t2", TargetKind.COMPANY, "#xtb", Direction.BEARISH, Assertiveness.HEDGED)));
+		seeds.ok(orlen, "2026-10-12T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, "Orlen", Direction.BEARISH, Assertiveness.UNHEDGED)));
+		seeds.ok(seeds.post(PostStage.ASSESSED, 0, "2026-10-11T11:00:00Z"), "2026-10-12T08:00:00Z", notInvestment());
+		seeds.prefiltered(seeds.post(PostStage.ASSESSED, 0, "2026-10-11T12:00:00Z"), "2026-10-12T08:00:00Z");
+		seeds.clearFacts(withoutFacts);
+
+		assertScope(feed("from", "2026-10-11", "to", "2026-10-11"), "investment", 3, 5);
+		for (String scope : List.of("investment", "all")) {
+			MvcTestResult byText = feed("q", "xtb", "from", "2026-10-11", "to", "2026-10-11", "scope", scope);
+			assertFeed(byText, 2, xtbTwice, xtb);
+			assertScope(byText, scope, 2, 2);
+			MvcTestResult byKind = feed("kind", "company", "from", "2026-10-11", "to", "2026-10-11", "scope", scope);
+			assertFeed(byKind, 3, orlen, xtbTwice, xtb);
+			assertScope(byKind, scope, 3, 3);
+			MvcTestResult byDirection = feed("direction", "bearish", "scope", scope);
+			assertFeed(byDirection, 2, orlen, xtbTwice);
+			assertScope(byDirection, scope, 2, 2);
+		}
+	}
+
+	/**
+	 * Pages far into a filtered feed keep the order of the whole — newest first, equal times by the greatest id — and
+	 * never repeat a post of the page before, also with posts whose two targets match.
+	 */
+	@Test
+	void farFilteredPagesKeepTheOrderAndNeverRepeatAPost() {
+		Map<UUID, String> matching = new HashMap<>();
+		for (int i = 0; i < 9; i++) {
+			// Two posts an hour: equal publication times, with a post that does not match among them.
+			String at = "2026-10-01T" + (10 + i / 2) + ":00:00Z";
+			UUID post = seeds.post(PostStage.ASSESSED, 0, at);
+			seeds.ok(post, "2026-10-02T08:00:00Z", i % 3 == 0
+					? output(target("t1", TargetKind.COMPANY, "XTB", Direction.BULLISH, Assertiveness.UNHEDGED),
+							target("t2", TargetKind.COMPANY, "XTB SA", Direction.BULLISH, Assertiveness.HEDGED))
+					: ContractFixtures.validOutput());
+			matching.put(post, at);
+			seeds.ok(seeds.post(PostStage.ASSESSED, 0, at), "2026-10-02T08:00:00Z",
+					output(target("t1", TargetKind.COMPANY, "Orlen", Direction.BULLISH, Assertiveness.UNHEDGED)));
+		}
+		List<String> expected = matching.keySet()
+			.stream()
+			.sorted(Comparator.comparing((UUID post) -> matching.get(post)).thenComparing(UUID::toString).reversed())
+			.map(UUID::toString)
+			.toList();
+
+		List<String> seen = new ArrayList<>();
+		for (int page = 0; page < 5; page++) {
+			MvcTestResult result = feed("q", "xtb", "page", Integer.toString(page), "size", "2");
+			assertThat(result).hasStatusOk();
+			assertThat(result).bodyJson().extractingPath("$.total").isEqualTo(9);
+			JsonNode items = tree(result).get("items");
+			assertThat(items).as("page %d", page).hasSize(page < 4 ? 2 : 1);
+			items.forEach(item -> seen.add(item.get("id").asString()));
+		}
+
+		assertThat(seen).containsExactlyElementsOf(expected);
+	}
+
+	/**
+	 * A post assessed with an {@code ok} assessment but without its facts (an older instance assessed it during a
+	 * deploy; the next start writes them) is in no scope and matches no filter, while its own link still opens it.
+	 */
+	@Test
+	void anAssessedPostWithoutFactsIsInNoScope() {
+		UUID withFacts = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T08:00:00Z");
+		UUID withoutFacts = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		List.of(withFacts, withoutFacts).forEach(post -> seeds.ok(post, "2026-10-02T08:00:00Z"));
+		seeds.clearFacts(withoutFacts);
+
+		for (String scope : List.of("investment", "all")) {
+			MvcTestResult all = feed("scope", scope);
+			assertFeed(all, 1, withFacts);
+			assertScope(all, scope, 1, 1);
+			MvcTestResult byText = feed("q", "xtb", "scope", scope);
+			assertFeed(byText, 1, withFacts);
+			assertScope(byText, scope, 1, 1);
+		}
+		assertThat(mvc.get().uri("/api/posts/" + withoutFacts).with(asUser())).hasStatusOk();
 	}
 
 	@Test

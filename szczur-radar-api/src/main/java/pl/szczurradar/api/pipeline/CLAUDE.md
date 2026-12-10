@@ -11,7 +11,8 @@ through `sources/SourceFetcher` and `sources/RawInputMapper` — never name a so
 ```
 pipeline/            entry points — start here
   PipelineRunService       create runs (advisory lock, clean up orphans, refuse while busy), queue them, run one at a time
-  PipelineStartupRecovery  server start, before the port opens: unfinished runs → interrupted (cause), their posts put back
+  PipelineStartupRecovery  server start, before the port opens: unfinished runs → interrupted (cause), their posts put back;
+                           then the facts of every assessed post without them (posts/PostFacts, target-projection)
   RunWatchdog              server only: stops a run of this instance without progress (PIPELINE_STALL_TIMEOUT)
   PipelineStallSettings    PIPELINE_STALL_TIMEOUT, read and validated when the server starts
   PipelineStallConfiguration  server only: the one PipelineStallSettings bean (watchdog, queue, deploy safety)
@@ -33,7 +34,7 @@ pipeline/            entry points — start here
            AssessmentPool (the LLM threads, PIPELINE_LLM_CONCURRENCY)
   state/   conditional state writes: RunRecorder (runs, steps, counters, activity, `source`: a source's result,
            `storeRejected`: the store's rejected posts as skipped, S-38),
-           PostTransitions (posts),
+           PostTransitions (posts; `record` also an `ok` assessment's facts),
            RunNoLongerRunningException, RunInterruptedException (a step's checkpoint after an interrupt),
            Durations (durations in log lines and errors)
 ```
@@ -76,7 +77,7 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
 | `assess/AssessmentDispatcher` | the port of the assess step (`dispatch`, which stops like `cancel` when its thread is interrupted while it waits, and `cancel` for a run the watchdog stopped); a Batch API version may replace the concurrent one |
 | `assess/ConcurrentAssessmentDispatcher` | first `LlmClient.check()` (any exception → no post taken, run `failed` with `the LLM check failed: …`; a check that fails on an interrupted thread — the run was stopped during it — ends the step with `RunInterruptedException` instead, at INFO, the check's exception as its cause); the `AssessmentPool` threads (`PIPELINE_LLM_CONCURRENCY`, default 4: a bean passed in, shut down with the context); per post: claim → `Assessor.assess` on `AssessmentInputs.of(post)` → record, or release, then the post's result goes into the run's counters at once (`RunRecorder.count`, below); an `LlmConfigurationException` (revoked key, no credit, unknown model) stops taking posts (WARN with the provider's reason), counts no attempt and fails the run (`AssessedBatch.stoppedBy`); an `LlmUnavailableException` (retries used up) stores nothing and releases the post, and `OUTAGE_STREAK` (3) of them in a row stop the step the same way (the breaker, Rules below); any other exception puts the post back with `releaseFailed` (one more technical failure), and `CLIENT_ERROR_STREAK` (3) `LlmClientException`s in a row (errors the LLM client could not classify) also stop the step (the client's breaker, Rules below); a call the provider refused is the post's `failed` result (`provider_error` / `timeout`), stored with its attempt like any failed result, and `REFUSAL_STREAK` (3) of them in a row (`AssessmentResult.callFailed()`, with no answer of the model between them) stop the step after the third is stored (the refusals' breaker, Rules below); a failed `count` is a WARN and leaves the post's outcome (a stored post is never a technical error), and once every post has finished the step's failed counts give one ERROR and `RUN_COUNTERS_LOST` (below); `cancel(runId)` interrupts the run's post tasks, and so does an interrupt of the thread waiting in `dispatch` (it marks them cancelled first, then throws; below) and the pool's own shutdown when the context closes; a task ending on an interrupted thread counts nothing, whichever of the three interrupted it; a progress line in the log at most once a minute and after the last post |
 | `assess/AssessmentInputs` | a stored post's assessment input, rebuilt from its raw payload by its source's `RawInputMapper` |
-| `state/PostTransitions` | the post's stage changes, each a conditional `UPDATE` with `updated_at = now()`: claim (only while the run is running), record (only while the run owns the post; resets `technical_failures` and `last_technical_error`), release (back without an attempt; says whether this run put it back), releaseFailed (release + one more technical failure with its message, in the same statement, only while the run owns the post), countTechnicalFailure (one more technical failure on a post already put back, `stored` / `failed`, only while the run is still running), restore (an admin's: `dead` → `stored` with 0 attempts, 0 technical failures and no last error, only from `dead`, the posts' `assessments` rows kept; `posts/api/DeadPostController`, `POST /api/admin/posts/restore`, S-33); the message is cut to 500 characters, without U+0000. A column added to `posts` is classified in `state/PostColumnsIT` (set once by the `INSERT`, or post state with its value after every transition), and a new transition gets a scenario there |
+| `state/PostTransitions` | the post's stage changes, each a conditional `UPDATE` with `updated_at = now()`: claim (only while the run is running), record (only while the run owns the post; resets `technical_failures` and `last_technical_error`; the assessment saved with `saveAndFlush`, and an `ok` one's facts — `posts.investment` and `post_targets`, `posts/PostFacts.project` — written in the same transaction: facts not written, or a database error, throw, and neither the assessment nor the stage change stays, so the dispatcher counts the post's technical failure as for any failed write; target-projection), release (back without an attempt; says whether this run put it back), releaseFailed (release + one more technical failure with its message, in the same statement, only while the run owns the post), countTechnicalFailure (one more technical failure on a post already put back, `stored` / `failed`, only while the run is still running), restore (an admin's: `dead` → `stored` with 0 attempts, 0 technical failures and no last error, only from `dead`, the posts' `assessments` rows kept; `posts/api/DeadPostController`, `POST /api/admin/posts/restore`, S-33); the message is cut to 500 characters, without U+0000. A column added to `posts` is classified in `state/PostColumnsIT` (set once by the `INSERT`, or post state with its value after every transition), and a new transition gets a scenario there |
 | `state/RunRecorder` | run status, steps, counters, error, `last_activity_at`, each source's result (`source`: the run's `fetched`, `skipped`, `sources_failed` / `sources_empty`, its activity and the `pipeline_run_sources` row in one statement, only while it runs), the store's rejected posts (`storeRejected`, S-38: added to the `skipped` of the run and of the source's row, with the run's activity, in one statement, only while it runs and only when the source's row exists — both rows or neither) — every change conditional on the expected status; a step opens only in a running run and closes only once; `step(…, Function<T, StepOutcome>)` lets a step decide its own end from its result (the assess step whose dispatcher stopped, `AssessedBatch.stoppedBy`, is closed `failed` with that reason though `dispatch` returned), `step(…, ToIntFunction<T>)` closes it `succeeded`; a step that throws is closed `failed` with the error, and when that close fails too (an interrupted thread, the database gone) its failure is suppressed in the step's exception; `interrupt` / `interruptAll` (with the cause), `interruptOrphans` (cause `lost`, all or none; Rules), `stall` (the watchdog) and `fail` (a run that cannot go on: an `Error` escaping its step leaves the step open, `step` catching only `RuntimeException`) close the open steps in the same transaction; status and stage values are bound from their enums, never written into the SQL |
 | `state/RunInterruptedException` | `checkpoint(runId, step)` throws when the run's thread is interrupted (the flag stays set): `PostStore` before each chunk, `SourceIngest` before each source |
 
@@ -134,7 +135,9 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
   warns when the provider refuses the configuration, a `count` fails (`RUN_COUNTERS_LOST`, below), an
   outage cannot be counted as its post's technical failure and the progress line cannot be logged;
   `PipelineRunService` at the orphan clean-up (Rules) and the watchdog's stop (below);
-  `PipelineStartupRecovery` for the runs it interrupted and the posts it put back; `PipelineStallSettings`
+  `PipelineStartupRecovery` for the runs it interrupted, the posts it put back and the assessed posts whose
+  missing facts it wrote (`Wrote the facts of N assessed post(s) without them (assessed by an older instance, e.g.
+  during a deploy)`); `PipelineStallSettings`
   for a short `PIPELINE_STALL_TIMEOUT` at start-up.
 - **Steps only in a running run.** `RunRecorder.step` inserts the step row only while the run is
   `running` (one statement that also moves `last_activity_at`); otherwise it throws
@@ -399,6 +402,7 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
   | --- | --- | --- |
   | `RunNotifications.runEnded` fails (on an interrupted thread: its attempt with the flag cleared fails too) | `NOTIFICATION_FAILED` | the run |
   | `PipelineStartupRecovery.recover` fails | `RECOVERY_FAILED` | none |
+  | `PipelineStartupRecovery.projectMissingFacts` fails (target-projection; ERROR `Writing the facts of assessed posts without them failed at start-up; …` when the writing ends, e.g. the database gone, or ERROR `The database refused the facts of N assessed post(s) at start-up: [ids]; …` with the first refusal when it refused some posts, which the others' facts do not wait for): those posts are in no scope of the list and not in the catalogue until a later start writes them. Its own event, not `RECOVERY_FAILED`, which tells of the runs and which the queue's repeat window (same event, no run) would drop when both fail | `POST_FACTS_FAILED` | none |
   | `PipelineRunService.close` fails for a run still running, or whose state cannot be read even with the flag cleared (not for one that had already ended: INFO) | `RUN_CLOSE_FAILED` | the run |
   | `PipelineRunService.onClose`: interrupting this instance's runs fails (ERROR `The pipeline runs of this instance could not be interrupted on shutdown: [ids]`; raised only when it had runs) | `RUN_CLOSE_FAILED`, the ids in the detail | none |
   | `RunWatchdog`: a check throws | `WATCHDOG_FAILED` | the run (so once per repeat window and run) |
@@ -571,6 +575,23 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
   and the cron's `POST` is often the very request that wakes the API, so a later recovery would
   interrupt the run that request just queued. `PipelineStartupRecoveryIT` checks the order; keep it
   before `WebServerInitializedEvent`.
+- **An `ok` assessment and its facts are one write** (target-projection). The list of posts and the
+  catalogue of targets read only the facts (`posts.investment`, `post_targets`; `posts/PostFacts`), so an
+  assessed post without them is in no scope of the list and not in the catalogue. `PostTransitions.record`
+  saves the assessment with `saveAndFlush` (the facts' statement goes through JDBC, which Hibernate's
+  auto-flush does not reach) and then writes the facts of an `ok` one in the same transaction; when they are
+  not written it throws, nothing of the attempt stays, and the post is the dispatcher's technical failure. A
+  failed assessment writes no facts. An older instance during a deploy stores assessments without them, so the
+  server's start, after `recover()` whatever its result,
+  writes the facts of every assessed post that has none from its latest `ok` assessment
+  (`PipelineStartupRecovery.projectMissingFacts` → `PostFacts.projectMissing`; WARN with the count when there
+  were some, ERROR and `POST_FACTS_FAILED` when it fails, and the start goes on). No transaction around it: each
+  post's facts are one statement that commits on its own (in a Postgres transaction a refused statement would
+  abort the rest), so a post whose facts the database refuses stays without them, is named in one ERROR and one
+  `POST_FACTS_FAILED`, and the others get theirs. Only an `assessed` post has
+  facts (`ck_posts_investment_stage`), and no code moves a post out of `assessed`; a test that does uses
+  `posts/PostSeeds.unassess`. A new way to store an `ok` assessment writes its facts through `PostFacts`,
+  never a copy of its rule.
 - The root package holds only what other packages (the API in S-02 phase 4) call; the subpackages are
   the run's internals.
 
@@ -717,7 +738,17 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
   running one), no session and no cookie, 503 without the database.
   `PipelineStartupRecoveryIT`: recovery before the port, the cause `deploy` / `restart`, steps
   `interrupted`, notifications; a recovery while the old worker lives (it takes no new post, its summary,
-  late result, clean-up and release change nothing of a post a new run took).
+  late result, clean-up and release change nothing of a post a new run took); an assessed post without facts
+  has them before the port opens (`anAssessedPostWithoutFactsHasThemBeforeTheServerAcceptsConnections`).
+  `PipelineStartupRecoveryTest` (no Spring context): facts that cannot be written are an ERROR and
+  `POST_FACTS_FAILED` of their own and the start goes on, posts whose facts the database refused are one ERROR
+  with their ids and one `POST_FACTS_FAILED` without the refusal's message while the others are written, the
+  facts are written outside a transaction and after a failed recovery of the runs, and nothing is logged when no
+  post lacks facts. `posts/PostFactsIT` (on Postgres): what the facts are (the scope rule, D15 on
+  them, the newest `ok` assessment, written once, a refused target leaving no fact of the post, `projectMissing` reporting a refused post and writing the posts
+  after it) and, through
+  `PostTransitions.record`, that an `ok` assessment's facts come with it and that facts which cannot be written
+  leave neither the assessment nor the stage change.
 - `OrphanedRunIT` (`PIPELINE_STALL_TIMEOUT=60s`, which no scenario waits for: a dead run is
   `now() - 1 hour`, "activity 2 s ago" keeps 58 s of margin, and the WARN reads `… activity for 1m 00s …`;
   "another instance's" runs are rows inserted with SQL, `deployment_id = 'deployment-other'`): a dead running run with an open step and a held post plus a
@@ -794,7 +825,7 @@ PipelineRunService.startRange / startPosts → queue (thread pipeline-run) → R
   `last_activity_at` growing during the assessment; no new step in an interrupted run and no ERROR in the
   log. Each scenario stands alone, in a random order (`@TestMethodOrder(MethodOrderer.Random.class)`, as
   `RunWatchdogIT`): before each one `reset()` checks that nothing runs, empties the run and post tables
-  in one `TRUNCATE` (the seven tables are closed under the foreign keys; users, sessions and Flyway's history
+  in one `TRUNCATE` (the eight tables, `post_targets` among them since target-projection, are closed under the foreign keys; users, sessions and Flyway's history
   stay) and switches Reddit off (`LocalReddit.reset()`); a scenario that needs assessed posts runs `assessedDay()` itself; after each one `settle()`
   releases the held calls and waits until no instance has a run of its own and the LLM pool is idle
   (`AssessmentPool.idle()`) — a

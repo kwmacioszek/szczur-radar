@@ -75,8 +75,8 @@ class NightSummaryIT {
 	/** Each scenario on the rows of the class comment alone: the tables emptied, then seeded once. */
 	@BeforeEach
 	void seed() {
-		jdbc.execute("TRUNCATE TABLE assessments, posts, raw_payloads, pipeline_run_sources, pipeline_run_steps,"
-				+ " notifications, pipeline_runs");
+		jdbc.execute("TRUNCATE TABLE post_targets, assessments, posts, raw_payloads, pipeline_run_sources,"
+				+ " pipeline_run_steps, notifications, pipeline_runs");
 		admin = jdbc.queryForObject("INSERT INTO users (email, role) VALUES (?, 'admin') RETURNING id", UUID.class,
 				"night-summary-" + UUID.randomUUID() + "@example.com");
 		nights = rows();

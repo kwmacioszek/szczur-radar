@@ -12,7 +12,7 @@ A run creates one `LlmClient` (`LlmClientFactory.create(...)`) and reuses it for
 client's HTTP pools and threads are not closed (`llm/CLAUDE.md`).
 
 Tests here are tagged `measurement`: the default `./mvnw test` / `verify` (and CI) skip them, and
-the `measurement` profile runs only them — no Spring context, and no Docker except `FeedScopeCostProbe`
+the `measurement` profile runs only them — no Spring context, and no Docker except `ReadCostProbe`
 (below), which starts its own Postgres:
 
 ```bash
@@ -195,24 +195,43 @@ Cost: about 7 requests per day (~6 pages of entries, 1 of links) and one `auth`,
 and the conclusion (does the search return deleted elements, and in what shape; how often the paging
 is inconsistent) go into `context/changes/wykop-ingest-completeness/change.md` (`## Notes`).
 
-## Feed scope cost (`FeedScopeCostProbe`, S-52)
+## Read cost (`ReadCostProbe`, target-projection)
 
-Measures the cost of the feed's queries with a scope on synthetic data, no key and no model calls. It starts a
-Postgres 18 through Testcontainers (Docker, like the `*IT`), migrates it with Flyway, fills it with 20 000 and then
-100 000 posts (10 % prefiltered, 10 % `not_investment_related`, the rest with 1–5 targets, some with failed attempts
-before and after the `ok` one) and runs `EXPLAIN (ANALYZE, BUFFERS)` of the repository's own SQL
-(`PostRepository.FEED_PAGE`, `FEED_COUNTS`, with the values `findAssessedPage` binds written in as literals) next to
-the feed's default path before S-52, without and with a `q` filter. The medians of 5 runs after 2 warm-up runs, the
-plans in short, the Postgres version and the commit go to
-`target/feed-scope-cost.md` (`-Dcost.out=<path>` writes elsewhere). The S-52 evidence is
-`context/archive/2026-12-02-investment-posts-by-default/evidence/feed-scope-cost.md`, archived and read-only: a new run never overwrites it.
+Measures the routes of the feed (`GET /api/posts`) and the catalogue of targets (`GET /api/targets`) on synthetic
+data shaped as production's, no key and no model calls; it replaces S-52's and S-57's `FeedScopeCostProbe`, whose
+data (270 posts a day, 401 target keys) and literal values measured another plan than the application's. It starts a
+Postgres 18 through Testcontainers (Docker, like the `*IT`) limited to 1 CPU and without autovacuum, migrates it with
+Flyway and fills it, deterministically, with about 204 000 posts, 480 a Warsaw day back from a fixed day: 2 % never
+assessed, and of the assessed 8 % prefiltered, 12 % `not_investment_related`, 25 % investment posts without targets
+and 55 % with 1–6 targets; 23 % of the targets' quotes are one-off phrases, the rest come from 3000 names with a power
+law in four spellings; an assessment row of production's size (`output` about 600 B) and about 3 % of the posts with a
+failed attempt before the `ok` one. The probe checks the shape of the catalogue's 30-day window (19 000–24 000 target
+rows, 6 500–8 500 keys; production 21 867 and 7 583) and fails outside it. Flyway migrates the database before the
+data, so the backfill of `V17` finds nothing there: after the data the probe runs that backfill's own two statements,
+read from `db/migration/V17__post_facts.sql`, which write the facts the routes read (`posts.investment`,
+`post_targets`). Then `VACUUM ANALYZE` and a change of the newest fifth of the posts (the worst state of the
+visibility map).
+
+Each route sends the repository's own SQL (`PostRepository` constants, with the values `findAssessedPage`,
+`findTargetStances` and `countPublishedIn` bind) as parameters of a statement prepared on the server, on a connection
+with `plan_cache_mode = force_custom_plan` and on one with `force_generic_plan` (the pool's connections reach the
+generic plan), 3 warm-up runs and 10 measured ones each. A feed route is its page and its counts; a catalogue route is
+`TargetCatalog.page` without HTTP and JSON (the targets streamed into `TargetTally`, its first page and the period's
+counts). The report (markdown: the Postgres version, the CPU limit, the rows, the window's shape, then the median and
+the maximum of each route in both modes, next to its worse median before the reads changed) goes to the standard
+output and, with `-Dcost.out=<path>`, to that file; `-Dcost.threshold=<ms>` fails the run for every route whose worse
+median is above it, and names them. The threshold has no default: it is the measure (about 1 s of server time a route
+on production) divided by the factor production/probe, which the report before the change measured on the two
+catalogue queries of production (`context/changes/target-projection/evidence/read-cost-before.md`: 2.21), so 450 ms
+by the owner's decision of 2026-12-09.
 
 ```bash
-./mvnw -Pmeasurement test -Dtest=FeedScopeCostProbe
+./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.out=<path> [-Dcost.threshold=450]
 ```
 
-About 1–2 min. The threshold of the decision (the default request, page and counts, at 20 000 posts against
-300 ms) is the plan's, `context/archive/2026-12-02-investment-posts-by-default/plan.md`.
+The evidence of S-52 and S-57 (`context/archive/2026-12-02-investment-posts-by-default/evidence/feed-scope-cost.md`,
+`context/archive/2026-12-07-target-catalog/evidence/targets-cost.md`) came from `FeedScopeCostProbe`; archived and
+read-only, a new run never overwrites them.
 
 ## Recording, replay and report (plan phase 6)
 

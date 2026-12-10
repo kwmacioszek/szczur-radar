@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -190,6 +191,23 @@ final class ClosedSetsGuard {
 			written.add(value);
 		}
 		return written;
+	}
+
+	/**
+	 * The values {@code value} gives for every constant: what a column only SQL writes holds, copied from the
+	 * constant's own value (e.g. the contract's {@code value()}, the JSON an assessment stores).
+	 */
+	static <E extends Enum<E>> Set<String> valuesOf(E[] constants, Function<E, String> value) {
+		Set<String> values = new TreeSet<>();
+		for (E constant : constants) {
+			String written = value.apply(constant);
+			if (written == null) {
+				throw new IllegalStateException(constant.getDeclaringClass().getName() + " has no value for " + constant
+						+ ", a stored enum has a value for every constant");
+			}
+			values.add(written);
+		}
+		return values;
 	}
 
 	/**

@@ -44,6 +44,7 @@ import pl.szczurradar.api.pipeline.run.PipelineRunRepository;
 import pl.szczurradar.api.pipeline.run.RunStatus;
 import pl.szczurradar.api.posts.Assessment;
 import pl.szczurradar.api.posts.Post;
+import pl.szczurradar.api.posts.PostFacts;
 import pl.szczurradar.api.posts.PostRepository;
 import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.raw.RawPayloadRef;
@@ -56,7 +57,9 @@ import pl.szczurradar.api.user.UserRepository;
 /**
  * Every column of {@code posts} is either set once by the {@code INSERT} ({@link #SET_ONCE}) or part of
  * the post's assessment state ({@link #STATE}), and the conditional writes of {@link PostTransitions}
- * are meant to be the only {@code UPDATE}s of it. A new column cannot pass unclassified, and a state column cannot
+ * are meant to be the only {@code UPDATE}s of it, with one more writer: {@link PostFacts}, which writes only
+ * {@code investment} (the post's facts, inside {@code record} after an {@code ok} attempt, or at the server's start
+ * for a post without them). A new column cannot pass unclassified, and a state column cannot
  * pass without its value after every transition: {@link #SCENARIOS} gives, for each public method of
  * {@link PostTransitions}, a post in a "dirty" state (technical failures and their message set, failed
  * attempts for the release's {@code CASE}) and the value of every state column after it, as
@@ -79,9 +82,9 @@ class PostColumnsIT {
 			"language", "published_at", "title", "body", "author", "slug", "web_url", "tags", "raw_payload_id",
 			"content_hash", "first_run_id", "created_at");
 
-	/** The post's assessment state: what {@link PostTransitions} writes. */
+	/** The post's assessment state: what {@link PostTransitions} writes (and {@link PostFacts}: {@code investment}). */
 	private static final Set<String> STATE = Set.of("stage", "assessment_attempts", "assessing_run_id",
-			"technical_failures", "last_technical_error", UPDATED_AT);
+			"technical_failures", "last_technical_error", "investment", UPDATED_AT);
 
 	private static final String EARLIER_ERROR = "IllegalStateException: an earlier bug";
 
@@ -96,43 +99,49 @@ class PostColumnsIT {
 	private static final List<Scenario> SCENARIOS = List.of(
 			new Scenario("claim", "claim", Given.free(PostStage.STORED, 0, RunStatus.RUNNING),
 					(transitions, post, run) -> transitions.claim(post, run).isPresent(),
-					run -> row(PostStage.ASSESSING, 0, run, 2, EARLIER_ERROR)),
+					run -> row(PostStage.ASSESSING, 0, run, 2, EARLIER_ERROR, null)),
+			// The prefilter's decision: not an investment post, whatever its output's targets.
 			new Scenario("record ok", "record", Given.held(1, RunStatus.RUNNING),
 					(transitions, post, run) -> transitions.record(post, run, 1,
-							new Assessment(post, run, ContractFixtures.validInput(), ok())),
-					run -> row(PostStage.ASSESSED, 1, null, 0, null)),
+							new Assessment(post, run, ContractFixtures.validInput(), prefiltered())),
+					run -> row(PostStage.ASSESSED, 1, null, 0, null, false)),
+			// A model's answer with targets: an investment post.
+			new Scenario("record ok (model, targets)", "record", Given.held(1, RunStatus.RUNNING),
+					(transitions, post, run) -> transitions.record(post, run, 1,
+							new Assessment(post, run, ContractFixtures.validInput(), modelOk())),
+					run -> row(PostStage.ASSESSED, 1, null, 0, null, true)),
 			new Scenario("record failed", "record", Given.held(1, RunStatus.RUNNING),
 					(transitions, post, run) -> transitions.record(post, run, 1,
 							new Assessment(post, run, ContractFixtures.validInput(), failed())),
-					run -> row(PostStage.FAILED, 2, null, 0, null)),
+					run -> row(PostStage.FAILED, 2, null, 0, null, null)),
 			new Scenario("record failed third (dead)", "record", Given.held(2, RunStatus.RUNNING),
 					(transitions, post, run) -> transitions.record(post, run, 2,
 							new Assessment(post, run, ContractFixtures.validInput(), failed())),
-					run -> row(PostStage.DEAD, 3, null, 0, null)),
+					run -> row(PostStage.DEAD, 3, null, 0, null, null)),
 			new Scenario("release", "release", Given.held(1, RunStatus.RUNNING),
 					(transitions, post, run) -> transitions.release(post, run),
-					run -> row(PostStage.FAILED, 1, null, 2, EARLIER_ERROR)),
+					run -> row(PostStage.FAILED, 1, null, 2, EARLIER_ERROR, null)),
 			new Scenario("release never failed", "release", Given.held(0, RunStatus.RUNNING),
 					(transitions, post, run) -> transitions.release(post, run),
-					run -> row(PostStage.STORED, 0, null, 2, EARLIER_ERROR)),
+					run -> row(PostStage.STORED, 0, null, 2, EARLIER_ERROR, null)),
 			new Scenario("releaseFailed", "releaseFailed", Given.held(1, RunStatus.RUNNING),
 					(transitions, post, run) -> transitions.releaseFailed(post, run, ERROR).isPresent(),
-					run -> row(PostStage.FAILED, 1, null, 3, ERROR)),
+					run -> row(PostStage.FAILED, 1, null, 3, ERROR, null)),
 			new Scenario("countTechnicalFailure", "countTechnicalFailure",
 					Given.free(PostStage.FAILED, 1, RunStatus.RUNNING),
 					(transitions, post, run) -> transitions.countTechnicalFailure(post, run, ERROR),
-					run -> row(PostStage.FAILED, 1, null, 3, ERROR)),
+					run -> row(PostStage.FAILED, 1, null, 3, ERROR, null)),
 			new Scenario("releaseAll", "releaseAll", Given.held(1, RunStatus.RUNNING),
 					(transitions, post, run) -> transitions.releaseAll(run) > 0,
-					run -> row(PostStage.FAILED, 1, null, 2, EARLIER_ERROR)),
+					run -> row(PostStage.FAILED, 1, null, 2, EARLIER_ERROR, null)),
 			// The run ended without putting its post back (an instance stopped mid-claim).
 			new Scenario("releaseOrphans", "releaseOrphans", Given.held(1, RunStatus.FAILED),
 					(transitions, post, run) -> transitions.releaseOrphans() > 0,
-					run -> row(PostStage.FAILED, 1, null, 2, EARLIER_ERROR)),
+					run -> row(PostStage.FAILED, 1, null, 2, EARLIER_ERROR, null)),
 			// An admin restores a dead post (S-33): no run holds it, its run ended long ago.
 			new Scenario("restore", "restore", Given.free(PostStage.DEAD, 3, RunStatus.SUCCEEDED),
 					(transitions, post, run) -> transitions.restore(List.of(post)) == 1,
-					run -> row(PostStage.STORED, 0, null, 0, null)));
+					run -> row(PostStage.STORED, 0, null, 0, null, null)));
 
 	@Autowired
 	PostTransitions transitions;
@@ -295,15 +304,16 @@ class PostColumnsIT {
 		return jdbc.queryForObject("SELECT updated_at FROM posts WHERE id = ?", Timestamp.class, post).toInstant();
 	}
 
-	/** The state columns but {@code updated_at} after a transition. */
+	/** The state columns but {@code updated_at} after a transition ({@code investment}: the post's facts). */
 	private static Map<String, @Nullable Object> row(PostStage stage, int attempts, @Nullable UUID owner,
-			int technicalFailures, @Nullable String lastTechnicalError) {
+			int technicalFailures, @Nullable String lastTechnicalError, @Nullable Boolean investment) {
 		Map<String, @Nullable Object> row = new HashMap<>();
 		row.put("stage", stage.value());
 		row.put("assessment_attempts", attempts);
 		row.put("assessing_run_id", owner);
 		row.put("technical_failures", technicalFailures);
 		row.put("last_technical_error", lastTechnicalError);
+		row.put("investment", investment);
 		return row;
 	}
 
@@ -311,17 +321,27 @@ class PostColumnsIT {
 		return from.stream().filter(value -> !without.contains(value)).collect(Collectors.toCollection(TreeSet::new));
 	}
 
-	private static AssessmentResult ok() {
+	/** The prefilter's {@code ok} decision, here with an output that has targets: not an investment post. */
+	private static AssessmentResult prefiltered() {
 		return new AssessmentResult(AssessmentResult.Status.OK, ContractFixtures.validOutput(), null, List.of(),
 				Provenance.prefilter("V2", ASSESSED_AT), null);
 	}
 
+	/** A model's {@code ok} answer with targets: an investment post. */
+	private static AssessmentResult modelOk() {
+		return new AssessmentResult(AssessmentResult.Status.OK, ContractFixtures.validOutput(), null, List.of(),
+				modelProvenance(), "{}");
+	}
+
 	private static AssessmentResult failed() {
 		return new AssessmentResult(AssessmentResult.Status.FAILED, null, FailureClass.SCHEMA_VIOLATION,
-				List.of(new Violation(FailureClass.SCHEMA_VIOLATION, "schema:type", "$", "bad")),
-				new Provenance(Provenance.Source.MODEL, Provider.GEMINI, "gemini-3.1-flash-lite", null, ServiceTier.DEFAULT,
-						false, null, null, "p1", "V2", ASSESSED_AT, null, null, null, 1_000, 1),
+				List.of(new Violation(FailureClass.SCHEMA_VIOLATION, "schema:type", "$", "bad")), modelProvenance(),
 				"{}");
+	}
+
+	private static Provenance modelProvenance() {
+		return new Provenance(Provenance.Source.MODEL, Provider.GEMINI, "gemini-3.1-flash-lite", null,
+				ServiceTier.DEFAULT, false, null, null, "p1", "V2", ASSESSED_AT, null, null, null, 1_000, 1);
 	}
 
 	/** A call of one {@link PostTransitions} method; returns whether it says it changed the post. */

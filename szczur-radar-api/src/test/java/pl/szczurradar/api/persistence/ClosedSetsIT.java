@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import jakarta.persistence.AttributeConverter;
@@ -26,7 +27,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import pl.szczurradar.api.TestcontainersConfiguration;
 import pl.szczurradar.api.agents.assessor.AssessmentResult;
 import pl.szczurradar.api.agents.assessor.Provenance;
+import pl.szczurradar.api.agents.assessor.contract.Direction;
 import pl.szczurradar.api.agents.assessor.contract.ItemType;
+import pl.szczurradar.api.agents.assessor.contract.TargetKind;
 import pl.szczurradar.api.agents.assessor.validation.FailureClass;
 import pl.szczurradar.api.cli.MigrateCommand;
 import pl.szczurradar.api.llm.Channel;
@@ -82,8 +85,11 @@ class ClosedSetsIT {
 
 	/**
 	 * Each stored enum with its column and the entity attribute that holds it. The values it is written as
-	 * are not listed here: they come from the real converter of the enum ({@link ClosedSetsGuard}), or, for
-	 * {@code pipeline_runs.sources}, from what {@link PipelineRun#range} stores.
+	 * are not listed here: they come from the real converter of the enum ({@link ClosedSetsGuard}), or, for a
+	 * column no converter writes ({@link StoredEnum#written}), from its real writer: what {@link PipelineRun#range}
+	 * stores in {@code pipeline_runs.sources}, and each constant's contract value ({@code value()}, the
+	 * {@code @JsonValue} the assessment's JSON holds) that {@code posts/PostFacts}' SQL copies into
+	 * {@code post_targets}.
 	 */
 	private static final List<StoredEnum> REGISTRY = List.of(
 			StoredEnum.of(PostStage.class, "posts", "stage", "Post", "stage"),
@@ -96,7 +102,7 @@ class ClosedSetsIT {
 			StoredEnum.of(RawMediaType.class, "raw_payloads", "media_type", "RawPayload",
 					"mediaType"),
 			// A List<String> written by PipelineRun's constructor, no converter and no enum attribute.
-			StoredEnum.of(Source.class, "pipeline_runs", "sources", null, null),
+			StoredEnum.written(Source.class, "pipeline_runs", "sources", ClosedSetsIT::runSourceValues),
 			StoredEnum.of(RunStatus.class, "pipeline_runs", "status", "PipelineRun", "status"),
 			StoredEnum.of(RunKind.class, "pipeline_runs", "kind", "PipelineRun", "kind"),
 			StoredEnum.of(InterruptionCause.class, "pipeline_runs", "interruption_cause",
@@ -123,7 +129,12 @@ class ClosedSetsIT {
 					"outputMode"),
 			StoredEnum.of(NotificationKind.class, "notifications", "kind", "Notification",
 					"kind"),
-			StoredEnum.of(Role.class, "users", "role", "User", "role"));
+			StoredEnum.of(Role.class, "users", "role", "User", "role"),
+			// Copied by SQL alone (posts/PostFacts) from the assessment's JSON: no entity, no converter.
+			StoredEnum.written(TargetKind.class, "post_targets", "kind",
+					() -> ClosedSetsGuard.valuesOf(TargetKind.values(), TargetKind::value)),
+			StoredEnum.written(Direction.class, "post_targets", "direction",
+					() -> ClosedSetsGuard.valuesOf(Direction.values(), Direction::value)));
 
 	/**
 	 * The {@code CHECK}s with string literals that are neither a list of values nor read as column-literal
@@ -161,8 +172,9 @@ class ClosedSetsIT {
 				continue;
 			}
 			Set<String> allowed = checks.getFirst().values();
-			mismatches.addAll(stored.sources()
-					? ClosedSetsGuard.problems(stored.where(), stored.type(), runSourceValues(), allowed)
+			Supplier<Set<String>> written = stored.written();
+			mismatches.addAll(written != null
+					? ClosedSetsGuard.problems(stored.where(), stored.type(), written.get(), allowed)
 					: ClosedSetsGuard.problems(stored.where(), stored.type(), converters, allowed));
 		}
 
@@ -286,13 +298,14 @@ class ClosedSetsIT {
 				String.class, table, constraint);
 	}
 
-	/** {@code table.column} to the values the application writes there: from the real converter, or the run's sources. */
+	/** {@code table.column} to the values the application writes there: from the real converter, or its writer. */
 	private static Map<String, Set<String>> writtenValuesByColumn() {
 		Map<Class<?>, AttributeConverter<Object, String>> converters = ClosedSetsGuard.convertersByEnum();
 		Map<String, Set<String>> written = new HashMap<>();
 		for (StoredEnum stored : REGISTRY) {
-			if (stored.sources()) {
-				written.put(stored.where(), runSourceValues());
+			Supplier<Set<String>> writer = stored.written();
+			if (writer != null) {
+				written.put(stored.where(), writer.get());
 			}
 			else if (converters.containsKey(stored.type())) {
 				written.put(stored.where(), ClosedSetsGuard.writtenValues(stored.type(), converters.get(stored.type())));
@@ -318,19 +331,23 @@ class ClosedSetsIT {
 
 	/**
 	 * An enum stored in {@code table.column}; {@code entity} and {@code attribute} are its JPA entity name and
-	 * attribute ({@code null} when no enum attribute holds it).
+	 * attribute ({@code null} when no enum attribute holds it); {@code written} gives the values a column no
+	 * converter writes is written with ({@code null}: its converter's).
 	 */
 	private record StoredEnum(Class<?> type, String table, String column, @Nullable String entity,
-			@Nullable String attribute) {
+			@Nullable String attribute, @Nullable Supplier<Set<String>> written) {
 
-		static StoredEnum of(Class<?> type, String table, String column, @Nullable String entity,
-				@Nullable String attribute) {
-			return new StoredEnum(type, table, column, entity, attribute);
+		/** An enum attribute of an entity, written by its converter. */
+		static StoredEnum of(Class<?> type, String table, String column, String entity, String attribute) {
+			return new StoredEnum(type, table, column, entity, attribute, null);
 		}
 
-		/** The one column no converter writes: a {@code List<String>} set by {@code PipelineRun}'s constructor. */
-		boolean sources() {
-			return where().equals("pipeline_runs.sources");
+		/**
+		 * A column no converter writes and no enum attribute holds ({@code PipelineRun}'s {@code List<String>}, a
+		 * column only SQL writes): {@code written} gives the values its real writer stores.
+		 */
+		static StoredEnum written(Class<?> type, String table, String column, Supplier<Set<String>> written) {
+			return new StoredEnum(type, table, column, null, null, written);
 		}
 
 		String where() {

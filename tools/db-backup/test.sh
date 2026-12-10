@@ -517,7 +517,7 @@ pass "missing table → restore check fails, exit ≠ 0, backups unchanged"
 
 # Last of the backup.sh runs: every run after it would fail on the minimum.
 step "5. an empty posts table fails the run before the dump, even with BACKUP_ACCEPT_SHRINK"
-db_psql -c 'truncate assessments, posts, raw_payloads'
+db_psql -c 'truncate post_targets, assessments, posts, raw_payloads'
 newest=$(newest_manifest)
 [ -n "$newest" ] || die "no manifest in daily/"
 before=$(in_image <<<'ls /out/daily /out/monthly')

@@ -300,28 +300,9 @@ class TargetsApiIT {
 		assertThat(mvc.get().uri(TARGETS)).hasStatus(HttpStatus.UNAUTHORIZED);
 	}
 
-	/**
-	 * An unknown kind in an {@code ok} assessment is broken data the validator should have refused: an error, never
-	 * a row left out without a word.
-	 */
-	@Test
-	void anUnknownKindIsAnErrorNotARowLeftOut() {
-		UUID post = assessed("2026-10-15T08:00:00Z", target("t1", "XTB", Direction.BULLISH, Assertiveness.UNHEDGED));
-		jdbc.update("UPDATE assessments SET output = jsonb_set(output, '{targets,0,kind}', '\"person\"')"
-				+ " WHERE post_id = ?", post);
-
-		MvcTestResult result = mvc.get().uri(TARGETS).with(asUser()).exchange();
-
-		assertThat(result).hasFailed();
-		assertThat(rootCause(result.getUnresolvedException())).isInstanceOf(IllegalArgumentException.class)
-			.hasMessage("unknown target kind: person");
-	}
-
 	/** An assessed post published at {@code publishedAt} whose latest {@code ok} assessment has {@code targets}. */
-	private UUID assessed(String publishedAt, Target... targets) {
-		UUID post = seeds.post(PostStage.ASSESSED, 0, publishedAt);
-		seeds.ok(post, "2026-10-19T23:00:00Z", output(targets));
-		return post;
+	private void assessed(String publishedAt, Target... targets) {
+		seeds.ok(seeds.post(PostStage.ASSESSED, 0, publishedAt), "2026-10-19T23:00:00Z", output(targets));
 	}
 
 	/** An assessed post with one target named {@code key}, bullish. */
@@ -377,14 +358,6 @@ class TargetsApiIT {
 
 	private static JsonNode counts(int investment, int all) {
 		return JSON.readTree("{\"investment\":" + investment + ",\"all\":" + all + "}");
-	}
-
-	private static Throwable rootCause(Throwable thrown) {
-		Throwable cause = thrown;
-		while (cause.getCause() != null) {
-			cause = cause.getCause();
-		}
-		return cause;
 	}
 
 	private static String body(MvcTestResult result) {

@@ -2711,6 +2711,8 @@ The API and the web deploy apart, from the same commit:
    ```
 
    The default request's time is the page's `Execution Time` plus the counts'. **At or under 300 ms** nothing is to be done; the time grows with the posts, so repeat this step when the count of assessed posts has doubled. **Above 300 ms:** plan the projection of the roadmap's parked item "Wydajność filtra feedu przy dużej liczbie postów" (`context/foundation/roadmap.md`, `## Parked`: `latest_ok_assessment_id` on `posts` or a table `post_targets`) as a change of its own, with these numbers and the evidence above as its reason. Nothing to roll back here: the list still works, only slower.
+
+   **Update 2026-12-09 (`target-projection`):** the 300 ms threshold of steps 3, 3a and 4 is replaced by the measure of the PRD's clarification from that change (under the NFR on response time: about 1 s of server time a screen route on a warm API, also at about 200 000 assessed posts), and the queries above are history: the list reads the facts now (section `target-projection`, whose runbook measures it).
 3a. **A filter, and the plan the API settles on.** The API sends these queries with parameters, and after five executions the JDBC driver may let Postgres keep one generic plan, in which the `IS NULL` checks of an absent filter are no longer folded away; step 3 shows only the plan for literals. In a new read-only transaction, force the generic plan and run the same two queries prepared, without a filter and with a quote filter on a common target (`orlen`); run each `EXPLAIN` three times and take the last `Execution Time`:
 
    ```sql
@@ -2865,11 +2867,256 @@ The API and the web deploy apart, from the same commit. A new SPA on the old API
    The last query must return **no rows**. `findTargetStances` treats an unknown kind or direction as a data error, not a row to leave out (plan `target-catalog`, phase 1 §2; `TargetsApiIT.anUnknownKindIsAnErrorNotARowLeftOut`), so one such target makes `GET /api/targets` answer 500 for every period whose window holds its post's `published_at`. A row with `published_at` in the last 30 days is a broken catalogue now: comment on #189 with the post ids, kinds and directions (no post content) and plan a fix before closing it. A row outside that window breaks nothing today; record it on #189 all the same. The query needs no merge, so it may run before the merge too.
 
    The two `Execution Time`s are the database's part of the request; the stream and the grouping in Java come on top (in the measurement the whole request took a little over twice the two `Execution Time`s: 224.5 ms against 72.1 + 27.5 ms). Then load `/targets?period=30d` three times in the logged-in browser of step 2 and read the last answer's time of `GET /api/targets?period=30d` (the browser's network panel or `playwright-cli`). **At or under 300 ms** nothing is to be done; the time grows with the posts of the window, so repeat this step when the posts a day have doubled. **Above 300 ms:** plan the projection of the roadmap's parked item "Wydajność filtra feedu przy dużej liczbie postów" (`context/foundation/roadmap.md`, `## Parked`) as a change of its own, with these numbers and the evidence above as its reason. Nothing to roll back here: the catalogue still works, only slower.
+
+   **Update 2026-12-09 (`target-projection`):** the 300 ms threshold of steps 3 and 4 is replaced by the measure of the PRD's clarification from that change (under the NFR on response time: about 1 s of server time a screen route on a warm API, also at about 200 000 assessed posts), and the two `EXPLAIN`s above are history: the catalogue reads the facts now (section `target-projection`, whose runbook measures it). The check for kinds and directions outside the sets stays useful before that change's merge (its runbook, "Before the merge").
 4. **Record and close.** Comment on issue #189: the merge commit, the deployment IDs, the result of step 2, the count of assessed posts, the posts of the window (the `count(*)` of the counts query), both `Execution Time`s and the route's time of step 3 against 300 ms (the numbers and the plans' top nodes, no post content and no session cookie). Close #189 only after this verification.
 
 ### Rollback
 
 Revert the change: there is no migration and no data step. The deploy window above applies in reverse: an open new SPA on the reverted API shows the catalogue's error until it is reloaded.
+
+## target-projection: lista postów i katalog celów czytają fakty oceny (target-projection)
+
+**Status:** delivered by PR #211; production verification and closure in issue #210.
+
+Change: `target-projection` (its folder moves to `context/archive/` when the change is archived). Until this change the list `/posts` and the catalogue `/targets` unpacked the JSON of every assessed post's latest `ok` assessment at every request (sections S-52 and S-57). On production (2026-12-09, 24 326 assessed posts, about 480 a day) `GET /api/targets?period=30d` took 664–850 ms on the server, about 459 ms of it in the database; the list's counts took 180–239 ms, and 276–387 ms with `q`. Both grow with the history. This change stores the few facts the two screens need once, with the assessment, and the screens read only those facts. It closes the roadmap's parked item "Wydajność filtra feedu przy dużej liczbie postów". It comes before S-58 and S-59, so a target's card and the day's overview read the facts too. PRD: the clarification of 2026-12-09 under the NFR on response time. Its planning measure is about 1 s of server time per screen route on a warm API, also at about 200 000 assessed posts. It is not a guarantee, and waking an API that went to sleep is outside it. No new variable, no IaC change, no new service. The answers, the SPA, the crons and the assessment contract do not change.
+
+### What changes
+
+- **Schema `V17__post_facts.sql`:**
+  - `posts.investment` (boolean; `NULL` = no facts). The scope rule of S-52: the assessment is not the prefilter's, and its relevance is not `not_investment_related` (a model's `unclear` is in). Only an `assessed` post may have a value (`ck_posts_investment_stage`).
+  - The table `post_targets`: one row per target of an investment post's assessment. The columns are `ordinal`, `quote` with its stored lower-case copy `quote_lower`, `kind` and `direction` (the `CHECK`s of `TargetKind` and `Direction`), and a copy of the post's `published_at`. The primary key is `(post_id, ordinal)`, and a post's deletion cascades to its rows.
+  - The index `ix_posts_stage_published` is rebuilt with `INCLUDE (investment)`, so the list's counts read the index alone.
+  - The migration fills the facts of every assessed post from its latest `ok` assessment, using a frozen copy of the application's rule (`persistence/V17BackfillIT` compares the two). `post_targets` is a `counted` table of the backup (`tools/db-backup/tables.sh`).
+- **The write.**
+  - `pipeline/state/PostTransitions.record` writes an `ok` assessment's facts through `posts/PostFacts` in the same transaction as the assessment. When they cannot be written, it throws: neither the assessment nor the stage change stays, and the post counts one technical failure, as for any failed write.
+  - A failed assessment writes no facts. The application never overwrites or deletes facts.
+  - `PostFacts` is the one place of the scope rule in the code. "The latest `ok` assessment" is one rule, `AssessmentRepository.findLatestOk`. `PostRepository.INVESTMENT`, `LATEST_OK` and `FEED` are gone.
+- **At every start of the API.** After the start-up recovery of runs (`PipelineStartupRecovery`), and before the port opens, the API writes the facts of every assessed post that has none, each post's in a statement of its own. Those are posts an older instance assessed during a deploy.
+  - When there were some, it logs a WARN with their count.
+  - When the database refuses a post's facts, that post stays without them and the others get theirs; one ERROR names the posts, and one new event `POST_FACTS_FAILED` (ntfy, priority 4) reports their count.
+  - When the writing fails (the database gone), it logs an ERROR and raises `POST_FACTS_FAILED`; the facts written before it stay.
+  - The start goes on in both cases, and the next start tries again.
+- **The reads.**
+  - The list without a target condition: `FEED_PAGE` and `FEED_COUNTS` on the index of `posts`.
+  - The list with `q`, a kind or a direction: `TARGET_FEED_PAGE` and one count for both scopes, `TARGET_FEED_COUNT`, from `post_targets` alone. `q` matches `quote_lower LIKE` the pattern lower-cased by the database, instead of an `ILIKE` on the JSON.
+  - The catalogue: `TARGET_STANCES` from `post_targets` by its copy of `published_at`, and `PERIOD_COUNTS` from the index of `posts`.
+  - A post's page and the assessments of a list page still read `assessments`.
+  - In the PR env, the same 9 requests gave answers identical to those before the change (`context/changes/target-projection/evidence/pr-env-compare.md`).
+- **The measured cost.** `measurement/ReadCostProbe` runs on a 1-CPU Postgres 18 container with about 204 000 posts shaped as production's (`context/changes/target-projection/evidence/read-cost-after.md`). Every route is under its threshold of 450 ms, which is the PRD's 1 s divided by the factor 2.21 between production and the probe, measured before the change. Selected results:
+
+  | Route | Before | After |
+  | --- | ---: | ---: |
+  | The list, a far page without a filter (the worst route after) | 1503.9 ms | 291.6 ms |
+  | The list, a `q` without a match (the worst route before) | 2507.4 ms | 115.4 ms |
+  | The list with a rare `q` | 1220.0 ms | 123.2 ms |
+  | The catalogue, 30 days | 278.0 ms | 71.0 ms |
+
+  A read with a target filter is one pass over `post_targets`, and grows with the targets of the whole history. The catalogue's counting (`TargetTally`) grows with the posts a day, but its read is one pass over `post_targets` too: the table has no index on `published_at`, so that part grows with the history as well. At about 302 000 target rows the probe's 7-day catalogue took 25 ms against 71 ms for 30 days, and a week of days no longer narrows a list with a rare `q` (64.5 ms before, 92.5 ms after). When the probe's times grow, an index on `post_targets (published_at)` (BRIN or btree) is the first step.
+
+### Deploy window
+
+- **The migration.**
+  - V17 runs in the API's pre-deploy `migrate`, in one transaction, while the old instance still serves.
+  - Its `ALTER TABLE`s and the index rebuild take an `ACCESS EXCLUSIVE` lock on `posts` until the commit. Requests that touch `posts` (the list, the catalogue, a post's page, a run's writes) wait for those seconds; they get no error.
+  - A failed migration stops the deploy. Flyway rolls the migration back, and the old code keeps running on V16.
+- **The old code on V17.**
+  - It neither reads nor writes the new column or table, so it keeps working.
+  - An old instance with the list's `SELECT p.*` prepared on the server may fail one list request with "cached plan must not change result type". The next request prepares the statement again.
+- **An assessment stored by the old instance after the migration has no facts.** The new API's start writes them (the WARN above). Until then such a post is assessed, but it is in neither the list nor the catalogue. The standing rules (no merge while a run is `RUNNING`, the deploy guard of section S-14) limit this to a run that a deploy interrupted.
+- **Visibility map.** The migration's `UPDATE` of every assessed post clears the visibility map of `posts`. Until autovacuum sets it again, the list's counts read table pages as well as the index (`Heap Fetches`). The result is correct, only slower; step 4 of the runbook reads this.
+- **The web does not change.** Its deploy, if any, is independent.
+
+### Before the merge (owner's decision, read-only)
+
+This step is optional, at the owner's decision. It needs no merge, and it changes nothing.
+
+1. Open psql with `railway connect postgres -e production`.
+2. Run the query below. It reads the latest `ok` assessment of every assessed post with V17's selection, and counts four things V17 would refuse or drop:
+   - `kind_outside`: an investment post's target with no kind, or a kind outside `TargetKind`. V17 fails on it.
+   - `direction_outside`: an investment post's target with no direction, or a direction outside `Direction`. V17 fails on it.
+   - `without_quote`: an investment post's target without `anchor.quote`. V17 fails on it.
+   - `out_of_scope_with_targets`: an `ok` assessment outside the investment scope with a non-empty `targets`. Its targets get no rows, so in the scope "Wszystkie" a `q` filter no longer finds them (contract-v2.md D15).
+
+   ```sql
+   BEGIN READ ONLY;
+
+   WITH latest AS (
+     SELECT DISTINCT ON (a.post_id) a.post_id, a.output,
+            (a.result_source <> 'prefilter'
+              AND (a.output ->> 'relevance') IS DISTINCT FROM 'not_investment_related') AS investment
+       FROM assessments a JOIN posts p ON p.id = a.post_id
+       WHERE a.status = 'ok' AND p.stage = 'assessed'
+       ORDER BY a.post_id, a.assessed_at DESC, a.id DESC),
+   targets AS (
+     SELECT l.post_id, t.target
+       FROM latest l
+       CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(l.output -> 'targets') = 'array'
+         THEN l.output -> 'targets' ELSE CAST('[]' AS jsonb) END) AS t (target)
+       WHERE l.investment)
+   SELECT
+     (SELECT count(*) FROM targets WHERE NOT coalesce(target ->> 'kind'
+        IN ('company', 'asset', 'sector', 'macro_topic', 'other', 'unknown'), false)) AS kind_outside,
+     (SELECT count(*) FROM targets WHERE NOT coalesce(target -> 'stance' ->> 'direction'
+        IN ('bullish', 'bearish', 'neutral', 'mixed', 'not_expressed', 'unclear'), false)) AS direction_outside,
+     (SELECT count(*) FROM targets WHERE target -> 'anchor' ->> 'quote' IS NULL) AS without_quote,
+     (SELECT count(*) FROM latest WHERE NOT investment AND jsonb_typeof(output -> 'targets') = 'array'
+        AND jsonb_array_length(output -> 'targets') > 0) AS out_of_scope_with_targets;
+
+   ROLLBACK;
+   ```
+
+3. Read the result:
+   - **All four 0:** merge.
+   - **Any other result:** it goes back to the owner before the merge. A non-zero value in any of the first three columns fails the pre-deploy `migrate`, and the deploy stops while the old code keeps running (deploy window above). That needs a fix in the branch first.
+   - Comment on issue #210 with the four numbers, and the post ids if the owner asks for them (no post content).
+
+### Runbook — after the merge (owner / agent; tracked in issue #210, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, not while the 02:00 UTC backup runs, and not while a run is `RUNNING`. This matters more here: an assessment the old instance stores during the deploy has no facts until the next start. A busy database would also skew the times of step 4.
+1. **CI on `main`** green; `railway-config` plans no change on production (no new variable). The API's pre-deploy `migrate` log has `Migrating schema "public" to version "17 - post facts"` and ends without an error.
+2. **Start.**
+   - The API's start log has no ERROR, and `/api/ready` answers 200.
+   - A WARN `Wrote the facts of N assessed post(s) without them (assessed by an older instance, e.g. during a deploy)` appears only if the old instance assessed posts after the migration. Normally no run was going, so there is no such line.
+   - An ERROR `Writing the facts of assessed posts without them failed at start-up; …` or `The database refused the facts of N assessed post(s) at start-up: …` with `Szczur Radar POST_FACTS_FAILED` in ntfy: go to step 7.
+3. **The data, read-only.** Open psql with `railway connect postgres -e production`, then run:
+
+   ```sql
+   BEGIN READ ONLY;
+
+   SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1;
+
+   SELECT count(*) FROM posts WHERE stage = 'assessed';
+
+   -- assessed posts with an ok assessment but no facts (expected: 0)
+   SELECT count(*) FROM posts p
+     WHERE p.stage = 'assessed' AND p.investment IS NULL
+       AND EXISTS (SELECT 1 FROM assessments a WHERE a.post_id = p.id AND a.status = 'ok');
+
+   -- the scopes of the list without a filter, and the targets
+   SELECT count(*) FILTER (WHERE investment) AS investment, count(*) FILTER (WHERE investment IS NOT NULL) AS all_posts
+     FROM posts;
+   SELECT count(*) FROM post_targets;
+
+   ROLLBACK;
+   ```
+
+   Read the result:
+   - The latest migration is `17`, `post facts`, `t`.
+   - The count without facts is **0**.
+   - `investment` and `all_posts` equal "Inwestycyjne N" and "Wszystkie M" of `/posts` without a filter. Runs that end between the two reads may add a few posts.
+   - A count without facts above 0 means assessments stored without facts. The API sleeps when idle, so its next wake-up is a start, and that start writes them. To do it at once, redeploy it (`railway redeploy -s szczur-radar-api -e production -y`; standing rules). If the count is still above 0 after a start, go to step 7.
+4. **The cost on production's data, read-only.**
+   - Use the same psql in a new read-only transaction. The statements are the repository's queries, with the values the API binds written in as literals:
+     - the list's counts without a filter (`FEED_COUNTS`: stage `assessed`, no publication bounds);
+     - the list's first page without a filter in the default scope (`FEED_PAGE`: investment posts only, 50 rows from offset 0);
+     - the list's page and count with `q` on a common target (`orlen`; `TARGET_FEED_PAGE`, `TARGET_FEED_COUNT`; no kind, direction or bounds; 50 rows from offset 0);
+     - the catalogue's 30 days, as the route computes the window (Warsaw days D-30…D-1; `TARGET_STANCES`, `PERIOD_COUNTS`).
+   - Run each `EXPLAIN` three times, and take the last `Execution Time` (warm cache).
+   - The literals give Postgres's custom plan. The API's pooled connections may run the generic plan, so these plans show where the time goes, and step 5 measures the real routes.
+
+   ```sql
+   BEGIN READ ONLY;
+
+   SELECT (date_trunc('day', now() AT TIME ZONE 'Europe/Warsaw') - interval '30 days') AT TIME ZONE 'Europe/Warsaw' AS from_ts,
+          date_trunc('day', now() AT TIME ZONE 'Europe/Warsaw') AT TIME ZONE 'Europe/Warsaw' AS until_ts \gset
+
+   -- the list's counts without a filter (PostRepository.FEED_COUNTS)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT count(*) FILTER (WHERE p.investment), count(*) FROM posts p
+     WHERE p.stage = 'assessed' AND p.investment IS NOT NULL
+       AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at >= CAST(NULL AS timestamptz))
+       AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at < CAST(NULL AS timestamptz));
+
+   -- the list's first page without a filter (PostRepository.FEED_PAGE)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT p.* FROM (SELECT p.id, p.published_at FROM posts p
+       WHERE p.stage = 'assessed' AND p.investment IS NOT NULL
+       AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at >= CAST(NULL AS timestamptz))
+       AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at < CAST(NULL AS timestamptz))
+       AND (p.investment OR NOT CAST(true AS boolean))
+       ORDER BY p.published_at DESC, p.id DESC LIMIT 50 OFFSET 0) page
+     JOIN posts p ON p.id = page.id ORDER BY page.published_at DESC, page.id DESC;
+
+   -- the list's page with q (PostRepository.TARGET_FEED_PAGE)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT p.* FROM (SELECT t.post_id AS id, t.published_at FROM post_targets t
+       WHERE (CAST('%orlen%' AS text) IS NULL
+         OR t.quote_lower LIKE (SELECT lower(CAST('%orlen%' AS text))) ESCAPE '!')
+       AND (CAST(NULL AS text) IS NULL OR t.kind = CAST(NULL AS text))
+       AND (CAST(NULL AS text) IS NULL OR t.direction = CAST(NULL AS text))
+       AND (CAST(NULL AS timestamptz) IS NULL OR t.published_at >= CAST(NULL AS timestamptz))
+       AND (CAST(NULL AS timestamptz) IS NULL OR t.published_at < CAST(NULL AS timestamptz))
+       GROUP BY t.post_id, t.published_at ORDER BY t.published_at DESC, t.post_id DESC
+       LIMIT 50 OFFSET 0) page
+     JOIN posts p ON p.id = page.id ORDER BY page.published_at DESC, page.id DESC;
+
+   -- the list's count with q, both scopes (PostRepository.TARGET_FEED_COUNT)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT count(DISTINCT t.post_id) FROM post_targets t
+     WHERE (CAST('%orlen%' AS text) IS NULL
+       OR t.quote_lower LIKE (SELECT lower(CAST('%orlen%' AS text))) ESCAPE '!')
+     AND (CAST(NULL AS text) IS NULL OR t.kind = CAST(NULL AS text))
+     AND (CAST(NULL AS text) IS NULL OR t.direction = CAST(NULL AS text))
+     AND (CAST(NULL AS timestamptz) IS NULL OR t.published_at >= CAST(NULL AS timestamptz))
+     AND (CAST(NULL AS timestamptz) IS NULL OR t.published_at < CAST(NULL AS timestamptz));
+
+   -- the targets of the catalogue's 30 days (PostRepository.TARGET_STANCES)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT t.post_id, t.quote, t.kind, t.direction FROM post_targets t
+     WHERE t.published_at >= CAST(:'from_ts' AS timestamptz) AND t.published_at < CAST(:'until_ts' AS timestamptz);
+
+   -- the counts of both scopes in those 30 days (PostRepository.PERIOD_COUNTS)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT count(*) FILTER (WHERE p.investment), count(*) FROM posts p
+     WHERE p.stage = 'assessed' AND p.investment IS NOT NULL
+       AND p.published_at >= CAST(:'from_ts' AS timestamptz) AND p.published_at < CAST(:'until_ts' AS timestamptz);
+
+   ROLLBACK;
+   ```
+
+   **`Heap Fetches`.** In the plans of the list's counts and first page (and of `PERIOD_COUNTS`), read the line `Heap Fetches: N` under the node `Index Only Scan using ix_posts_stage_published on posts p`. Compare it with the count of assessed posts from step 3:
+   - **Close to 0:** the visibility map is set, and the counts read the index alone.
+   - **Close to the count of assessed posts:** the map is still the one the migration's `UPDATE` cleared (deploy window), and step 6 applies.
+   - A value in between is normal: the posts changed since the last vacuum.
+5. **The routes' times against the PRD's measure.**
+   - Use the logged-in browser on the public address, with the API awake: not the first request after a sleep, which is outside the measure. Load each three times, and read the last answer's time:
+     - `/posts` (`GET /api/posts`);
+     - `/posts?q=orlen` (`GET /api/posts?q=orlen…`);
+     - `/targets?period=30d` (`GET /api/targets?period=30d`).
+   - Read the times in the browser's network panel or with `playwright-cli`. The browser's time includes the network, so it is an upper bound of the server's. The HTTP log of `szczur-radar-web` in Railway gives the server's side.
+   - **At or under about 1 s per route:** nothing is to be done. Expect much less: the probe's worst route is 292 ms at about 204 000 posts, which is about 650 ms on production with the factor 2.21, and production has far fewer posts now.
+   - **Above:** first look at `Heap Fetches` (step 6). If the time stays above after that, comment on #210 with the numbers and the plans' top nodes, and plan a change of its own. This change rejected a stored target key and ready aggregates, and those come next (the plan's "Performance Considerations"). Nothing to roll back: the screens still work, only slower.
+6. **Optional, at the operator's decision: vacuum `posts`.**
+   - Do this only if step 4's `Heap Fetches` is close to the count of assessed posts and the times of step 5 matter.
+   - Run `VACUUM (ANALYZE) posts;` on its own, outside any transaction (`VACUUM` cannot run inside `BEGIN … ROLLBACK`), under the standing rules. It does not block reads or writes. At this size it takes seconds.
+   - Then repeat the list's counts of step 4: `Heap Fetches` near 0, with a lower `Execution Time`.
+   - Without this step, autovacuum sets the map in its own time; until then the reads are correct, only slower.
+7. **Watch the API's log** (`railway logs -s szczur-radar-api -e production`) after the deploy, and at later starts:
+   - **WARN `Wrote the facts of N assessed post(s) without them …`** is expected only after a deploy during which the old instance assessed posts, and N is the posts of that interrupted run. The same WARN at a start with no deploy before it means something stores `ok` assessments without their facts. That is a bug: open an issue with the count and the times (no post content).
+   - **ERROR `Writing the facts of assessed posts without them failed at start-up; …`** comes with `Szczur Radar POST_FACTS_FAILED` in ntfy (priority 4): the writing ended, most likely because the database was not reachable at start. The posts still without facts are in neither the list nor the catalogue until a later start writes them; the next start retries. The API sleeps when idle; a redeploy starts it at once.
+   - **ERROR `The database refused the facts of N assessed post(s) at start-up: [ids]; …`** comes with `Szczur Radar POST_FACTS_FAILED` in ntfy: those posts have a target that `post_targets` refuses (a constraint, `ck_post_targets_kind` / `ck_post_targets_direction`, or `NOT NULL` of `quote`, `kind` or `direction`; the first refusal's stack trace in the log names it). Only they are missing from the list and the catalogue; every other post got its facts. The query of "Before the merge" shows them too. Fix it in a change of its own, with a new migration or a code fix, never an edit of V17. Then the next start writes their facts. Until that fix ships, the same ERROR and message come at every start of the API, which wakes from sleep several times a day: they are this one problem, not new ones.
+   - **More technical failures on `record`.** The night's summary and the bell show technical errors. In the log, the dispatcher's ERROR `Assessing post … in run … failed; the post is put back without an attempt, technical failure N` has as its cause `IllegalStateException: the facts of post … were not written …` or a database exception from `PostTransitions.record`. That means facts that cannot be written for an `ok` assessment, so the post goes back without an attempt, and goes on hold after repeated failures. Handle it as the ERROR above.
+8. **Record and close.** Comment on issue #210 with:
+   - the merge commit and the deployment IDs;
+   - the results of steps 2 and 3, including the count of assessed posts and the rows of `post_targets`;
+   - the `Execution Time`s and `Heap Fetches` of step 4, before and after step 6 if it ran;
+   - the routes' times of step 5 against about 1 s.
+
+   Give the numbers and the plans' top nodes only: no post content and no session cookie. Close #210 only after this verification.
+
+### Rollback
+
+- **No reverse migration.** The old code runs on V17 (deploy window above): it neither reads nor writes the facts, and its list and catalogue read the assessments as before.
+- **Back to the old image.** Prefer a revert in a PR, which goes through CI, the deploy guard and Wait for CI like any merge. A rollback in Railway's dashboard skips them (section S-14). It is safe for the schema: the old image's `migrate` ignores the applied V17, a migration newer than any it knows (Flyway's default `ignoreMigrationPatterns` `*:future`; the API does not change it).
+  - The revert keeps `V17__post_facts.sql` in the tree, and `post_targets` in `tools/db-backup/tables.sh`, whose entries are never removed. `migrate` refuses an applied migration it cannot find below a later one (section S-27, "Rollback").
+  - It also keeps what guards V17's schema, or CI goes red and Wait for CI holds the rollback:
+    - `MigrationsIT`: the versions up to "17".
+    - `ClosedSetsIT`: the entries of `post_targets.kind` and `post_targets.direction`, with its `StoredEnum.written`.
+    - `pipeline/state/PostColumnsIT`: `investment` among the columns of `posts`.
+    - `post_targets` in the `TRUNCATE` lists of `PipelineRunIT`, `RunWatchdogIT`, `NightSummaryIT` and `PrEnvScenariosIT`, and in step 5 of `tools/db-backup/test.sh` (the foreign key to `posts` refuses a `TRUNCATE` of `posts` without it).
+  - Assessments stored while the old code runs have no facts. When the new code returns, its first start writes them (the WARN of step 7).
+- **The columns and the table stay** (fix-forward). Dropping them is a new migration in a change of its own.
 
 ## Phases
 

@@ -218,7 +218,7 @@
 	<profiles>
 		<!-- Live runs against real APIs with keys from the shell (src/test/java/.../measurement/README.md):
 		     ./mvnw -Pmeasurement test -Dtest=<Class>. Only tests tagged `measurement`; no Spring, and no Docker
-		     except FeedScopeCostProbe (S-52), which starts its own Postgres through Testcontainers. -->
+		     except ReadCostProbe (target-projection), which starts its own Postgres through Testcontainers. -->
 		<profile>
 			<id>measurement</id>
 			<properties>
