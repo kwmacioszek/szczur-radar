@@ -262,8 +262,9 @@ class PostFactsIT {
 		UUID other = seeds.post(PostStage.ASSESSED, 0, PUBLISHED_AT);
 		Assessment otherOk = attempt(other, model("2026-10-12T08:00:00Z"), ContractFixtures.validOutput());
 		// The posts are tried in the order of their ids: the refused one goes first, so a refusal that stopped
-		// the writing (or aborted a transaction around it) would leave the other without facts.
-		boolean oneFirst = one.compareTo(other) < 0;
+		// the writing (or aborted a transaction around it) would leave the other without facts. Postgres orders
+		// uuid by unsigned bytes, which is the order of the lower-case text; UUID.compareTo compares signed longs.
+		boolean oneFirst = one.toString().compareTo(other.toString()) < 0;
 		UUID refused = oneFirst ? one : other;
 		UUID written = oneFirst ? other : one;
 		jdbc.update("UPDATE assessments SET output = jsonb_set(output, '{targets,1,kind}', '\"person\"') WHERE id = ?",

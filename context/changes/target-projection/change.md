@@ -3,7 +3,7 @@ change_id: target-projection
 title: Target projection
 status: impl_reviewed
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 archived_at: null
 ---
 

@@ -469,4 +469,4 @@ Pomiar planistyczny z 2026-12-09 (lokalnie, 1 CPU, 196 tys. ocenionych postów; 
 
 #### Manual
 
-- [ ] 4.7 Właściciel zdecydował, czy przed merge'em sprawdzić dane produkcji zapytaniem tylko do odczytu z runbooka, i zna wynik
+- [x] 4.7 Właściciel zdecydował, czy przed merge'em sprawdzić dane produkcji zapytaniem tylko do odczytu z runbooka, i zna wynik — 2026-12-10 (kontrola powtórzona 11:09 UTC: 0/0/0/0 przy 24 899 postach `assessed`, komentarz w #210)

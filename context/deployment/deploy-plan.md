@@ -3009,9 +3009,11 @@ This step is optional, at the owner's decision. It needs no merge, and it change
 4. **The cost on production's data, read-only.**
    - Use the same psql in a new read-only transaction. The statements are the repository's queries, with the values the API binds written in as literals:
      - the list's counts without a filter (`FEED_COUNTS`: stage `assessed`, no publication bounds);
+     - the list's first page without a filter in the default scope (`FEED_PAGE`: investment posts only, 50 rows from offset 0);
      - the list's page and count with `q` on a common target (`orlen`; `TARGET_FEED_PAGE`, `TARGET_FEED_COUNT`; no kind, direction or bounds; 50 rows from offset 0);
      - the catalogue's 30 days, as the route computes the window (Warsaw days D-30…D-1; `TARGET_STANCES`, `PERIOD_COUNTS`).
    - Run each `EXPLAIN` three times, and take the last `Execution Time` (warm cache).
+   - The literals give Postgres's custom plan. The API's pooled connections may run the generic plan, so these plans show where the time goes, and step 5 measures the real routes.
 
    ```sql
    BEGIN READ ONLY;
@@ -3025,6 +3027,16 @@ This step is optional, at the owner's decision. It needs no merge, and it change
      WHERE p.stage = 'assessed' AND p.investment IS NOT NULL
        AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at >= CAST(NULL AS timestamptz))
        AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at < CAST(NULL AS timestamptz));
+
+   -- the list's first page without a filter (PostRepository.FEED_PAGE)
+   EXPLAIN (ANALYZE, BUFFERS)
+   SELECT p.* FROM (SELECT p.id, p.published_at FROM posts p
+       WHERE p.stage = 'assessed' AND p.investment IS NOT NULL
+       AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at >= CAST(NULL AS timestamptz))
+       AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at < CAST(NULL AS timestamptz))
+       AND (p.investment OR NOT CAST(true AS boolean))
+       ORDER BY p.published_at DESC, p.id DESC LIMIT 50 OFFSET 0) page
+     JOIN posts p ON p.id = page.id ORDER BY page.published_at DESC, page.id DESC;
 
    -- the list's page with q (PostRepository.TARGET_FEED_PAGE)
    EXPLAIN (ANALYZE, BUFFERS)
@@ -3063,7 +3075,7 @@ This step is optional, at the owner's decision. It needs no merge, and it change
    ROLLBACK;
    ```
 
-   **`Heap Fetches`.** In the plan of the list's counts (and of `PERIOD_COUNTS`), read the line `Heap Fetches: N` under the node `Index Only Scan using ix_posts_stage_published on posts p`. Compare it with the count of assessed posts from step 3:
+   **`Heap Fetches`.** In the plans of the list's counts and first page (and of `PERIOD_COUNTS`), read the line `Heap Fetches: N` under the node `Index Only Scan using ix_posts_stage_published on posts p`. Compare it with the count of assessed posts from step 3:
    - **Close to 0:** the visibility map is set, and the counts read the index alone.
    - **Close to the count of assessed posts:** the map is still the one the migration's `UPDATE` cleared (deploy window), and step 6 applies.
    - A value in between is normal: the posts changed since the last vacuum.
@@ -3083,7 +3095,7 @@ This step is optional, at the owner's decision. It needs no merge, and it change
 7. **Watch the API's log** (`railway logs -s szczur-radar-api -e production`) after the deploy, and at later starts:
    - **WARN `Wrote the facts of N assessed post(s) without them …`** is expected only after a deploy during which the old instance assessed posts, and N is the posts of that interrupted run. The same WARN at a start with no deploy before it means something stores `ok` assessments without their facts. That is a bug: open an issue with the count and the times (no post content).
    - **ERROR `Writing the facts of assessed posts without them failed at start-up; …`** comes with `Szczur Radar POST_FACTS_FAILED` in ntfy (priority 4): the writing ended, most likely because the database was not reachable at start. The posts still without facts are in neither the list nor the catalogue until a later start writes them; the next start retries. The API sleeps when idle; a redeploy starts it at once.
-   - **ERROR `The database refused the facts of N assessed post(s) at start-up: [ids]; …`** comes with `Szczur Radar POST_FACTS_FAILED` in ntfy: those posts have a target that `post_targets` refuses (a constraint, `ck_post_targets_kind` / `ck_post_targets_direction`, or `NOT NULL` of `quote`; the first refusal's stack trace in the log names it). Only they are missing from the list and the catalogue; every other post got its facts. The query of "Before the merge" shows them too. Fix it in a change of its own, with a new migration or a code fix, never an edit of V17. Then the next start writes their facts.
+   - **ERROR `The database refused the facts of N assessed post(s) at start-up: [ids]; …`** comes with `Szczur Radar POST_FACTS_FAILED` in ntfy: those posts have a target that `post_targets` refuses (a constraint, `ck_post_targets_kind` / `ck_post_targets_direction`, or `NOT NULL` of `quote`, `kind` or `direction`; the first refusal's stack trace in the log names it). Only they are missing from the list and the catalogue; every other post got its facts. The query of "Before the merge" shows them too. Fix it in a change of its own, with a new migration or a code fix, never an edit of V17. Then the next start writes their facts. Until that fix ships, the same ERROR and message come at every start of the API, which wakes from sleep several times a day: they are this one problem, not new ones.
    - **More technical failures on `record`.** The night's summary and the bell show technical errors. In the log, the dispatcher's ERROR `Assessing post … in run … failed; the post is put back without an attempt, technical failure N` has as its cause `IllegalStateException: the facts of post … were not written …` or a database exception from `PostTransitions.record`. That means facts that cannot be written for an `ok` assessment, so the post goes back without an attempt, and goes on hold after repeated failures. Handle it as the ERROR above.
 8. **Record and close.** Comment on issue #210 with:
    - the merge commit and the deployment IDs;
@@ -3096,8 +3108,13 @@ This step is optional, at the owner's decision. It needs no merge, and it change
 ### Rollback
 
 - **No reverse migration.** The old code runs on V17 (deploy window above): it neither reads nor writes the facts, and its list and catalogue read the assessments as before.
-- **Back to the old image.** Prefer a revert in a PR, which goes through CI, the deploy guard and Wait for CI like any merge. A rollback in Railway's dashboard skips them (section S-14).
+- **Back to the old image.** Prefer a revert in a PR, which goes through CI, the deploy guard and Wait for CI like any merge. A rollback in Railway's dashboard skips them (section S-14). It is safe for the schema: the old image's `migrate` ignores the applied V17, a migration newer than any it knows (Flyway's default `ignoreMigrationPatterns` `*:future`; the API does not change it).
   - The revert keeps `V17__post_facts.sql` in the tree, and `post_targets` in `tools/db-backup/tables.sh`, whose entries are never removed. `migrate` refuses an applied migration it cannot find below a later one (section S-27, "Rollback").
+  - It also keeps what guards V17's schema, or CI goes red and Wait for CI holds the rollback:
+    - `MigrationsIT`: the versions up to "17".
+    - `ClosedSetsIT`: the entries of `post_targets.kind` and `post_targets.direction`, with its `StoredEnum.written`.
+    - `pipeline/state/PostColumnsIT`: `investment` among the columns of `posts`.
+    - `post_targets` in the `TRUNCATE` lists of `PipelineRunIT`, `RunWatchdogIT`, `NightSummaryIT` and `PrEnvScenariosIT`, and in step 5 of `tools/db-backup/test.sh` (the foreign key to `posts` refuses a `TRUNCATE` of `posts` without it).
   - Assessments stored while the old code runs have no facts. When the new code returns, its first start writes them (the WARN of step 7).
 - **The columns and the table stay** (fix-forward). Dropping them is a new migration in a change of its own.
 

@@ -555,7 +555,7 @@ Wszystkie daty i godziny są w czasie warszawskim (`Europe/Warsaw`), jak dziś w
 
 ## Kontrakt dla testów E2E
 
-Każdy wycinek S-47–S-59 kończy się testem E2E swoich przepływów (NFR `prd.md:328`, zasady w `REPOSITORY_GUIDELINES.md`: lokatory po roli, etykiecie i tekście w obrębie `banner`, `main` albo nazwanego regionu; bez selektorów CSS). Ta sekcja mówi, po czym test znajduje elementy i co ma przeklikać. Nazwy są takie jak w prototypach; zmiana nazwy w kodzie to zmiana tego dokumentu.
+Każdy wycinek S-47–S-59 kończy się testem E2E swoich przepływów (NFR o testach E2E, zasady w `REPOSITORY_GUIDELINES.md`: lokatory po roli, etykiecie i tekście w obrębie `banner`, `main` albo nazwanego regionu; bez selektorów CSS). Ta sekcja mówi, po czym test znajduje elementy i co ma przeklikać. Nazwy są takie jak w prototypach; zmiana nazwy w kodzie to zmiana tego dokumentu.
 
 ### Powłoka (każdy ekran po zalogowaniu)
 

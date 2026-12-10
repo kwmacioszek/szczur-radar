@@ -42,7 +42,8 @@ import pl.szczurradar.api.posts.PostFacts;
  * the sleeping API — would be interrupted a moment after it was queued. Spring Boot opens the web
  * server's connector when the context's lifecycle starts, after every singleton is instantiated; this
  * runs in {@link #afterSingletonsInstantiated()}, before that (a test checks the order). An
- * unreachable database therefore delays the opening of the port by the connection timeout.
+ * unreachable database therefore delays the opening of the port by the connection timeout twice: the
+ * recovery of runs and then the writing of the missing facts each try it.
  *
  * <p>Only in the server (a web application): operator commands such as the pre-deploy {@code migrate}
  * start the same context without a web server, and must neither interrupt the run an older instance is
