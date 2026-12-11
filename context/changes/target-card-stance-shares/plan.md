@@ -632,19 +632,19 @@ Trasa karty czyta ten sam strumień okresu co katalog (`post_targets` po `publis
 
 #### Automated
 
-- [x] 4.1 Testy SPA: `npm test` (router, `scroll`, `TargetsView`, `TargetPanel`, `TargetPanelBar`, `ProportionBar`, `StanceText`, `styleContract`)
-- [x] 4.2 Typy i build: `npm run build`
-- [x] 4.3 Zgodność z projektem: `design-check.mjs app` zielony
-- [x] 4.4 Celowe złamanie: usunięcie `target` z `withinOneScreen` czerwieni przypadki karty w `NotificationBell.test.ts` i `AppShell.test.ts`; cofnięte
+- [x] 4.1 Testy SPA: `npm test` (router, `scroll`, `TargetsView`, `TargetPanel`, `TargetPanelBar`, `ProportionBar`, `StanceText`, `styleContract`) — 240dd946
+- [x] 4.2 Typy i build: `npm run build` — 240dd946
+- [x] 4.3 Zgodność z projektem: `design-check.mjs app` zielony — 240dd946
+- [x] 4.4 Celowe złamanie: usunięcie `target` z `withinOneScreen` czerwieni przypadki karty w `NotificationBell.test.ts` i `AppShell.test.ts`; cofnięte — 240dd946
 
 ### Phase 5: E2E, wzorce i projekt
 
 #### Automated
 
-- [ ] 5.1 E2E: `npm run e2e` (w tym `target.spec.ts` i zmieniony `targets.spec.ts`)
-- [ ] 5.2 Wzorce: `npm run visual:docker` zielone po aktualizacji tylko `view-target`, „Panel boczny” i „Pasek proporcji”
-- [ ] 5.3 Projekt: `design-check pages`, `inventory`, `doc --stage 4` i `app` zielone
-- [ ] 5.4 Pełne bramki: `./mvnw -B verify`, `npm test && npm run build`
+- [x] 5.1 E2E: `npm run e2e` (w tym `target.spec.ts` i zmieniony `targets.spec.ts`)
+- [x] 5.2 Wzorce: `npm run visual:docker` zielone po aktualizacji tylko `view-target`, „Panel boczny” i „Pasek proporcji”
+- [x] 5.3 Projekt: `design-check pages`, `inventory`, `doc --stage 4` i `app` zielone
+- [x] 5.4 Pełne bramki: `./mvnw -B verify`, `npm test && npm run build`
 - [ ] 5.5 CI na PR zielone: `gh pr checks <PR> --watch`
 - [ ] 5.6 PR env: start API bez ERROR
 - [ ] 5.7 PR env: agent z jednorazowym kontem admina przechodzi kartę w `playwright-cli`; zrzuty obok `target-*.png` w opisie PR

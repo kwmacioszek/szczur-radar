@@ -27,8 +27,9 @@ import pl.szczurradar.api.text.Whitespace;
 
 /**
  * The one place of the catalogue's rules (FR-037, FR-038): targets grouped by their anchor text, with the posts and
- * the stances of each, in plain Java, without Spring or a database. The catalogue of targets (S-57) pages its rows;
- * a target's card (S-58) and the day's overview (S-59) take the same tally of another window or key.
+ * the stances of each, in plain Java, without Spring or a database. The catalogue of targets (S-57) pages its rows,
+ * a target's card (S-58) takes one key of the same stream of a period, and the day's overview (S-59) is to take the
+ * same tally of one day.
  *
  * <ul>
  *   <li><b>Key:</b> the anchor text normalized as FR-011a compares anchors ({@link AnchorText#normalize}: without
@@ -46,7 +47,10 @@ import pl.szczurradar.api.text.Whitespace;
  *
  * <p>Fed one target at a time ({@link #add}), so a stream of targets is grouped without being held. Not
  * thread-safe: one tally per request. A target's card takes one key of a stream ({@link #card}): the same rules for
- * its row, and its posts with their stances ({@link #stances}).
+ * its row, so the card's numbers are the catalogue's row, and its newest posts with their stances ({@link #stances}).
+ * Whether a stance is hedged is not in the facts: the caller reads it from the latest {@code ok} assessments of the
+ * posts it shows ({@code TargetCatalog.card}, at most 20) and gives it by the target's {@code ordinal}; the row's
+ * buckets never depend on it.
  */
 public final class TargetTally {
 

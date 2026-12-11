@@ -317,6 +317,27 @@ export const VIEWS: readonly View[] = [
     },
   },
   {
+    name: 'view-target',
+    risk: 'karta celu nad katalogiem nie zmienia wyglądu i nie łamie dostępności',
+    path: '/targets/orlen?period=30d',
+    modes: { AUTH: 'user' },
+    // The card of Orlen (e2e/target.spec.ts): the panel over the catalogue with the row selected. The catalogue under it
+    // is loaded too, so the bar has the target's place in it ("7 z 11"), and the panel has the focus on its name.
+    ready: async (page) => {
+      const dialog = page.getByRole('dialog', { name: 'Orlen', exact: true })
+      await expect(dialog.getByRole('heading', { level: 2, name: 'Orlen', exact: true })).toBeFocused()
+      await expect(dialog.getByRole('img', { name: 'Stanowiska wobec Orlen: 24 wzrostowe, 0 spadkowych, 0 pozostałych', exact: true }))
+        .toBeVisible()
+      await expect(dialog.getByText(`Cel 7 z ${TARGETS_30D}`, { exact: true })).toBeVisible()
+      await expect(dialog.getByText('Pokazano 20 z 24', { exact: true })).toBeVisible()
+      const main = page.getByRole('main')
+      await expect(targetLinks(main)).toHaveCount(TARGETS_30D)
+      await expect(targetLinks(main).filter({ hasText: 'Orlen' })).toHaveAttribute('aria-current', 'true')
+      await freshnessLoaded(page)
+    },
+    viewportOnly: true,
+  },
+  {
     name: 'view-targets-empty',
     risk: 'pusty katalog celów domyślnego okresu nie zmienia wyglądu i nie łamie dostępności',
     path: '/targets',
