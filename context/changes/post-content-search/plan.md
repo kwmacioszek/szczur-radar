@@ -560,21 +560,21 @@ Dokumentacja opisuje wyszukiwanie, agent sprawdza PR env, a właściciel ocenia 
 
 #### Automated
 
-- [x] 4.1 Testy jednostkowe przechodzą, w tym `FeedFilter.test.ts`, `FilterChips.test.ts`, `SearchField.test.ts` i `styleContract.test.ts`: `cd szczur-radar-web && npm test`
-- [x] 4.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [x] 4.3 Testy E2E przechodzą, w tym nowe przepływy wyszukiwania: `cd szczur-radar-web && npm run e2e`
-- [x] 4.4 Każdy nowy test E2E jest czerwony na swoim złamaniu (`evidence/e2e-breaks.md`)
-- [x] 4.5 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker`
-- [x] 4.6 Kontrole projektu przechodzą: `node tools/design-check/design-check.mjs app && node tools/design-check/design-check.mjs pages && node tools/design-check/design-check.mjs doc --stage 4`
+- [x] 4.1 Testy jednostkowe przechodzą, w tym `FeedFilter.test.ts`, `FilterChips.test.ts`, `SearchField.test.ts` i `styleContract.test.ts`: `cd szczur-radar-web && npm test` — 95aafda2
+- [x] 4.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build` — 95aafda2
+- [x] 4.3 Testy E2E przechodzą, w tym nowe przepływy wyszukiwania: `cd szczur-radar-web && npm run e2e` — 95aafda2
+- [x] 4.4 Każdy nowy test E2E jest czerwony na swoim złamaniu (`evidence/e2e-breaks.md`) — 95aafda2
+- [x] 4.5 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker` — 95aafda2
+- [x] 4.6 Kontrole projektu przechodzą: `node tools/design-check/design-check.mjs app && node tools/design-check/design-check.mjs pages && node tools/design-check/design-check.mjs doc --stage 4` — 95aafda2
 
 ### Phase 5: Domknięcie i weryfikacja
 
 #### Automated
 
-- [ ] 5.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify`
-- [ ] 5.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker`
+- [x] 5.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify`
+- [x] 5.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker`
 - [ ] 5.3 CI na PR jest zielone, w tym `db-backup-test`, `web-e2e` (krok wizualny), `mutation` i `api-container-smoke`: `gh pr checks`
-- [ ] 5.4 W PR env wyszukiwanie działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`)
+- [x] 5.4 W PR env wyszukiwanie działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`)
 
 #### Manual
 
