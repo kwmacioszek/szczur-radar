@@ -1,7 +1,7 @@
 ---
 change_id: target-card-stance-shares
 title: Karta celu z proporcjami stanowisk
-status: implementing
+status: implemented
 created: 2026-12-10
 updated: 2026-12-11
 archived_at: null
