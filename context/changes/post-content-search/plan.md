@@ -535,18 +535,18 @@ Dokumentacja opisuje wyszukiwanie, agent sprawdza PR env, a właściciel ocenia 
 
 #### Automated
 
-- [x] 1.1 Backend przechodzi w całości, w tym `PostsApiIT`, `PostRepositoryIT`, `PrEnvScenariosIT`, `JpaSchemaIT`, `ContractRoutesIT` i `SpaRulesTest`: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 1.2 Testy mutacyjne rdzenia, z `posts/PostFilter` w profilu `mutation`, przechodzą bez nowych wpisów w `AcceptedMutants`: `cd szczur-radar-api && ./mvnw -B -Pmutation test`
-- [x] 1.3 Kopia zapasowa z migracją V18 tworzy się i odtwarza: `tools/db-backup/test.sh`
-- [x] 1.4 Testy składania znaków i wyboru słowa do indeksu są czerwone na swoich złamaniach: mapa bez wielkich liter i wybór słowa po samej długości (`evidence/breaks.md`)
+- [x] 1.1 Backend przechodzi w całości, w tym `PostsApiIT`, `PostRepositoryIT`, `PrEnvScenariosIT`, `JpaSchemaIT`, `ContractRoutesIT` i `SpaRulesTest`: `cd szczur-radar-api && ./mvnw -B verify` — 297678e4
+- [x] 1.2 Testy mutacyjne rdzenia, z `posts/PostFilter` w profilu `mutation`, przechodzą bez nowych wpisów w `AcceptedMutants`: `cd szczur-radar-api && ./mvnw -B -Pmutation test` — 297678e4
+- [x] 1.3 Kopia zapasowa z migracją V18 tworzy się i odtwarza: `tools/db-backup/test.sh` — 297678e4
+- [x] 1.4 Testy składania znaków i wyboru słowa do indeksu są czerwone na swoich złamaniach: mapa bez wielkich liter i wybór słowa po samej długości (`evidence/breaks.md`) — 297678e4
 
 ### Phase 2: Sonda kosztu
 
 #### Automated
 
-- [ ] 2.1 Sonda przechodzi z bramką i zapisuje raport: `cd szczur-radar-api && ./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450 -Dcost.out=../context/changes/post-content-search/evidence/read-cost-search.md`
-- [ ] 2.2 Raport ma każdą trasę wyszukiwania z punktu 2, a trasy `ai`, `na` i `s&p` są oznaczone „bez bramki”: `grep` w `evidence/read-cost-search.md`
-- [ ] 2.3 Testy jednostkowe nadal przechodzą bez Dockera i bez profilu: `cd szczur-radar-api && ./mvnw -B test`
+- [x] 2.1 Sonda przechodzi z bramką i zapisuje raport: `cd szczur-radar-api && ./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450 -Dcost.out=../context/changes/post-content-search/evidence/read-cost-search.md`
+- [x] 2.2 Raport ma każdą trasę wyszukiwania z punktu 2, a trasy `ai`, `na` i `s&p` są oznaczone „bez bramki”: `grep` w `evidence/read-cost-search.md`
+- [x] 2.3 Testy jednostkowe nadal przechodzą bez Dockera i bez profilu: `cd szczur-radar-api && ./mvnw -B test`
 
 ### Phase 3: Model filtra w SPA i atrapa
 
