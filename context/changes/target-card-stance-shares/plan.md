@@ -603,22 +603,22 @@ Trasa karty czyta ten sam strumień okresu co katalog (`post_targets` po `publis
 
 #### Automated
 
-- [x] 1.1 Testy jednostkowe SPA przechodzą: `cd szczur-radar-web && npm test`
-- [x] 1.2 Typy i build: `cd szczur-radar-web && npm run build`
-- [x] 1.3 `ScopeSwitch.vue` nie ma reguł pigułki, a skan literałów w `src/styleContract.test.ts` jest zielony
-- [ ] 1.4 Wzorce F-06 bez zmian: `npm run visual:docker` zielone bez aktualizacji
-- [x] 1.5 E2E bez zmian: `npm run e2e`
+- [x] 1.1 Testy jednostkowe SPA przechodzą: `cd szczur-radar-web && npm test` — 51315d8
+- [x] 1.2 Typy i build: `cd szczur-radar-web && npm run build` — 51315d8
+- [x] 1.3 `ScopeSwitch.vue` nie ma reguł pigułki, a skan literałów w `src/styleContract.test.ts` jest zielony — 51315d8
+- [x] 1.4 Wzorce F-06 bez zmian: `npm run visual:docker` zielone bez aktualizacji — 51315d8
+- [x] 1.5 E2E bez zmian: `npm run e2e` — 51315d8
 
 ### Phase 2: Trasa karty w API
 
 #### Automated
 
-- [ ] 2.1 Testy API i kontraktu: `TargetCardApiIT`, `TargetsApiIT`, `ContractRoutesIT`, `AuthorizationCompletenessIT`, `AdminRoleIT`, `TargetTallyTest`, `ContractVariantsTest`, `SpaRulesTest`
-- [ ] 2.2 Pełna bramka: `./mvnw -B verify`
-- [ ] 2.3 Mutacje rdzenia: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally`
-- [ ] 2.4 Kształty SPA: `npm test -- src/contract`
-- [ ] 2.5 Koszt: `ReadCostProbe` z progiem 450 ms zielony; raport z trasami karty w `evidence/read-cost-card.md`
-- [ ] 2.6 Celowe złamanie: zmiana `Stance.merge` czerwieni `TargetTallyTest` i `TargetCardApiIT`; cofnięte
+- [x] 2.1 Testy API i kontraktu: `TargetCardApiIT`, `TargetsApiIT`, `ContractRoutesIT`, `AuthorizationCompletenessIT`, `AdminRoleIT`, `TargetTallyTest`, `ContractVariantsTest`, `SpaRulesTest`
+- [x] 2.2 Pełna bramka: `./mvnw -B verify`
+- [x] 2.3 Mutacje rdzenia: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally`
+- [x] 2.4 Kształty SPA: `npm test -- src/contract`
+- [x] 2.5 Koszt: `ReadCostProbe` z progiem 450 ms zielony; raport z trasami karty w `evidence/read-cost-card.md`
+- [x] 2.6 Celowe złamanie: zmiana `Stance.merge` czerwieni `TargetTallyTest` i `TargetCardApiIT`; cofnięte
 
 ### Phase 3: Dane karty w SPA i atrapie
 

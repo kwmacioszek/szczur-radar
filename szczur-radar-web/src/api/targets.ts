@@ -1,6 +1,7 @@
-// /api/targets — the contract of szczur-radar-api posts/api/TargetController (the catalogue of targets, S-57).
+// /api/targets and /api/targets/card — the contract of szczur-radar-api posts/api/TargetController (the catalogue of
+// targets, S-57, and a target's card, S-58).
 import { apiFetch } from './client'
-import type { Page, PostScope, ScopeCounts, TargetKind } from './posts'
+import type { Direction, ItemType, Page, PostScope, ScopeCounts, TargetKind } from './posts'
 
 /**
  * The period of the catalogue — posts/TargetPeriod: whole Warsaw days ending yesterday, both included: `yesterday`
@@ -62,4 +63,49 @@ export function fetchTargets(
   params.set('page', String(page))
   params.set('size', String(size))
   return apiFetch<TargetPage>(`/api/targets?${params}`)
+}
+
+/** An author's stance on a card's target: the direction, and whether it is hedged ("(ostrożnie)"). */
+export interface StatementStance {
+  direction: Direction
+  hedged: boolean
+}
+
+/**
+ * A post naming a card's target: where and when it was published, its title and author (`null` when it has none),
+ * and the author's different stances on the target, in the order of the assessment's targets.
+ */
+export interface TargetStatement {
+  postId: string
+  /** The source the post came from: `wykop` or `reddit`. */
+  source: string
+  /** The source's channel in the source's own spelling, without a prefix: `gielda`, `ValueInvesting`. */
+  channel: string
+  itemType: ItemType
+  publishedAt: string
+  title: string | null
+  author: string | null
+  stances: StatementStance[]
+}
+
+/**
+ * A target's card: one key of the catalogue in a period and scope — its name and kind (`kind` `null` and `name` the key
+ * when no post of the period names it), its posts in three stances (`posts = bullish + bearish + other`), the posts
+ * naming it in each scope (equal in both) and its newest posts, at most 20, newest first.
+ */
+export interface TargetCard {
+  key: string
+  name: string
+  kind: TargetKind | null
+  period: TargetPeriod
+  from: string
+  to: string
+  scope: PostScope
+  scopeCounts: ScopeCounts
+  posts: number
+  bullish: number
+  bearish: number
+  /** The posts with any other stance on it, or with targets of it in different stances. */
+  other: number
+  statements: TargetStatement[]
 }

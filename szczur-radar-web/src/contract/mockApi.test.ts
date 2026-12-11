@@ -61,7 +61,10 @@ const contract: Record<string, unknown> = Object.fromEntries(
 )
 
 /** Contract files without a route in ROUTES, each with the reason. A phase that gives the file a route removes it. */
-const NOT_COVERED: Record<string, string> = {}
+const NOT_COVERED: Record<string, string> = {
+  'target-card.json': 'trasa atrapy w fazie 3 (target-card-stance-shares)',
+  'target-card-empty.json': 'trasa atrapy w fazie 3 (target-card-stance-shares)',
+}
 
 const RUN_ENUMS: Record<string, ValueSet> = {
   '$.kind': 'runKind',

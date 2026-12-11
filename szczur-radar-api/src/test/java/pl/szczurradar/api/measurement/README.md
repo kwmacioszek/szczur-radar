@@ -195,9 +195,10 @@ Cost: about 7 requests per day (~6 pages of entries, 1 of links) and one `auth`,
 and the conclusion (does the search return deleted elements, and in what shape; how often the paging
 is inconsistent) go into `context/changes/wykop-ingest-completeness/change.md` (`## Notes`).
 
-## Read cost (`ReadCostProbe`, target-projection)
+## Read cost (`ReadCostProbe`, target-projection, S-58)
 
-Measures the routes of the feed (`GET /api/posts`) and the catalogue of targets (`GET /api/targets`) on synthetic
+Measures the routes of the feed (`GET /api/posts`), the catalogue of targets (`GET /api/targets`) and a target's
+card (`GET /api/targets/card`, S-58) on synthetic
 data shaped as production's, no key and no model calls; it replaces S-52's and S-57's `FeedScopeCostProbe`, whose
 data (270 posts a day, 401 target keys) and literal values measured another plan than the application's. It starts a
 Postgres 18 through Testcontainers (Docker, like the `*IT`) limited to 1 CPU and without autovacuum, migrates it with
@@ -212,13 +213,18 @@ read from `db/migration/V17__post_facts.sql`, which write the facts the routes r
 `post_targets`). Then `VACUUM ANALYZE` and a change of the newest fifth of the posts (the worst state of the
 visibility map).
 
-Each route sends the repository's own SQL (`PostRepository` constants, with the values `findAssessedPage`,
-`findTargetStances` and `countPublishedIn` bind) as parameters of a statement prepared on the server, on a connection
+Each route sends the repositories' own SQL (`PostRepository` and `AssessmentRepository` constants, with the values
+`findAssessedPage`, `findTargetStances`, `countPublishedIn`, `findCardPosts` and `findLatestOk` bind) as parameters of a statement prepared on the server, on a connection
 with `plan_cache_mode = force_custom_plan` and on one with `force_generic_plan` (the pool's connections reach the
 generic plan), 3 warm-up runs and 10 measured ones each. A feed route is its page and its counts; a catalogue route is
 `TargetCatalog.page` without HTTP and JSON (the targets streamed into `TargetTally`, its first page and the period's
-counts). The report (markdown: the Postgres version, the CPU limit, the rows, the window's shape, then the median and
-the maximum of each route in both modes, next to its worse median before the reads changed) goes to the standard
+counts); a card route is `TargetCatalog.card` without HTTP and JSON, in one `REPEATABLE READ` transaction (the same
+stream into `TargetTally.card` — the most frequent name in 30 days, the rare one in 7 —, then `CARD_POSTS` and
+`LATEST_WITH_STATUS` for the 20 newest posts, the assessments' output read for "(ostrożnie)" by
+`TargetCatalog.hedgedAt`). The report (markdown: the Postgres version, the CPU limit, the rows, the window's shape,
+then the median and the maximum of each route in both modes, next to its worse median before the reads changed and
+after they changed to the facts — `read-cost-after.md` of target-projection, "—" for the card's routes, measured
+first in S-58) goes to the standard
 output and, with `-Dcost.out=<path>`, to that file; `-Dcost.threshold=<ms>` fails the run for every route whose worse
 median is above it, and names them. The threshold has no default: it is the measure (about 1 s of server time a route
 on production) divided by the factor production/probe, which the report before the change measured on the two
