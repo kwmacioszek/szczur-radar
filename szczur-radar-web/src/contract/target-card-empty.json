@@ -1,0 +1,18 @@
+{
+  "key": "kghm",
+  "name": "kghm",
+  "kind": null,
+  "period": "7d",
+  "from": "2026-10-13",
+  "to": "2026-10-19",
+  "scope": "investment",
+  "scopeCounts": {
+    "investment": 0,
+    "all": 0
+  },
+  "posts": 0,
+  "bullish": 0,
+  "bearish": 0,
+  "other": 0,
+  "statements": []
+}

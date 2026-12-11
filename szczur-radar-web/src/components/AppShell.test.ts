@@ -22,6 +22,7 @@ vi.mock('../views/PostPanel.vue', () => ({ default: page }))
 vi.mock('../views/admin/AdminPanelView.vue', () => ({ default: page }))
 vi.mock('../views/RunDetailView.vue', () => ({ default: page }))
 vi.mock('../views/TargetsView.vue', () => ({ default: page }))
+vi.mock('../views/TargetPanel.vue', () => ({ default: page }))
 vi.mock('../views/LoginView.vue', () => ({ default: page }))
 
 const MINUTE = 60 * 1000
@@ -261,6 +262,25 @@ describe('AppShell', () => {
 
       // Leaving the catalogue is a page change.
       await router.push('/posts')
+      await flushPromises()
+      expect(fetchFreshness).toHaveBeenCalledTimes(2)
+    })
+
+    it("does not read it again when a target's card opens, steps, changes its keys or closes, even a minute later", async () => {
+      const { router } = await mountShell('user', '/targets?period=30d')
+      vi.setSystemTime(START.getTime() + MINUTE)
+
+      await router.push('/targets/orlen?period=30d')
+      await router.replace('/targets/pge?period=30d')
+      await router.replace('/targets/pge?period=30d&page=1')
+      await router.push('/targets/pge?period=30d&page=1&scope=all')
+      await router.replace('/targets?period=30d&page=1&scope=all')
+      await flushPromises()
+      expect(fetchFreshness).toHaveBeenCalledTimes(1)
+
+      // Leaving the card for a post is a page change.
+      await router.push('/targets/pge?period=30d')
+      await router.push('/posts/p1?q=pge')
       await flushPromises()
       expect(fetchFreshness).toHaveBeenCalledTimes(2)
     })

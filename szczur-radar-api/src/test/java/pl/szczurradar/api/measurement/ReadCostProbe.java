@@ -24,19 +24,29 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Properties;
 import java.util.Set;
+import java.util.Spliterator;
+import java.util.Spliterators;
 import java.util.SplittableRandom;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Tag;
@@ -77,21 +87,24 @@ import pl.szczurradar.api.llm.Provider;
 import pl.szczurradar.api.llm.ServiceTier;
 import pl.szczurradar.api.persistence.Sha256;
 import pl.szczurradar.api.pipeline.PipelineRunService;
+import pl.szczurradar.api.posts.AssessmentRepository;
 import pl.szczurradar.api.posts.PostFilter;
 import pl.szczurradar.api.posts.PostRepository;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.posts.ScopeCounts;
+import pl.szczurradar.api.posts.TargetCatalog;
 import pl.szczurradar.api.posts.TargetOrder;
 import pl.szczurradar.api.posts.TargetPeriod;
 import pl.szczurradar.api.posts.TargetStance;
 import pl.szczurradar.api.posts.TargetTally;
 import pl.szczurradar.api.sources.Source;
+import pl.szczurradar.api.text.AnchorText;
 import pl.szczurradar.api.user.SystemAccount;
 
 /**
- * The cost of the reads of the feed ({@code GET /api/posts}) and the catalogue of targets ({@code GET /api/targets})
- * on data shaped as production's at about 200 000 posts (target-projection, plan phase 1 §1), and the gate of the
+ * The cost of the reads of the feed ({@code GET /api/posts}), the catalogue of targets ({@code GET /api/targets}) and
+ * a target's card ({@code GET /api/targets/card}, S-58) on data shaped as production's at about 200 000 posts (target-projection, plan phase 1 §1), and the gate of the
  * measure (phase 3): {@code -Dcost.threshold=<ms>} fails every route whose worse median is above it. The threshold is
  * the measure — about 1 s of server time a route on production — divided by the factor production/probe measured
  * before the reads changed ({@code context/changes/target-projection/evidence/read-cost-before.md}: 2.21, so 450 ms
@@ -117,12 +130,15 @@ import pl.szczurradar.api.user.SystemAccount;
  *       {@code findTargetStances} and {@code countPublishedIn} bind, as parameters of a statement prepared on the
  *       server (each occurrence of a named parameter its own, as Hibernate sends it). A route of the feed is its page
  *       and its counts; one of the catalogue is {@code TargetCatalog.page} without HTTP and JSON: the targets streamed
- *       into a {@link TargetTally}, its first page and the counts of the period. Each route runs on a connection with
+ *       into a {@link TargetTally}, its first page and the counts of the period; one of a card is {@code TargetCatalog.card}
+ *       without HTTP and JSON: the same stream into {@link TargetTally#card}, then the shown posts and their latest
+ *       {@code ok} assessments by their ids. Each route runs on a connection with
  *       {@code plan_cache_mode = force_custom_plan} and on one with {@code force_generic_plan} (the plan the pool's
  *       connections reach), {@value #WARM_UP} warm-up runs and {@value #RUNS} measured ones in each; the time is the
  *       client's, from sending the first statement to reading the last row.</li>
  *   <li><b>Report</b> (markdown): to {@code cost.out} when given, and always to the standard output; next to each
- *       route its worse median before the reads changed ({@link #BEFORE_MS}).</li>
+ *       route its worse median before the reads changed ({@link #BEFORE_MS}) and after they changed to the facts
+ *       ({@link #AFTER_PROJECTION_MS}); "—" for a route measured only later.</li>
  * </ul>
  */
 @Tag("measurement")
@@ -193,6 +209,12 @@ class ReadCostProbe {
 
 	private static final Pattern NAMED = Pattern.compile("(?<![:\\w]):([a-zA-Z]\\w*)");
 
+	/** The route of a target's card of the most frequent name (rank 1) in 30 days. */
+	private static final String FREQUENT_CARD = "Karta celu, 30 dni, częsty cel";
+
+	/** The route of a target's card of the rare name (rank {@value #RARE_RANK}) in 7 days. */
+	private static final String RARE_CARD = "Karta celu, 7 dni, rzadki cel";
+
 	/**
 	 * The migration whose backfill writes the facts of the assessments ({@code posts.investment},
 	 * {@code post_targets}).
@@ -202,16 +224,42 @@ class ReadCostProbe {
 	/**
 	 * The worse median of each route before the reads changed (the feed and the catalogue on the latest {@code ok}
 	 * assessment's JSON, commit {@code 1d5a48e}), copied from the report "before",
-	 * {@code context/changes/target-projection/evidence/read-cost-before.md} (2026-12-09); the routes keep their names.
+	 * {@code context/changes/target-projection/evidence/read-cost-before.md} (2026-12-09); the routes keep their names,
+	 * and a route measured only later (a target's card, S-58) has none.
 	 */
-	private static final Map<String, Double> BEFORE_MS = Map.ofEntries(
-			Map.entry("Lista, Inwestycyjne, bez filtra", 892.5), Map.entry("Lista, Wszystkie, bez filtra", 895.0),
-			Map.entry("Lista, rzadkie `q`", 1220.0), Map.entry("Lista, `q` bez trafień", 2507.4),
-			Map.entry("Lista, szerokie `q`", 1236.3), Map.entry("Lista, rodzaj i kierunek", 1159.2),
-			Map.entry("Lista, rzadkie `q` i tydzień dat", 64.5),
-			Map.entry("Lista, daleka strona bez filtra (strona 2000)", 1503.9),
-			Map.entry("Lista, daleka strona z rzadkim `q` (strona 40)", 1710.8), Map.entry("Katalog, 30 dni", 278.0),
-			Map.entry("Katalog, 7 dni", 57.2), Map.entry("Katalog, 30 dni, szerokie `q`, kolejność po nazwie", 197.2));
+	private static final Map<String, OptionalDouble> BEFORE_MS = Map.ofEntries(
+			Map.entry("Lista, Inwestycyjne, bez filtra", OptionalDouble.of(892.5)),
+			Map.entry("Lista, Wszystkie, bez filtra", OptionalDouble.of(895.0)),
+			Map.entry("Lista, rzadkie `q`", OptionalDouble.of(1220.0)),
+			Map.entry("Lista, `q` bez trafień", OptionalDouble.of(2507.4)),
+			Map.entry("Lista, szerokie `q`", OptionalDouble.of(1236.3)),
+			Map.entry("Lista, rodzaj i kierunek", OptionalDouble.of(1159.2)),
+			Map.entry("Lista, rzadkie `q` i tydzień dat", OptionalDouble.of(64.5)),
+			Map.entry("Lista, daleka strona bez filtra (strona 2000)", OptionalDouble.of(1503.9)),
+			Map.entry("Lista, daleka strona z rzadkim `q` (strona 40)", OptionalDouble.of(1710.8)),
+			Map.entry("Katalog, 30 dni", OptionalDouble.of(278.0)), Map.entry("Katalog, 7 dni", OptionalDouble.of(57.2)),
+			Map.entry("Katalog, 30 dni, szerokie `q`, kolejność po nazwie", OptionalDouble.of(197.2)),
+			Map.entry(FREQUENT_CARD, OptionalDouble.empty()), Map.entry(RARE_CARD, OptionalDouble.empty()));
+
+	/**
+	 * The worse median of each route after the reads changed to the facts (target-projection, commit
+	 * {@code 442bfb5}), copied from {@code context/archive/2026-12-09-target-projection/evidence/read-cost-after.md}:
+	 * the catalogue's routes read two more columns of {@code TARGET_STANCES} since S-58, and the report shows by how
+	 * much they moved. A target's card has none.
+	 */
+	private static final Map<String, OptionalDouble> AFTER_PROJECTION_MS = Map.ofEntries(
+			Map.entry("Lista, Inwestycyjne, bez filtra", OptionalDouble.of(203.4)),
+			Map.entry("Lista, Wszystkie, bez filtra", OptionalDouble.of(206.1)),
+			Map.entry("Lista, rzadkie `q`", OptionalDouble.of(123.2)),
+			Map.entry("Lista, `q` bez trafień", OptionalDouble.of(115.4)),
+			Map.entry("Lista, szerokie `q`", OptionalDouble.of(121.9)),
+			Map.entry("Lista, rodzaj i kierunek", OptionalDouble.of(100.6)),
+			Map.entry("Lista, rzadkie `q` i tydzień dat", OptionalDouble.of(92.5)),
+			Map.entry("Lista, daleka strona bez filtra (strona 2000)", OptionalDouble.of(291.6)),
+			Map.entry("Lista, daleka strona z rzadkim `q` (strona 40)", OptionalDouble.of(119.3)),
+			Map.entry("Katalog, 30 dni", OptionalDouble.of(71.0)), Map.entry("Katalog, 7 dni", OptionalDouble.of(25.2)),
+			Map.entry("Katalog, 30 dni, szerokie `q`, kolejność po nazwie", OptionalDouble.of(51.8)),
+			Map.entry(FREQUENT_CARD, OptionalDouble.empty()), Map.entry(RARE_CARD, OptionalDouble.empty()));
 
 	@Test
 	void measure() throws Exception {
@@ -229,9 +277,11 @@ class ReadCostProbe {
 				.load()
 				.migrate();
 			Generator generator = new Generator();
-			List<Route> routes = routes(generator.rareName());
+			List<Route> routes = routes(generator.rareName(), generator.frequentName());
 			assertThat(routes.stream().map(Route::name).toList()).as("the routes of the report \"before\"")
 				.containsExactlyInAnyOrderElementsOf(BEFORE_MS.keySet());
+			assertThat(routes.stream().map(Route::name).toList()).as("the routes of the report \"after\"")
+				.containsExactlyInAnyOrderElementsOf(AFTER_PROJECTION_MS.keySet());
 			Map<PlanMode, Connection> connections = new EnumMap<>(PlanMode.class);
 			try (Connection custom = connect(postgres, PlanMode.CUSTOM);
 					Connection generic = connect(postgres, PlanMode.GENERIC)) {
@@ -273,7 +323,7 @@ class ReadCostProbe {
 	// Routes: what the application sends for each request. The routes and their names are those of the report
 	// "before"; their statements are the repository's of the time.
 
-	private static List<Route> routes(String rare) {
+	private static List<Route> routes(String rare, String frequent) {
 		PostFilter none = filter(null, null, null, null, null);
 		PostFilter rareQ = filter(rare, null, null, null, null);
 		LocalDate weekFrom = YESTERDAY.minusDays(6);
@@ -295,6 +345,8 @@ class ReadCostProbe {
 		routes.add(catalogue("Katalog, 7 dni", TargetPeriod.LAST_7_DAYS, null, TargetOrder.POSTS));
 		routes.add(catalogue("Katalog, 30 dni, szerokie `q`, kolejność po nazwie", TargetPeriod.LAST_30_DAYS, WIDE_Q,
 				TargetOrder.NAME));
+		routes.add(card(FREQUENT_CARD, TargetPeriod.LAST_30_DAYS, AnchorText.normalize(frequent)));
+		routes.add(card(RARE_CARD, TargetPeriod.LAST_7_DAYS, AnchorText.normalize(rare)));
 		return routes;
 	}
 
@@ -394,8 +446,105 @@ class ReadCostProbe {
 
 	/** A row of {@link PostRepository#TARGET_STANCES} as {@code findTargetStances} maps it. */
 	private static TargetStance stance(ResultSet result) throws SQLException {
-		return new TargetStance(result.getObject(1, UUID.class), result.getString(2),
+		return new TargetStance(result.getObject(1, UUID.class), result.getInt(5),
+				result.getObject(6, OffsetDateTime.class).toInstant(), result.getString(2),
 				TargetKind.fromValue(result.getString(3)), Direction.fromValue(result.getString(4)));
+	}
+
+	/**
+	 * A route of a target's card: {@code TargetCatalog.card} of {@code key} in {@code period}, the investment scope.
+	 */
+	private static Route card(String name, TargetPeriod period, String key) {
+		return new Route(name, db -> {
+			Card found = card(db, period, key);
+			return found.rows() + " wierszy celów, " + found.posts() + " postów celu, " + found.statements()
+					+ " wypowiedzi, " + found.hedged() + " ostrożnych stanowisk";
+		});
+	}
+
+	/**
+	 * What one request of a card found: the rows streamed, the key's posts, the statements shown and their hedged
+	 * stances.
+	 */
+	private record Card(long rows, long posts, int statements, long hedged) {
+	}
+
+	/**
+	 * {@code TargetCatalog.card} without Spring: one transaction in {@code REPEATABLE READ}, the targets streamed (the
+	 * repository's fetch size) into {@link TargetTally#card}, then the shown posts ({@link PostRepository#CARD_POSTS})
+	 * and their latest {@code ok} assessments ({@link AssessmentRepository#LATEST_WITH_STATUS}, every column read, as
+	 * Hibernate reads the entity), whose outputs say which stances are hedged ({@link TargetCatalog#hedgedAt}).
+	 */
+	private static Card card(Connection db, TargetPeriod period, String key) throws SQLException {
+		Instant from = startOf(period.from(YESTERDAY));
+		Instant until = startOf(YESTERDAY.plusDays(1));
+		db.setAutoCommit(false);
+		db.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+		try {
+			long[] rows = { 0 };
+			Optional<TargetTally.Card> found;
+			try (PreparedStatement statement = targetStances(from, until).prepare(db)) {
+				statement.setFetchSize(PostRepository.TARGET_STANCES_FETCH_SIZE);
+				try (ResultSet result = statement.executeQuery()) {
+					found = TargetTally.card(key, stances(result).peek(any -> rows[0]++),
+							TargetCatalog.CARD_STATEMENTS);
+				}
+			}
+			if (found.isEmpty()) {
+				db.commit();
+				return new Card(rows[0], 0, 0, 0);
+			}
+			List<TargetTally.PostTargets> newest = found.get().newest();
+			List<Object> ids = newest.stream().map(TargetTally.PostTargets::postId).collect(Collectors.toList());
+			rows(db, Bound.of(PostRepository.CARD_POSTS, Map.of("ids", ids)));
+			Map<UUID, AssessmentOutputV2> outputs = new HashMap<>();
+			try (PreparedStatement statement = Bound
+				.of(AssessmentRepository.LATEST_WITH_STATUS,
+						Map.of("postIds", ids, "status", AssessmentResult.Status.OK.value()))
+				.prepare(db); ResultSet result = statement.executeQuery()) {
+				int columns = result.getMetaData().getColumnCount();
+				while (result.next()) {
+					for (int column = 1; column <= columns; column++) {
+						result.getObject(column);
+					}
+					outputs.put(result.getObject("post_id", UUID.class),
+							ContractJson.MAPPER.readValue(result.getString("output"), AssessmentOutputV2.class));
+				}
+			}
+			long hedged = newest.stream()
+				.flatMap(post -> TargetTally.stances(post.targets(), TargetCatalog.hedgedAt(outputs.get(post.postId())))
+					.stream())
+				.filter(TargetTally.StanceFact::hedged)
+				.count();
+			db.commit();
+			return new Card(rows[0], found.get().row().posts(), newest.size(), hedged);
+		}
+		finally {
+			db.setAutoCommit(true);
+			db.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+		}
+	}
+
+	/** The rows of {@link PostRepository#TARGET_STANCES} as a stream, read as the caller consumes it. */
+	private static Stream<TargetStance> stances(ResultSet result) {
+		return StreamSupport.stream(new Spliterators.AbstractSpliterator<TargetStance>(Long.MAX_VALUE,
+				Spliterator.ORDERED) {
+
+			@Override
+			public boolean tryAdvance(Consumer<? super TargetStance> action) {
+				try {
+					if (!result.next()) {
+						return false;
+					}
+					action.accept(stance(result));
+					return true;
+				}
+				catch (SQLException ex) {
+					throw new IllegalStateException(ex);
+				}
+			}
+
+		}, false);
 	}
 
 	/** {@link PostRepository#TARGET_STANCES} with the values {@code findTargetStances} binds. */
@@ -453,8 +602,16 @@ class ReadCostProbe {
 				if (!values.containsKey(name)) {
 					throw new IllegalArgumentException("no value for :" + name + " in " + sql);
 				}
-				bound.add(values.get(name));
-				named.appendReplacement(positional, "?");
+				Object value = values.get(name);
+				if (value instanceof List<?> list) {
+					// A collection, as Hibernate expands it: a parameter for each element.
+					bound.addAll(list);
+					named.appendReplacement(positional, String.join(", ", Collections.nCopies(list.size(), "?")));
+				}
+				else {
+					bound.add(value);
+					named.appendReplacement(positional, "?");
+				}
 			}
 			named.appendTail(positional);
 			return new Bound(positional.toString(), bound);
@@ -471,6 +628,7 @@ class ReadCostProbe {
 					case Boolean flag -> statement.setBoolean(index, flag);
 					case Integer number -> statement.setInt(index, number);
 					case Instant instant -> statement.setObject(index, timestamptz(instant));
+					case UUID id -> statement.setObject(index, id);
 					default -> throw new IllegalArgumentException("no binding of " + value.getClass());
 				}
 			}
@@ -732,6 +890,11 @@ class ReadCostProbe {
 		/** The name of rank {@value #RARE_RANK}: the rare {@code q}. */
 		String rareName() {
 			return names.get(RARE_RANK - 1);
+		}
+
+		/** The name of rank 1: the most frequent target, the card of a frequent one. */
+		String frequentName() {
+			return names.getFirst();
 		}
 
 		/** The run that stored and assessed every post, then the posts day by day, oldest first. */
@@ -1072,7 +1235,7 @@ class ReadCostProbe {
 
 	private static void header(StringBuilder report, Connection db, PostgreSQLContainer postgres, Generator generator,
 			Shape shape, Stats stats, long[] facts, int changed) throws SQLException {
-		report.append("# Koszt odczytu listy i katalogu (target-projection)\n\n");
+		report.append("# Koszt odczytu listy, katalogu i karty celu (target-projection, S-58)\n\n");
 		report.append("Wygenerowane przez")
 			.append(" `szczur-radar-api/src/test/java/pl/szczurradar/api/measurement/ReadCostProbe.java`")
 			.append(" (`./mvnw -Pmeasurement test -Dtest=ReadCostProbe`), ").append(Instant.now()).append(".\n\n");
@@ -1138,8 +1301,9 @@ class ReadCostProbe {
 		report.append("- Przed pomiarem `VACUUM ANALYZE`, po nim zmiana (`UPDATE … updated_at`) najnowszych ")
 			.append(CHANGED_DAYS).append(" dni postów: ").append(n(changed))
 			.append(" postów (najgorszy stan mapy widoczności); autovacuum wyłączony, więc ten stan trwa do końca.\n");
-		report.append("- Zapytania: stałe `PostRepository` z wartościami, które wiążą `findAssessedPage`,")
-			.append(" `findTargetStances` i `countPublishedIn`, jako parametry polecenia przygotowanego na serwerze")
+		report.append("- Zapytania: stałe `PostRepository` i `AssessmentRepository` z wartościami, które wiążą")
+			.append(" `findAssessedPage`, `findTargetStances`, `countPublishedIn`, `findCardPosts` i `findLatestOk`,")
+			.append(" jako parametry polecenia przygotowanego na serwerze")
 			.append(" (pgjdbc `prepareThreshold=1`; każde wystąpienie parametru nazwanego osobno, jak wysyła")
 			.append(" Hibernate).\n");
 		report.append("- Trasa listy: strona (").append(PAGE_SIZE).append(" postów) i liczniki obu zakresów, bez")
@@ -1148,12 +1312,19 @@ class ReadCostProbe {
 			.append(" (`TARGET_STANCES`, fetch size ")
 			.append(PostRepository.TARGET_STANCES_FETCH_SIZE).append(") do `TargetTally`, pierwsza strona (")
 			.append(PAGE_SIZE).append(") i liczniki okresu (`PERIOD_COUNTS`, a z `q` liczba postów z tally), bez HTTP")
-			.append(" i JSON.\n");
+			.append(" i JSON. Trasa karty celu: jedna transakcja `REPEATABLE READ`, ten sam strumień do")
+			.append(" `TargetTally.card` (klucz częstego celu, nazwy rangi 1, albo rzadkiego, rangi ").append(RARE_RANK)
+			.append("), potem szczegóły ").append(TargetCatalog.CARD_STATEMENTS)
+			.append(" najnowszych postów (`CARD_POSTS`) i ich najnowsze oceny `ok` (`LATEST_WITH_STATUS`, każda")
+			.append(" kolumna, JSON wyniku czytany), bez HTTP i JSON.\n");
 		report.append("- Każda trasa na połączeniu z `plan_cache_mode = force_custom_plan` i osobno z")
 			.append(" `force_generic_plan`, w każdym ").append(WARM_UP).append(" wykonania rozgrzewki i ").append(RUNS)
 			.append(" mierzonych. Czas klienta: od wysłania pierwszego polecenia do odczytu ostatniego wiersza.\n");
 		report.append("- „Przed”: gorsza mediana tej samej trasy w raporcie sprzed zmiany odczytu")
-			.append(" (`context/changes/target-projection/evidence/read-cost-before.md`, 2026-12-09).\n\n");
+			.append(" (`context/changes/target-projection/evidence/read-cost-before.md`, 2026-12-09); „Po")
+			.append(" target-projection”: w raporcie po niej")
+			.append(" (`context/archive/2026-12-09-target-projection/evidence/read-cost-after.md`), przed dwiema")
+			.append(" kolumnami więcej w `TARGET_STANCES` (S-58); „—” dla trasy mierzonej dopiero teraz.\n\n");
 	}
 
 	private static void window(StringBuilder report, String name, Window window) {
@@ -1165,13 +1336,14 @@ class ReadCostProbe {
 	private static void table(StringBuilder report, List<Measured> measured, Integer threshold) {
 		report.append("## Trasy\n\n");
 		report.append("| Trasa | Wynik | Plan niestandardowy: mediana | maks. | Plan ogólny: mediana | maks. |")
-			.append(" Gorsza mediana | Przed (gorsza mediana) |\n")
-			.append("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n");
+			.append(" Gorsza mediana | Przed (gorsza mediana) | Po target-projection (gorsza mediana) |\n")
+			.append("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n");
 		for (Measured route : measured) {
 			report.append("| ").append(route.name()).append(" | ").append(route.result()).append(" | ")
 				.append(ms(route.custom().median())).append(" | ").append(ms(route.custom().max())).append(" | ")
 				.append(ms(route.generic().median())).append(" | ").append(ms(route.generic().max())).append(" | **")
-				.append(ms(route.worse())).append("** | ").append(ms(BEFORE_MS.get(route.name()))).append(" |\n");
+				.append(ms(route.worse())).append("** | ").append(ms(BEFORE_MS.get(route.name()))).append(" | ")
+				.append(ms(AFTER_PROJECTION_MS.get(route.name()))).append(" |\n");
 		}
 		report.append('\n');
 		if (threshold != null) {
@@ -1190,6 +1362,11 @@ class ReadCostProbe {
 
 	private static String ms(double value) {
 		return dec(value) + " ms";
+	}
+
+	/** An earlier median, or "—" for a route not measured then. */
+	private static String ms(OptionalDouble value) {
+		return value.isPresent() ? ms(value.getAsDouble()) : "—";
 	}
 
 	private static String dec(double value) {

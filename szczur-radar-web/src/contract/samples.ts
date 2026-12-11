@@ -12,7 +12,7 @@ import type { NotificationList } from '../api/notifications'
 import type { MissingDays, Run, SourceState } from '../api/pipeline'
 import type { FailedPost, Page, PostItem, PostPage, RestoreResult } from '../api/posts'
 import type { QualityWindow } from '../api/quality'
-import type { TargetPage } from '../api/targets'
+import type { TargetCard, TargetPage } from '../api/targets'
 
 /** A range run of the daily cron that ended partial: one source failed, elements were skipped, a post died. */
 export const sampleRun: Run = {
@@ -1094,6 +1094,77 @@ export const sampleTargetsPage: TargetPage = {
   scopeCounts: { investment: 4, all: 6 },
 }
 
+/**
+ * The card of Orlen for 7 days in the investment scope: a Reddit post with a title, bullish hedged and bearish (two
+ * stances, so other), a Wykop entry without a title or an author, bullish, and a Wykop entry mixed.
+ */
+export const sampleTargetCard: TargetCard = {
+  key: 'orlen',
+  name: 'Orlen',
+  kind: 'company',
+  period: '7d',
+  from: '2026-10-13',
+  to: '2026-10-19',
+  scope: 'investment',
+  scopeCounts: { investment: 3, all: 3 },
+  posts: 3,
+  bullish: 1,
+  bearish: 0,
+  other: 2,
+  statements: [
+    {
+      postId: '<uuid>',
+      source: 'reddit',
+      channel: 'stocks',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: 'Orlen po wynikach',
+      author: 'uzytkownik1',
+      stances: [
+        { direction: 'bullish', hedged: true },
+        { direction: 'bearish', hedged: false },
+      ],
+    },
+    {
+      postId: '<uuid>',
+      source: 'wykop',
+      channel: 'gielda',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: null,
+      author: null,
+      stances: [{ direction: 'bullish', hedged: false }],
+    },
+    {
+      postId: '<uuid>',
+      source: 'wykop',
+      channel: 'gielda',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: null,
+      author: 'uzytkownik1',
+      stances: [{ direction: 'mixed', hedged: false }],
+    },
+  ],
+}
+
+/** The card of a key no post of the period names: zeros, named by the key, without a kind or statements. */
+export const sampleTargetCardEmpty: TargetCard = {
+  key: 'kghm',
+  name: 'kghm',
+  kind: null,
+  period: '7d',
+  from: '2026-10-13',
+  to: '2026-10-19',
+  scope: 'investment',
+  scopeCounts: { investment: 0, all: 0 },
+  posts: 0,
+  bullish: 0,
+  bearish: 0,
+  other: 0,
+  statements: [],
+}
+
 /** Every contract file (its name next to this one) with its sample; shapes.test.ts requires one for each file. */
 export const SAMPLES: Record<string, unknown> = {
   'run.json': sampleRun,
@@ -1115,4 +1186,6 @@ export const SAMPLES: Record<string, unknown> = {
   'assessment-quality-language-unavailable.json': sampleAssessmentQualityLanguageUnavailable,
   'assessment-quality-channel-unavailable.json': sampleAssessmentQualityChannelUnavailable,
   'targets-page.json': sampleTargetsPage,
+  'target-card.json': sampleTargetCard,
+  'target-card-empty.json': sampleTargetCardEmpty,
 }

@@ -4,6 +4,7 @@ import { createMemoryHistory, viewDepthKey } from 'vue-router'
 import { fetchMe } from '../api/auth'
 import { type TargetItem, type TargetPage, type TargetPeriod, fetchTargets } from '../api/targets'
 import { resetSession } from '../auth/session'
+import type { PostPosition } from '../components/PostPanelBar.vue'
 import { createAppRouter } from '../router'
 import TargetsView from './TargetsView.vue'
 
@@ -12,6 +13,39 @@ vi.mock('../api/targets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/targets')>()),
   fetchTargets: vi.fn(),
 }))
+// The card of a target over the catalogue is not under test here (TargetPanel.test.ts): it shows the keys of the rows it
+// was given, the target's place in the catalogue and the state of a step, asks for a step as its bar does (`step`), and,
+// as the real one, says which target it showed when it goes.
+vi.mock('./TargetPanel.vue', async () => {
+  const { defineComponent, h, onBeforeUnmount } = await import('vue')
+  const { useRoute } = await import('vue-router')
+  return {
+    default: defineComponent({
+      name: 'TargetPanel',
+      props: {
+        items: { type: Array as () => TargetItem[], default: () => [] },
+        position: { type: Object as () => PostPosition | null, default: null },
+        stepping: { type: String, default: null },
+        stepError: { type: String, default: null },
+      },
+      emits: ['closed', 'step'],
+      setup(props, { emit }) {
+        const key = String(useRoute().params.name)
+        onBeforeUnmount(() => emit('closed', key))
+        return () =>
+          h('div', {
+            class: 'panel-stub',
+            'data-items': props.items.map((item) => item.key).join(','),
+            'data-position': props.position
+              ? `${props.position.number} z ${props.position.total}, ${props.position.hasPrevious}, ${props.position.hasNext}`
+              : '',
+            'data-stepping': props.stepping ?? '',
+            'data-step-error': props.stepError ?? '',
+          })
+      },
+    }),
+  }
+})
 
 const DAYS: Record<TargetPeriod, { from: string; to: string }> = {
   yesterday: { from: '2026-10-19', to: '2026-10-19' },
@@ -68,8 +102,8 @@ async function mountTargets(path = '/targets', attachTo?: HTMLElement) {
   // The first navigation leaves the memory history's start for another path: the router's own scroll to the top.
   await flushPromises()
   vi.mocked(window.scrollTo).mockClear()
-  // Under the shell's RouterView, as in the app.
-  const wrapper = mount(TargetsView, { global: { plugins: [router], provide: { [viewDepthKey as symbol]: 1 } }, attachTo })
+  // Under the shell's RouterView, as in the app: the view's own RouterView renders a target's card, its child.
+  const wrapper = mount(TargetsView, { global: { plugins: [router], provide: { [viewDepthKey as symbol]: 2 } }, attachTo })
   await flushPromises()
   return { wrapper, router, history }
 }
@@ -166,14 +200,14 @@ describe('TargetsView', () => {
       expect(cells.map((cell) => cell.classes('zero'))).toEqual([false, true, true, false])
     })
 
-    it("links a target's name to the list of its posts by its key, in the scope of the catalogue", async () => {
+    it("links a target's name to its card by its key, with the catalogue's keys kept", async () => {
       vi.mocked(fetchTargets).mockResolvedValue(answer([target('orlen', { name: 'Orlen' })]))
       const { wrapper } = await mountTargets('/targets?period=30d')
-      expect(wrapper.get('tbody th a').attributes('href')).toBe('/posts?q=orlen')
+      expect(wrapper.get('tbody th a').attributes('href')).toBe('/targets/orlen?period=30d')
 
-      vi.mocked(fetchTargets).mockResolvedValue(answer([target('orlen', { name: 'Orlen' })]))
-      const { wrapper: all } = await mountTargets('/targets?period=30d&scope=all')
-      expect(all.get('tbody th a').attributes('href')).toBe('/posts?q=orlen&scope=all')
+      vi.mocked(fetchTargets).mockResolvedValue(answer([target('usd/pln', { name: 'USD/PLN' })]))
+      const { wrapper: all } = await mountTargets('/targets?period=30d&scope=all&order=name&page=1')
+      expect(all.get('tbody th a').attributes('href')).toBe('/targets/usd%2Fpln?period=30d&scope=all&order=name&page=1')
     })
 
     it('names the table by its period and days', async () => {
@@ -460,6 +494,253 @@ describe('TargetsView', () => {
       slow.resolve(answer([target('orlen')], 1))
       await flushPromises()
       expect(wrapper.get('tbody th a').text()).toBe('PKO')
+    })
+  })
+
+  describe("a target's card over the catalogue", () => {
+    function rowLink(wrapper: VueWrapper, key: string) {
+      const found = wrapper
+        .findAll('tbody th a')
+        .find((link) => link.attributes('href')?.split('?')[0] === `/targets/${encodeURIComponent(key)}`)
+      if (!found) throw new Error(`no row of target ${key}`)
+      return found
+    }
+
+    function panel(wrapper: VueWrapper) {
+      return wrapper.find('.panel-stub')
+    }
+
+    function askStep(wrapper: VueWrapper, direction: 'previous' | 'next') {
+      wrapper.findComponent({ name: 'TargetPanel' }).vm.$emit('step', direction)
+    }
+
+    const PAGE = Array.from({ length: 50 }, (_, at) => target(`cel${at}`))
+
+    it('reads the catalogue of the address on a direct entry to a card, and draws the card over it', async () => {
+      vi.mocked(fetchTargets).mockResolvedValue(answer([target('orlen'), target('pge')], 11, { period: '30d' }))
+      const { wrapper } = await mountTargets('/targets/pge?period=30d&order=name')
+      expect(fetchTargets).toHaveBeenCalledTimes(1)
+      expect(lastRequest()).toEqual(['30d', 'investment', '', 'name', 0])
+      expect(panel(wrapper).attributes('data-items')).toBe('orlen,pge')
+    })
+
+    it('marks the row of the open target and gives the card its place in the catalogue', async () => {
+      vi.mocked(fetchTargets).mockResolvedValue(answer([target('orlen'), target('pge'), target('pko')], 3))
+      const { wrapper } = await mountTargets('/targets/pge')
+      expect(rowLink(wrapper, 'pge').attributes('aria-current')).toBe('true')
+      expect(rowLink(wrapper, 'orlen').attributes('aria-current')).toBeUndefined()
+      expect(wrapper.findAll('tbody tr').map((row) => row.classes('is-selected'))).toEqual([false, true, false])
+      expect(panel(wrapper).attributes('data-position')).toBe('2 z 3, true, true')
+    })
+
+    it('counts the place from the page on screen, and gives none for a target off it', async () => {
+      vi.mocked(fetchTargets).mockResolvedValue(answer([target('cel50'), target('cel51')], 52, { page: 1 }))
+      const { wrapper, router } = await mountTargets('/targets/cel51?page=1')
+      expect(panel(wrapper).attributes('data-position')).toBe('52 z 52, true, false')
+
+      await router.push('/targets/inny?page=1')
+      await flushPromises()
+      expect(panel(wrapper).attributes('data-position')).toBe('')
+    })
+
+    it('gives the card no rows while the catalogue loads or after its error', async () => {
+      vi.mocked(fetchTargets).mockReturnValueOnce(never())
+      const loading = await mountTargets('/targets/orlen')
+      expect(panel(loading.wrapper).attributes('data-items')).toBe('')
+      loading.wrapper.unmount()
+
+      vi.mocked(fetchTargets).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      const failed = await mountTargets('/targets/orlen')
+      expect(panel(failed.wrapper).attributes('data-items')).toBe('')
+    })
+
+    it('neither reloads nor scrolls the catalogue when a card opens over it and closes', async () => {
+      vi.mocked(fetchTargets).mockResolvedValue(answer([target('orlen')], 1, { period: '30d' }))
+      const { wrapper, router } = await mountTargets('/targets?period=30d', document.body)
+
+      await rowLink(wrapper, 'orlen').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/targets/orlen?period=30d')
+      expect(panel(wrapper).exists()).toBe(true)
+      await router.push('/targets?period=30d')
+      await flushPromises()
+
+      expect(panel(wrapper).exists()).toBe(false)
+      expect(fetchTargets).toHaveBeenCalledTimes(1)
+      expect(window.scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('puts the focus back on the name of the target whose card closed, or on the heading when it is not on the page', async () => {
+      vi.mocked(fetchTargets).mockResolvedValue(answer([target('orlen'), target('pge')], 2))
+      const { wrapper, router } = await mountTargets('/targets/pge', document.body)
+
+      await router.push('/targets')
+      await flushPromises()
+      expect(document.activeElement).toBe(rowLink(wrapper, 'pge').element)
+      expect(rowLink(wrapper, 'pge').attributes('aria-current')).toBeUndefined()
+
+      await router.push('/targets/inny')
+      await flushPromises()
+      await router.push('/targets')
+      await flushPromises()
+      expect(document.activeElement).toBe(heading(wrapper))
+    })
+
+    it("reads the catalogue in the card's new scope under it, the page kept, without scrolling or taking the focus", async () => {
+      vi.mocked(fetchTargets).mockResolvedValue(answer(PAGE, 120, { page: 1 }))
+      const { wrapper, router } = await mountTargets('/targets/cel3?page=1', document.body)
+      const later = deferred<TargetPage>()
+      vi.mocked(fetchTargets).mockReturnValue(later.promise)
+
+      // The card's own switch writes the scope into the address, as TargetPanel does.
+      await router.push('/targets/cel3?page=1&scope=all')
+      await flushPromises()
+      // The rows stay while the other scope loads, and so does the card's place.
+      expect(wrapper.findAll('tbody tr')).toHaveLength(50)
+      expect(panel(wrapper).attributes('data-position')).toBe('54 z 120, true, true')
+
+      later.resolve(answer(PAGE, 120, { page: 1, counts: { investment: 40, all: 52 } }))
+      await flushPromises()
+      expect(lastRequest()).toEqual(['7d', 'all', '', 'posts', 1])
+      expect(window.scrollTo).not.toHaveBeenCalled()
+      expect(document.activeElement).not.toBe(heading(wrapper))
+    })
+
+    describe('steps to the previous and the next target', () => {
+      it('has no previous target at the start of the catalogue and no next one at its end', async () => {
+        vi.mocked(fetchTargets)
+          .mockResolvedValueOnce(answer([target('a'), target('b')], 52))
+          .mockResolvedValueOnce(answer([target('y'), target('z')], 52, { page: 1 }))
+        const first = await mountTargets('/targets/a')
+        expect(panel(first.wrapper).attributes('data-position')).toBe('1 z 52, false, true')
+        first.wrapper.unmount()
+
+        const last = await mountTargets('/targets/z?page=1')
+        expect(panel(last.wrapper).attributes('data-position')).toBe('52 z 52, true, false')
+      })
+
+      it('moves to the neighbouring row of the page on screen at once, with the same keys, without a request', async () => {
+        vi.mocked(fetchTargets).mockResolvedValue(answer([target('a'), target('b'), target('c')], 120, { period: '30d' }))
+        const { wrapper, router } = await mountTargets('/targets/b?period=30d&scope=all')
+        const replace = vi.spyOn(router, 'replace')
+
+        askStep(wrapper, 'next')
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/targets/c?period=30d&scope=all')
+
+        askStep(wrapper, 'previous')
+        await flushPromises()
+        askStep(wrapper, 'previous')
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/targets/a?period=30d&scope=all')
+        expect(replace).toHaveBeenCalledTimes(3)
+        expect(fetchTargets).toHaveBeenCalledTimes(1)
+        expect(panel(wrapper).attributes('data-position')).toBe('1 z 120, false, true')
+      })
+
+      it("crosses the page's edge: loads the next page of the catalogue under the card, then opens its first target", async () => {
+        const next = deferred<TargetPage>()
+        vi.mocked(fetchTargets).mockResolvedValueOnce(answer(PAGE, 120, { period: '30d' })).mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountTargets('/targets/cel49?period=30d', document.body)
+
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/targets/cel49?period=30d&page=1')
+        expect(lastRequest()).toEqual(['30d', 'investment', '', 'posts', 1])
+        expect(panel(wrapper).attributes('data-stepping')).toBe('next')
+        // The table stays under the card while the page loads.
+        expect(wrapper.findAll('tbody tr')).toHaveLength(50)
+
+        next.resolve(answer([target('cel50'), target('cel51')], 120, { period: '30d', page: 1 }))
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/targets/cel50?period=30d&page=1')
+        expect(panel(wrapper).attributes('data-stepping')).toBe('')
+        expect(panel(wrapper).attributes('data-items')).toBe('cel50,cel51')
+        expect(panel(wrapper).attributes('data-position')).toBe('51 z 120, true, true')
+        // A card is open over it: the catalogue neither scrolls nor takes the focus.
+        expect(window.scrollTo).not.toHaveBeenCalled()
+        expect(document.activeElement).not.toBe(heading(wrapper))
+      })
+
+      it("crosses back to the previous page's last target, without the page in the address", async () => {
+        vi.mocked(fetchTargets)
+          .mockResolvedValueOnce(answer([target('cel50'), target('cel51')], 120, { page: 1 }))
+          .mockResolvedValueOnce(answer(PAGE, 120))
+        const { wrapper, router } = await mountTargets('/targets/cel50?page=1')
+
+        askStep(wrapper, 'previous')
+        await flushPromises()
+
+        expect(lastRequest()).toEqual(['7d', 'investment', '', 'posts', 0])
+        expect(router.currentRoute.value.fullPath).toBe('/targets/cel49')
+      })
+
+      it('ignores a second step while a step crosses the page’s edge', async () => {
+        const next = deferred<TargetPage>()
+        vi.mocked(fetchTargets).mockResolvedValueOnce(answer(PAGE, 120)).mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountTargets('/targets/cel49')
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        askStep(wrapper, 'previous')
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/targets/cel49?page=1')
+        expect(fetchTargets).toHaveBeenCalledTimes(2)
+
+        next.resolve(answer([target('cel50')], 120, { page: 1 }))
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/targets/cel50?page=1')
+      })
+
+      it('drops the step when the card closes while its page loads: no target opens after it', async () => {
+        const next = deferred<TargetPage>()
+        vi.mocked(fetchTargets).mockResolvedValueOnce(answer(PAGE, 120)).mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountTargets('/targets/cel49')
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        // "Zamknij cel": the catalogue with the address's keys.
+        await router.replace('/targets?page=1')
+        await flushPromises()
+        next.resolve(answer([target('cel50')], 120, { page: 1 }))
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/targets?page=1')
+        expect(panel(wrapper).exists()).toBe(false)
+        expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+      })
+
+      it("keeps the catalogue and its page after a step's page fails, and says so to the card", async () => {
+        const next = deferred<TargetPage>()
+        vi.mocked(fetchTargets).mockResolvedValueOnce(answer(PAGE, 120, { period: '30d' })).mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountTargets('/targets/cel49?period=30d', document.body)
+        askStep(wrapper, 'next')
+        await flushPromises()
+
+        next.reject(new TypeError('Failed to fetch'))
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/targets/cel49?period=30d')
+        expect(fetchTargets).toHaveBeenCalledTimes(2)
+        expect(wrapper.find('.targets [role="alert"]').exists()).toBe(false)
+        expect(wrapper.findAll('tbody tr')).toHaveLength(50)
+        expect(wrapper.get('nav[aria-label="Strony"]').text()).toContain('Strona 1 z 3')
+        expect(wrapper.get('.targets').attributes('aria-busy')).toBeUndefined()
+        expect(panel(wrapper).attributes('data-stepping')).toBe('')
+        expect(panel(wrapper).attributes('data-step-error')).toBe('next')
+        expect(panel(wrapper).attributes('data-position')).toBe('50 z 120, true, true')
+        expect(window.scrollTo).not.toHaveBeenCalled()
+        expect(document.activeElement).not.toBe(heading(wrapper))
+
+        // The error goes with its address; the step can be asked for again.
+        vi.mocked(fetchTargets).mockResolvedValueOnce(answer([target('cel50')], 120, { period: '30d', page: 1 }))
+        askStep(wrapper, 'next')
+        await flushPromises()
+        expect(panel(wrapper).attributes('data-step-error')).toBe('')
+        expect(router.currentRoute.value.fullPath).toBe('/targets/cel50?period=30d&page=1')
+      })
     })
   })
 })

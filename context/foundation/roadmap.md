@@ -3,7 +3,7 @@ project: "Szczur Radar"
 version: 6
 status: draft # draft | active | locked
 created: 2026-09-27
-updated: 2026-12-09
+updated: 2026-12-11
 prd_version: 4
 main_goal: quality
 top_blocker: capacity # 19 pozycji, jeden recenzent i osoba mergująca; fundament UI dotyka wspólnych plików (tokeny, komponenty, router), więc pierwsze fale są sekwencyjne; darmowe runnery GitHuba muszą zmieścić testy w przeglądarce i zrzuty
@@ -132,7 +132,7 @@ Na Wykopie (#gielda) i Reddicie codziennie pojawiają się setki postów o inwes
 | S-55 | publication-date-filter       | użytkownik zawęża listę do dnia albo zakresu dat publikacji polami „Od” i „Do” w panelu filtrów | S-51          | FR-035 | done |
 | S-56 | post-content-search           | użytkownik wyszukuje posty po słowach w tytule i treści w polu „Szukaj w postach” nad listą | S-51          | FR-036 | proposed |
 | S-57 | target-catalog                | użytkownik widzi katalog celów z liczbą postów i udziałem stanowisk i przechodzi do postów wybranego celu | S-52          | FR-037, FR-038, FR-011a (doprecyzowanie v4) | done        |
-| S-58 | target-card-stance-shares     | użytkownik otwiera kartę celu w panelu na ekranie katalogu: proporcje stanowisk autorów i wypowiedzi o tym celu | S-57          | FR-038 | proposed |
+| S-58 | target-card-stance-shares     | użytkownik otwiera kartę celu w panelu na ekranie katalogu: proporcje stanowisk autorów i wypowiedzi o tym celu | S-57          | FR-038 | in-progress |
 | S-59 | daily-overview                | użytkownik widzi po zalogowaniu przegląd dnia: pięć liczb dnia, trzy najczęściej omawiane cele i tabelę celów dnia | S-55, S-58    | FR-039 | proposed |
 | S-60 | channel-as-target-quality     | operator widzi udział celów równych kanałowi posta per źródło (noc i część „Jakość ocen”) i dostaje sygnał po przekroczeniu progu | S-50          | FR-033 (doprecyzowanie v4) | done |
 
@@ -397,8 +397,8 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Parallel with:** S-53, S-54, S-55, S-56, S-50
 - **Blockers:** —
 - **Unknowns:** —
-- **Risk:** dzieli ekran z katalogiem (S-57) i wzorzec panelu z postem (S-51), więc idzie po nich; proporcje liczy API, nie SPA; „teza z wypowiedzi” z makiety nie jest wybierana automatycznie (Non-Goals). Od `target-projection` (2026-12-09) cele posta, ich rodzaj i kierunek stanowiska oraz zakres postów to fakty najnowszej oceny `ok` (`post_targets` z kopią `published_at`, `posts.investment`), z których katalog liczy proporcje (`TargetTally`); karta czyta je tak samo, nie JSON ocen. Miarą jej trasy jest doprecyzowanie PRD pod NFR o czasie odpowiedzi (ok. 1 s czasu serwera na rozgrzanym API, także przy ok. 200 tys. ocenionych postów, mierzone sondą `ReadCostProbe`), nie własny próg. Odczyt `post_targets` to dziś jedno przejście całej tabeli (bez indeksu na `published_at`), więc rośnie z historią także dla krótkiego okresu; gdy sonda pokaże wzrost czasów, pierwszym krokiem jest indeks (BRIN albo btree) na `post_targets (published_at)` (przegląd implementacji `target-projection`, F3).
-- **Status:** proposed
+- **Risk:** dzieli ekran z katalogiem (S-57) i wzorzec panelu z postem (S-51), więc idzie po nich; proporcje liczy API, nie SPA; „teza z wypowiedzi” z makiety nie jest wybierana automatycznie (Non-Goals). Od `target-projection` (2026-12-09) cele posta, ich rodzaj i kierunek stanowiska oraz zakres postów to fakty najnowszej oceny `ok` (`post_targets` z kopią `published_at`, `posts.investment`), z których katalog liczy proporcje (`TargetTally`); karta czyta z nich proporcje, liczby i listę wypowiedzi tak samo jak katalog, a jedynym odczytem JSON ocen jest „(ostrożnie)” (`stance.assertiveness`, którego fakty nie mają) z najnowszych ocen `ok` co najwyżej 20 pokazanych postów (`AssessmentRepository.findLatestOk`, przegląd planu F4). Miarą jej trasy jest doprecyzowanie PRD pod NFR o czasie odpowiedzi (ok. 1 s czasu serwera na rozgrzanym API, także przy ok. 200 tys. ocenionych postów, mierzone sondą `ReadCostProbe`), nie własny próg. Odczyt `post_targets` to dziś jedno przejście całej tabeli (bez indeksu na `published_at`), więc rośnie z historią także dla krótkiego okresu; gdy sonda pokaże wzrost czasów, pierwszym krokiem jest indeks (BRIN albo btree) na `post_targets (published_at)` (przegląd implementacji `target-projection`, F3).
+- **Status:** in-progress
 
 ### S-59: Przegląd dnia
 

@@ -34,8 +34,14 @@ public interface AssessmentRepository extends JpaRepository<Assessment, UUID> {
 		return postIds.isEmpty() ? List.of() : findLatestOf(postIds);
 	}
 
-	@Query(value = "SELECT DISTINCT ON (a.post_id) a.* FROM assessments a WHERE a.post_id IN (:postIds)"
-			+ " AND a.status = :status ORDER BY a.post_id, a.assessed_at DESC, a.id DESC", nativeQuery = true)
+	/**
+	 * The latest attempt with the status {@code :status} of each of {@code :postIds} that has one: the rule of
+	 * {@link #findLatestOk}, a constant so the read-cost probe sends the same statement.
+	 */
+	String LATEST_WITH_STATUS = "SELECT DISTINCT ON (a.post_id) a.* FROM assessments a WHERE a.post_id IN (:postIds)"
+			+ " AND a.status = :status ORDER BY a.post_id, a.assessed_at DESC, a.id DESC";
+
+	@Query(value = LATEST_WITH_STATUS, nativeQuery = true)
 	List<Assessment> findLatestWithStatusOf(Collection<UUID> postIds, String status);
 
 	@Query(value = "SELECT DISTINCT ON (a.post_id) a.* FROM assessments a WHERE a.post_id IN (:postIds)"

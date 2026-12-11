@@ -61,6 +61,8 @@ final class ContractRegistry {
 
 	private static final Class<?> TARGET_PAGE = type("pl.szczurradar.api.posts.api.TargetController$TargetPage");
 
+	private static final Class<?> TARGET_CARD = type("pl.szczurradar.api.posts.api.TargetController$TargetCard");
+
 	/** Route ({@code "<METHOD> <pattern>"}, as {@code web/MappedRoutes.Route.key()}) → its files and type. */
 	static final Map<String, List<Shape>> SHAPES = shapes();
 
@@ -102,6 +104,8 @@ final class ContractRegistry {
 				new Shape("assessment-quality-language-unavailable.json", QUALITY),
 				new Shape("assessment-quality-channel-unavailable.json", QUALITY)));
 		shapes.put("GET /api/targets", List.of(new Shape("targets-page.json", TARGET_PAGE)));
+		shapes.put("GET /api/targets/card", List.of(new Shape("target-card.json", TARGET_CARD),
+				new Shape("target-card-empty.json", TARGET_CARD)));
 		return Map.copyOf(shapes);
 	}
 

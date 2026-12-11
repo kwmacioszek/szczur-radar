@@ -23,7 +23,7 @@ import type {
   Target,
   TargetKind,
 } from '../api/posts'
-import type { TargetPeriod } from '../api/targets'
+import type { TargetCard, TargetPeriod, TargetStatement } from '../api/targets'
 import AdminPartsNav, { type AdminPart } from '../components/AdminPartsNav.vue'
 import AppBar, { type NavItem } from '../components/AppBar.vue'
 import AppBrand from '../components/AppBrand.vue'
@@ -50,6 +50,8 @@ import SidePanel from '../components/SidePanel.vue'
 import StanceText from '../components/StanceText.vue'
 import StatusBadge, { type BadgeTone } from '../components/StatusBadge.vue'
 import StatusMessage from '../components/StatusMessage.vue'
+import TargetCardContent from '../components/TargetCardContent.vue'
+import TargetPanelBar from '../components/TargetPanelBar.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import { label } from '../labels'
 
@@ -748,6 +750,94 @@ const panelSamples: {
     stepError: 'previous',
   },
 ]
+/** A statement of a target's card: a post naming the target, with its author's stances on it. */
+function statementOf(
+  postId: string,
+  publishedAt: string,
+  title: string | null,
+  stances: TargetStatement['stances'],
+  origin: Pick<TargetStatement, 'source' | 'channel'> = { source: 'wykop', channel: 'gielda' },
+): TargetStatement {
+  return { postId, ...origin, itemType: 'post', publishedAt, title, author: 'inwestor_z_poznania', stances }
+}
+
+/** A target's card of the last 7 days, as the API answers it (/api/targets/card). */
+function targetCard(overrides: Partial<TargetCard>): TargetCard {
+  return {
+    key: 'orlen',
+    name: 'Orlen',
+    kind: 'company',
+    period: '7d',
+    from: '2026-10-13',
+    to: '2026-10-19',
+    scope: 'investment',
+    scopeCounts: { investment: 61, all: 61 },
+    posts: 61,
+    bullish: 33,
+    bearish: 17,
+    other: 11,
+    statements: [],
+    ...overrides,
+  }
+}
+
+/** The card of a target in the frame of its panel, with the bar's variants (TargetPanel puts them in a dialog). */
+const targetPanelSamples: { id: string; title: string; card: TargetCard; position: PostPosition | null }[] = [
+  {
+    id: 'statements',
+    title: 'Wypowiedzi od najnowszych, jedna ostrożna; pasek: środek katalogu',
+    card: targetCard({
+      statements: [
+        statementOf('k1', '2026-10-19T07:41:00Z', 'Orlen ogłasza buyback za 4 mld zł', [
+          { direction: 'bullish', hedged: false },
+        ]),
+        statementOf('k2', '2026-10-19T06:02:00Z', null, [{ direction: 'bearish', hedged: false }]),
+        statementOf('k3', '2026-10-18T19:30:00Z', 'Polish refiners after the windfall tax debate', [
+          { direction: 'bullish', hedged: true },
+        ], { source: 'reddit', channel: 'ValueInvesting' }),
+      ],
+    }),
+    position: { number: 7, total: 11, hasPrevious: true, hasNext: true },
+  },
+  {
+    id: 'two-stances',
+    title: 'Wypowiedź o dwóch stanowiskach; pasek: pierwszy cel katalogu',
+    card: targetCard({
+      key: 'banki',
+      name: 'banki',
+      kind: 'sector',
+      posts: 2,
+      bullish: 1,
+      bearish: 0,
+      other: 1,
+      scopeCounts: { investment: 2, all: 2 },
+      statements: [
+        statementOf('k4', '2026-10-17T10:15:00Z', 'Banki po decyzji RPP: kto zyska, a kto straci', [
+          { direction: 'bullish', hedged: false },
+          { direction: 'bearish', hedged: true },
+        ]),
+        statementOf('k5', '2026-10-16T08:00:00Z', 'Sektor bankowy i stopy', [{ direction: 'bullish', hedged: false }]),
+      ],
+    }),
+    position: { number: 1, total: 11, hasPrevious: false, hasNext: true },
+  },
+  {
+    id: 'empty',
+    title: 'Cel bez postów w okresie (stary adres): bez rodzaju; pasek: cel spoza strony katalogu, bez licznika',
+    card: targetCard({
+      key: 'pkn orlen',
+      name: 'pkn orlen',
+      kind: null,
+      posts: 0,
+      bullish: 0,
+      bearish: 0,
+      other: 0,
+      scopeCounts: { investment: 0, all: 0 },
+    }),
+    position: null,
+  },
+]
+
 /** The admin panel's parts: the first is current and has the count of failed posts, the second none (0 hides it). */
 function adminParts(current: string, failed: number): AdminPart[] {
   return [
@@ -896,12 +986,22 @@ const period = ref<TargetPeriod>('7d')
  * The share of the stances on a target in the variants of the design's sheet: either side ahead, only other stances,
  * a single post, and a target without stances (an empty bar and „Brak stanowisk”).
  */
-const proportionSamples: { title: string; target: string; bullish: number; bearish: number; other: number }[] = [
+const proportionSamples: {
+  title: string
+  target: string
+  bullish: number
+  bearish: number
+  other: number
+  size?: 'lg'
+}[] = [
   { title: 'Przewaga wzrostowych: 33, 17, 11', target: 'Orlen', bullish: 33, bearish: 17, other: 11 },
   { title: 'Przewaga spadkowych: 12, 19, 7', target: 'CDR', bullish: 12, bearish: 19, other: 7 },
   { title: 'Same pozostałe: 0, 0, 4', target: 'PKN', bullish: 0, bearish: 0, other: 4 },
   { title: 'Jeden post: 0, 1, 0', target: 'Tauron', bullish: 0, bearish: 1, other: 0 },
   { title: 'Bez stanowisk: 0, 0, 0', target: 'stopy procentowe', bullish: 0, bearish: 0, other: 0 },
+  { title: 'Duży, karta celu, z liczbami: 33, 17, 11', target: 'Orlen', bullish: 33, bearish: 17, other: 11, size: 'lg' },
+  { title: 'Duży, jedna strona: 0, 7, 0', target: 'XTB', bullish: 0, bearish: 7, other: 0, size: 'lg' },
+  { title: 'Duży, bez stanowisk: 0, 0, 0', target: 'pkn orlen', bullish: 0, bearish: 0, other: 0, size: 'lg' },
 ]
 </script>
 
@@ -1288,7 +1388,10 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
 
     <section aria-labelledby="side-panel-title">
       <h2 id="side-panel-title">Panel boczny</h2>
-      <p>Ocena posta w ramce panelu, w miejscu strony: na ekranie posta panel jest dialogiem nad listą.</p>
+      <p>
+        Ocena posta i karta celu w ramce panelu, w miejscu strony: na ekranie posta panel jest dialogiem nad listą, a na
+        ekranie celu nad katalogiem.
+      </p>
       <ul class="samples">
         <li v-for="sample in panelSamples" :key="sample.id" class="variant">
           <p class="sample-title">{{ sample.title }}</p>
@@ -1302,6 +1405,15 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
               />
             </template>
             <PostInspector :post="sample.post" :heading-id="`panel-${sample.id}`" />
+          </SidePanel>
+        </li>
+        <li v-for="sample in targetPanelSamples" :key="`target-${sample.id}`" class="variant">
+          <p class="sample-title">Karta celu: {{ sample.title }}</p>
+          <SidePanel inline :labelledby="`panel-target-${sample.id}`">
+            <template #bar>
+              <TargetPanelBar :kind="sample.card.kind" :period="sample.card.period" :position="sample.position" />
+            </template>
+            <TargetCardContent :name="sample.card.name" :card="sample.card" :heading-id="`panel-target-${sample.id}`" />
           </SidePanel>
         </li>
       </ul>
@@ -1473,9 +1585,15 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
       <h2 id="proportion-title">Pasek proporcji</h2>
       <p>Udział stanowisk wzrostowych, spadkowych i pozostałych wobec celu. Pozostałe to stanowiska neutralne, mieszane, niejasne i brak stanowiska; liczby z tytułu wariantu stoją obok jako tekst.</p>
       <ul class="samples">
-        <li v-for="sample in proportionSamples" :key="sample.target" class="variant">
+        <li v-for="sample in proportionSamples" :key="sample.title" class="variant">
           <p class="sample-title">{{ sample.title }}</p>
-          <ProportionBar :bullish="sample.bullish" :bearish="sample.bearish" :other="sample.other" :target="sample.target" />
+          <ProportionBar
+            :bullish="sample.bullish"
+            :bearish="sample.bearish"
+            :other="sample.other"
+            :target="sample.target"
+            :size="sample.size"
+          />
         </li>
       </ul>
     </section>

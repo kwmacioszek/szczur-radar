@@ -478,6 +478,32 @@ describe('NotificationBell', () => {
       expect(fetchNotifications).toHaveBeenCalledTimes(2)
     })
 
+    it("does not read the list again when a target's card opens over the catalogue, steps, changes its keys or closes", async () => {
+      const { router } = await mountBell({ path: '/targets?period=30d' })
+      expect(fetchNotifications).toHaveBeenCalledTimes(1)
+
+      // Past the freshness of the list: any other page change would read it.
+      await vi.advanceTimersByTimeAsync(10_000)
+      await router.push('/targets/orlen?period=30d')
+      await flushPromises()
+      await router.replace('/targets/pge?period=30d')
+      await flushPromises()
+      await router.replace('/targets/pge?period=30d&page=1')
+      await flushPromises()
+      await router.push('/targets/pge?period=30d&page=1&scope=all')
+      await flushPromises()
+      await router.replace('/targets?period=30d&page=1&scope=all')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(1)
+
+      // Leaving the card for a post reads it.
+      await router.push('/targets/pge?period=30d')
+      await flushPromises()
+      await router.push('/posts/p1?q=pge')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(2)
+    })
+
     it('reads the list again when the tab becomes visible, unless it is fresh', async () => {
       await mountBell({ path: '/' })
       showTab('visible')

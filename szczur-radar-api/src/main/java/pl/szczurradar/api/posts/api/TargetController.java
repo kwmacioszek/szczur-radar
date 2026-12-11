@@ -1,30 +1,42 @@
 package pl.szczurradar.api.posts.api;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import pl.szczurradar.api.agents.assessor.contract.Direction;
+import pl.szczurradar.api.agents.assessor.contract.ItemType;
 import pl.szczurradar.api.agents.assessor.contract.TargetKind;
+import pl.szczurradar.api.config.ApiError;
+import pl.szczurradar.api.config.ErrorCode;
 import pl.szczurradar.api.config.PageLimits;
 import pl.szczurradar.api.pipeline.PipelineRunService;
+import pl.szczurradar.api.posts.CardPost;
 import pl.szczurradar.api.posts.PostFilter;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.ScopeCounts;
 import pl.szczurradar.api.posts.TargetCatalog;
+import pl.szczurradar.api.posts.TargetCatalogCard;
 import pl.szczurradar.api.posts.TargetCatalogPage;
 import pl.szczurradar.api.posts.TargetOrder;
 import pl.szczurradar.api.posts.TargetPeriod;
 import pl.szczurradar.api.posts.TargetRow;
 import pl.szczurradar.api.posts.TargetTally;
+import pl.szczurradar.api.sources.Source;
+import pl.szczurradar.api.text.AnchorText;
 
 /**
  * The catalogue of targets (FR-037, FR-038, S-57): the targets of the posts of a period with how many posts name
@@ -56,7 +68,8 @@ import pl.szczurradar.api.posts.TargetTally;
  * </ul>
  *
  * An unknown {@code period}, {@code scope} or {@code order} (they take contract values only), a longer {@code q},
- * one with a NUL character, or a page out of its bounds is a 400 {@code invalid_request}.
+ * one with a NUL character, or a page out of its bounds is a 400 {@code invalid_request}. One target of the catalogue
+ * is its card, {@code GET /api/targets/card} (S-58, {@link #card}).
  */
 @RestController
 class TargetController {
@@ -82,6 +95,104 @@ class TargetController {
 		TargetCatalogPage found = catalog.page(from, to, PipelineRunService.ZONE, scope, q, order, page, size);
 		return new TargetPage(found.items().stream().map(TargetItem::of).toList(), page, size, found.total(), period,
 				from, to, order, scope, found.counts());
+	}
+
+	/**
+	 * A target's card (FR-038, S-58): one key of the catalogue in the same period and scope — its row, the counts of
+	 * both scopes and its {@value TargetCatalog#CARD_STATEMENTS} newest posts with the author's stances on it
+	 * ({@link TargetCatalog#card}).
+	 *
+	 * <ul>
+	 *   <li><b>{@code key}:</b> required; normalized as a key ({@code #ORLEN} is {@code orlen}), which then has to be
+	 *       non-empty and at most 100 characters. The key is equal, not contained: {@code orlen} is not
+	 *       {@code pkn orlen}. A query parameter, not a path segment: a key may have a {@code /}
+	 *       ({@code usd/pln}).</li>
+	 *   <li><b>{@code period}</b> and <b>{@code scope}:</b> as the catalogue's; the card is the same in both scopes
+	 *       (contract-v2.md D15), and {@code scopeCounts} are the key's posts, equal in both.</li>
+	 *   <li><b>Statements:</b> the key's posts newest first ({@code publishedAt}, then the id, both descending), each
+	 *       with the author's different stances on the key in the order of the assessment's targets — a direction
+	 *       and whether it is hedged (from the post's latest {@code ok} assessment; a direction without
+	 *       assertiveness is not hedged).</li>
+	 * </ul>
+	 *
+	 * A key no post of the period names is a card of zeros, named by the key, without a kind and statements, not a
+	 * 404. An empty or longer key, an unknown {@code period} or {@code scope} is a 400 {@code invalid_request}.
+	 */
+	@GetMapping("/api/targets/card")
+	TargetCard card(@RequestParam String key, @RequestParam(defaultValue = "7d") TargetPeriod period,
+			@RequestParam(defaultValue = "investment") PostScope scope) {
+		String normalized = AnchorText.normalize(key);
+		if (normalized.isEmpty() || normalized.length() > PostFilter.MAX_QUERY_LENGTH) {
+			throw new InvalidKeyException();
+		}
+		LocalDate to = LocalDate.ofInstant(clock.instant(), PipelineRunService.ZONE).minusDays(1);
+		LocalDate from = period.from(to);
+		TargetCatalogCard found = catalog.card(from, to, PipelineRunService.ZONE, scope, normalized);
+		List<TargetStatement> statements = found.statements().stream().map(TargetStatement::of).toList();
+		TargetRow row = found.row();
+		if (row == null) {
+			return new TargetCard(normalized, normalized, null, period, from, to, scope, found.counts(), 0, 0, 0, 0,
+					statements);
+		}
+		return new TargetCard(normalized, row.name(), row.kind(), period, from, to, scope, found.counts(), row.posts(),
+				row.bullish(), row.bearish(), row.other(), statements);
+	}
+
+	@ExceptionHandler(InvalidKeyException.class)
+	ResponseEntity<ApiError> invalidKey() {
+		return ApiError.response(ErrorCode.INVALID_REQUEST);
+	}
+
+	/** A card's {@code key} that is empty or too long once normalized: a 400 {@code invalid_request}. */
+	private static final class InvalidKeyException extends RuntimeException {
+
+		InvalidKeyException() {
+			super("invalid target key");
+		}
+
+	}
+
+	/**
+	 * A target's card.
+	 *
+	 * @param key the normalized key: the target's identity, and the {@code q} of the list of its posts
+	 * @param name its most frequent form; the key when no post of the period names it
+	 * @param kind its most frequent kind; {@code null} when no post of the period names it
+	 * @param from the period's first Warsaw day
+	 * @param to the period's last Warsaw day: yesterday
+	 * @param scopeCounts the posts naming it in each scope, equal in both
+	 * @param posts the posts naming it: {@code bullish + bearish + other}
+	 * @param other the posts with any other stance on it, or with targets of it in different stances
+	 * @param statements its newest posts, at most {@value TargetCatalog#CARD_STATEMENTS}
+	 */
+	record TargetCard(String key, String name, @Nullable TargetKind kind, TargetPeriod period, LocalDate from,
+			LocalDate to, PostScope scope, ScopeCounts scopeCounts, long posts, long bullish, long bearish, long other,
+			List<TargetStatement> statements) {
+	}
+
+	/**
+	 * A post naming the card's target, as the card shows it.
+	 *
+	 * @param channel the source's channel in the source's own spelling, without a prefix
+	 * @param title {@code null} for a post without one (a Wykop entry)
+	 * @param author {@code null} when the source gave none
+	 * @param stances the author's different stances on the target, in the order of the assessment's targets
+	 */
+	record TargetStatement(UUID postId, Source source, String channel, ItemType itemType, Instant publishedAt,
+			@Nullable String title, @Nullable String author, List<StatementStance> stances) {
+
+		static TargetStatement of(TargetCatalogCard.Statement statement) {
+			CardPost post = statement.post();
+			return new TargetStatement(post.id(), post.source(), post.channel(), post.itemType(), post.publishedAt(),
+					post.title(), post.author(),
+					statement.stances().stream().map(stance -> new StatementStance(stance.direction(), stance.hedged()))
+						.toList());
+		}
+
+	}
+
+	/** An author's stance on the card's target: the direction, and whether it is hedged ("(ostrożnie)"). */
+	record StatementStance(Direction direction, boolean hedged) {
 	}
 
 	/**

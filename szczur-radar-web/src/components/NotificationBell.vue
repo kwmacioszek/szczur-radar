@@ -5,8 +5,8 @@
 // (FRESH_MS); every 60 s only on the admin's pages (/admin, /admin/runs/:id) while the tab is visible, so an open
 // feed tab lets the API sleep. A chosen notification is marked read and its run's page opens. A failed refresh keeps
 // the list on screen; only without a list is it an error. NotificationMenu draws it. Opening or closing a post over the
-// list is no page change: the posts screen stays (router/screens.ts), so the list is not read again; nor is a change of
-// the catalogue of targets' address keys.
+// list is no page change: the posts screen stays (router/screens.ts), so the list is not read again; nor is opening,
+// closing or stepping a target's card over the catalogue of targets, nor a change of the catalogue's address keys.
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AdminNotification } from '../api/notifications'

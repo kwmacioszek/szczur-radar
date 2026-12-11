@@ -1,5 +1,6 @@
 // Polish labels for the API's closed value sets; an unknown value shows as is.
 import type { PostItem } from './api/posts'
+import type { TargetPeriod } from './api/targets'
 
 export const labels: Record<string, Record<string, string>> = {
   relevance: {
@@ -80,6 +81,23 @@ export const labels: Record<string, Record<string, string>> = {
 
 export function label(set: keyof typeof labels, value: string): string {
   return labels[set]?.[value] ?? value
+}
+
+/**
+ * The period inside a sentence („{N} celów w postach z …”, „Żaden oceniony post z … nie wskazuje celu”): the catalogue's
+ * subtitle and a target's card. Not a set of `labels`: a phrase of its own, not the name of the value.
+ */
+export const PERIOD_SINCE: Record<TargetPeriod, string> = {
+  yesterday: 'wczoraj',
+  '7d': 'ostatnich 7 dni',
+  '30d': 'ostatnich 30 dni',
+}
+
+/** The period as a name, after a comma („…, ostatnie 7 dni”): the catalogue's table caption and a target's card. */
+export const PERIOD_NAME: Record<TargetPeriod, string> = {
+  yesterday: 'wczoraj',
+  '7d': 'ostatnie 7 dni',
+  '30d': 'ostatnie 30 dni',
 }
 
 /** How each source writes a channel's name; the API gives the name without the prefix. Not a label of `labels`. */

@@ -18,6 +18,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 
 import pl.szczurradar.api.agents.assessor.contract.Direction;
+import pl.szczurradar.api.agents.assessor.contract.ItemType;
 import pl.szczurradar.api.agents.assessor.contract.TargetKind;
 import pl.szczurradar.api.sources.Source;
 
@@ -251,8 +252,8 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 
 	/**
 	 * Every target of the posts published in {@code [from, until)}, one row each ({@link TargetStance}: the post, the
-	 * anchor's text, the target's kind and the direction of the author's stance), for the catalogue of targets
-	 * ({@link TargetCatalog}): the facts of the posts' latest {@code ok} assessments ({@code post_targets},
+	 * target's position, the post's publication, the anchor's text, the target's kind and the direction of the
+	 * author's stance), for the catalogue of targets and a target's card ({@link TargetCatalog}): the facts of the posts' latest {@code ok} assessments ({@code post_targets},
 	 * {@link PostFacts}), which only an assessed investment post has, so no scope changes the rows. The kind and the
 	 * direction are their table's closed sets.
 	 * <p>
@@ -261,8 +262,8 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	 */
 	default Stream<TargetStance> findTargetStances(Instant from, Instant until) {
 		return findTargetStancesWith(from, until)
-			.map(row -> new TargetStance((UUID) row[0], (String) row[1], TargetKind.fromValue((String) row[2]),
-					Direction.fromValue((String) row[3])));
+			.map(row -> new TargetStance((UUID) row[0], ((Number) row[4]).intValue(), (Instant) row[5],
+					(String) row[1], TargetKind.fromValue((String) row[2]), Direction.fromValue((String) row[3])));
 	}
 
 	/** The rows {@link #findTargetStances} fetches from Postgres at a time. */
@@ -271,10 +272,10 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/**
 	 * {@link #findTargetStances}: the targets whose copy of the post's {@code published_at} is in
 	 * {@code [:from, :until)}, from the table of targets alone; rows of {@code (post id, anchor's text, kind,
-	 * direction)}.
+	 * direction, ordinal, published_at)}.
 	 */
-	String TARGET_STANCES = "SELECT t.post_id, t.quote, t.kind, t.direction FROM post_targets t"
-			+ " WHERE t.published_at >= :from AND t.published_at < :until";
+	String TARGET_STANCES = "SELECT t.post_id, t.quote, t.kind, t.direction, t.ordinal, t.published_at"
+			+ " FROM post_targets t WHERE t.published_at >= :from AND t.published_at < :until";
 
 	/** {@link #TARGET_STANCES}, with the values {@link #findTargetStances} binds. */
 	@Query(value = TARGET_STANCES, nativeQuery = true)
@@ -299,5 +300,30 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/** {@link #PERIOD_COUNTS}: one row of {@code (investment, all)}. */
 	@Query(value = PERIOD_COUNTS, nativeQuery = true)
 	List<Object[]> countPeriodWith(String stage, Instant from, Instant until);
+
+	/**
+	 * What a target's card shows of each of {@code ids} that exists ({@link CardPost}), in no order; nothing for no
+	 * ids. Not the entity: its text is not read.
+	 */
+	default List<CardPost> findCardPosts(Collection<UUID> ids) {
+		if (ids.isEmpty()) {
+			return List.of();
+		}
+		return findCardPostsWith(ids).stream()
+			.map(row -> new CardPost((UUID) row[0], Source.fromValue((String) row[1]), (String) row[2],
+					ItemType.fromValue((String) row[3]), (Instant) row[4], (String) row[5], (String) row[6]))
+			.toList();
+	}
+
+	/**
+	 * {@link #findCardPosts}: the posts {@code :ids}, by their primary key; rows of {@code (id, source, channel,
+	 * item type, published_at, title, author)}.
+	 */
+	String CARD_POSTS = "SELECT p.id, p.source, p.channel, p.item_type, p.published_at, p.title, p.author"
+			+ " FROM posts p WHERE p.id IN (:ids)";
+
+	/** {@link #CARD_POSTS}, with the ids {@link #findCardPosts} binds. */
+	@Query(value = CARD_POSTS, nativeQuery = true)
+	List<Object[]> findCardPostsWith(Collection<UUID> ids);
 
 }

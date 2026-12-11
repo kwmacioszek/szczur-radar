@@ -18,6 +18,7 @@ import FeedView from '../views/FeedView.vue'
 import LoginView from '../views/LoginView.vue'
 import PostPanel from '../views/PostPanel.vue'
 import RunDetailView from '../views/RunDetailView.vue'
+import TargetPanel from '../views/TargetPanel.vue'
 import TargetsView from '../views/TargetsView.vue'
 import AdminFailedPostsView from '../views/admin/AdminFailedPostsView.vue'
 import AdminPanelView from '../views/admin/AdminPanelView.vue'
@@ -69,8 +70,17 @@ export const routes: RouteRecordRaw[] = [
         meta: { section: 'posts' },
         children: [{ path: ':id', name: 'post', component: PostPanel, meta: { section: 'posts' } }],
       },
-      // The catalogue of targets (S-57): a table, in the wide column.
-      { path: 'targets', name: 'targets', component: TargetsView, meta: { section: 'targets', column: 'wide' } },
+      // The catalogue of targets (S-57): a table, in the wide column. A target's card (S-58) opens in a panel over it,
+      // which stays mounted under it: its route is the catalogue's child, which TargetsView renders with the rows of its
+      // page (views/TargetPanel.vue); its column is the catalogue's. The name is the target's key, encoded by the router
+      // (`usd/pln` is `/targets/usd%2Fpln`).
+      {
+        path: 'targets',
+        name: 'targets',
+        component: TargetsView,
+        meta: { section: 'targets', column: 'wide' },
+        children: [{ path: ':name', name: 'target', component: TargetPanel, meta: { section: 'targets' } }],
+      },
       // The admin panel: one layout (its heading and the bar of its parts) around the part of each address; the
       // children inherit its meta. A run's page is not a part: it has its own heading.
       {
