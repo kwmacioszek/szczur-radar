@@ -1,9 +1,10 @@
-// The feed filter in the address (`/?q=cdr&kind=company&direction=bullish&from=2026-10-11&to=2026-10-12`), so a
-// refresh, a link and back/forward keep it. Read leniently: a hand-made link drops what the API would refuse with a 400
-// (an unknown value, a U+0000 in the text, a page above the API's largest, a day that is none, a reversed range).
+// The feed filter in the address (`/?search=orlen&q=cdr&kind=company&direction=bullish&from=2026-10-11&to=2026-10-12`),
+// so a refresh, a link and back/forward keep it. Read leniently: a hand-made link drops what the API would refuse with
+// a 400 (an unknown value, a U+0000 in the text, more words of the search than the API takes, a page above the API's
+// largest, a day that is none, a reversed range).
 import type { LocationQuery, LocationQueryValue } from 'vue-router'
 import { DIRECTIONS, MAX_PAGE, type PostFilter, type PostScope, TARGET_KINDS } from './api/posts'
-import { WHITE_SPACE } from './whitespace'
+import { normalizeWhitespace, WHITE_SPACE } from './whitespace'
 
 /** The API's limit for `q` (PostController, `@Size(max = 100)`). */
 export const MAX_QUERY_LENGTH = 100
@@ -72,9 +73,19 @@ export function dateRangeError(from: string | undefined, to: string | undefined)
   return isDay(from) && isDay(to) && from > to ? 'reversed' : null
 }
 
+/**
+ * The words of the feed's search, as the API splits them (`PostFilter.searchWords`): the text normalized by the white
+ * space set of §10, split at the spaces, in the order written; no text is no word.
+ */
+export function searchWords(text: string): string[] {
+  const normalized = normalizeWhitespace(text)
+  return normalized === '' ? [] : normalized.split(' ')
+}
+
 /** A filter without the absent keys, so two equal filters have the same keys. */
 function compact(filter: PostFilter): PostFilter {
   const result: PostFilter = {}
+  if (filter.search) result.search = filter.search
   if (filter.q) result.q = filter.q
   if (filter.kind) result.kind = filter.kind
   if (filter.direction) result.direction = filter.direction
@@ -88,10 +99,13 @@ function compact(filter: PostFilter): PostFilter {
  * range as a whole: half of it would be a range nobody asked for.
  */
 export function filterFromQuery(query: LocationQuery): PostFilter {
+  const search = normalizeQuery(first(query.search))
   const from = first(query.from)
   const to = first(query.to)
   const range = dateRangeError(from, to) === null
   return compact({
+    // More words than the API takes are dropped whole, as it would answer a 400.
+    search: search !== undefined && searchWords(search).length <= MAX_SEARCH_WORDS ? search : undefined,
     q: normalizeQuery(first(query.q)),
     kind: oneOf(TARGET_KINDS, first(query.kind)),
     direction: oneOf(DIRECTIONS, first(query.direction)),
@@ -117,21 +131,27 @@ export function filterToQuery(filter: PostFilter): Record<string, string> {
 }
 
 export function isFilterActive(filter: PostFilter): boolean {
-  return Boolean(filter.q || filter.kind || filter.direction || filter.from || filter.to)
+  return Boolean(filter.search || filter.q || filter.kind || filter.direction || filter.from || filter.to)
 }
 
 /**
- * The filter's keys in the order of the form and of the markers over the list. `date` is the range of publication, its
- * two address keys `from` and `to` as one filter: counted once in "Filtry: N", one marker, taken off whole. It is no key
- * of `PostFilter`, of the address or of the API.
+ * The filter's keys in the order of the markers over the list. `search` is the words of the search over the list, no
+ * field of the filter's panel: it has a marker and "Wyczyść filtry" takes it off, but "Filtry: N" counts only the keys
+ * of `panelFilterKeys`. `date` is the range of publication, its two address keys `from` and `to` as one filter: counted
+ * once in "Filtry: N", one marker, taken off whole. It is no key of `PostFilter`, of the address or of the API.
  */
-export const FILTER_KEYS = ['q', 'kind', 'direction', 'date'] as const
+export const FILTER_KEYS = ['search', 'q', 'kind', 'direction', 'date'] as const
 
 export type FilterKey = (typeof FILTER_KEYS)[number]
 
 /** The keys with a value, in the order of `FILTER_KEYS`: an empty key is no filter, and is not counted. */
 export function activeFilterKeys(filter: PostFilter): FilterKey[] {
   return FILTER_KEYS.filter((key) => (key === 'date' ? Boolean(filter.from || filter.to) : Boolean(filter[key])))
+}
+
+/** The keys of the filter's panel with a value: `activeFilterKeys` without `search`, the number in "Filtry: N". */
+export function panelFilterKeys(filter: PostFilter): FilterKey[] {
+  return activeFilterKeys(filter).filter((key) => key !== 'search')
 }
 
 /** The filter without one of its keys; the others stay as they are. `date` takes off both days of the range. */
@@ -148,6 +168,7 @@ export function withoutFilterKey(filter: PostFilter, key: FilterKey): PostFilter
 
 export function sameFilter(a: PostFilter, b: PostFilter): boolean {
   return (
+    (a.search ?? '') === (b.search ?? '') &&
     (a.q ?? '') === (b.q ?? '') &&
     a.kind === b.kind &&
     a.direction === b.direction &&

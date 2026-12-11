@@ -544,17 +544,17 @@ Dokumentacja opisuje wyszukiwanie, agent sprawdza PR env, a właściciel ocenia 
 
 #### Automated
 
-- [x] 2.1 Sonda przechodzi z bramką i zapisuje raport: `cd szczur-radar-api && ./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450 -Dcost.out=../context/changes/post-content-search/evidence/read-cost-search.md`
-- [x] 2.2 Raport ma każdą trasę wyszukiwania z punktu 2, a trasy `ai`, `na` i `s&p` są oznaczone „bez bramki”: `grep` w `evidence/read-cost-search.md`
-- [x] 2.3 Testy jednostkowe nadal przechodzą bez Dockera i bez profilu: `cd szczur-radar-api && ./mvnw -B test`
+- [x] 2.1 Sonda przechodzi z bramką i zapisuje raport: `cd szczur-radar-api && ./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450 -Dcost.out=../context/changes/post-content-search/evidence/read-cost-search.md` — 4edd7a53
+- [x] 2.2 Raport ma każdą trasę wyszukiwania z punktu 2, a trasy `ai`, `na` i `s&p` są oznaczone „bez bramki”: `grep` w `evidence/read-cost-search.md` — 4edd7a53
+- [x] 2.3 Testy jednostkowe nadal przechodzą bez Dockera i bez profilu: `cd szczur-radar-api && ./mvnw -B test` — 4edd7a53
 
 ### Phase 3: Model filtra w SPA i atrapa
 
 #### Automated
 
-- [ ] 3.1 Testy jednostkowe SPA przechodzą, w tym `mockApi.test.ts`, `rules.test.ts`, `feedFilter.test.ts`, `shapes.test.ts` i `responseTypes.test.ts`: `cd szczur-radar-web && npm test`
-- [ ] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [ ] 3.3 Istniejące E2E przechodzą bez zmian: `cd szczur-radar-web && npm run e2e`
+- [x] 3.1 Testy jednostkowe SPA przechodzą, w tym `mockApi.test.ts`, `rules.test.ts`, `feedFilter.test.ts`, `shapes.test.ts` i `responseTypes.test.ts`: `cd szczur-radar-web && npm test`
+- [x] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
+- [x] 3.3 Istniejące E2E przechodzą bez zmian: `cd szczur-radar-web && npm run e2e`
 
 ### Phase 4: Pole, znacznik i ekran
 

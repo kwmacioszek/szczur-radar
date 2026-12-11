@@ -175,8 +175,12 @@ export interface FailedPost {
  * contained in the target's quote (case-insensitive, at most 100 characters); an absent key is no condition.
  * `from` and `to` (FR-035) are days of publication in the Warsaw calendar (`yyyy-MM-dd`), both inclusive, each
  * optional: the post's `publishedAt` falls on one of the days from `from` to `to`.
+ * `search` (FR-036) is the words of the search in the title and body: the post holds every word as a fragment of its title
+ * or body, whatever the case and the Polish letters, at most 10 words and 100 characters; blank is no condition. It is
+ * a field of the request only, never of an answer.
  */
 export interface PostFilter {
+  search?: string
   q?: string
   kind?: TargetKind
   direction?: Direction
@@ -213,6 +217,7 @@ export function fetchPosts(
   scope: PostScope = 'investment',
 ): Promise<PostPage> {
   const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (filter.search) params.set('search', filter.search)
   if (filter.q) params.set('q', filter.q)
   if (filter.kind) params.set('kind', filter.kind)
   if (filter.direction) params.set('direction', filter.direction)

@@ -6,11 +6,14 @@ import {
   filterToQuery,
   isDay,
   isFilterActive,
+  MAX_SEARCH_WORDS,
   normalizeQuery,
   pageFromQuery,
+  panelFilterKeys,
   sameFilter,
   scopeFromQuery,
   scopeToQuery,
+  searchWords,
   withoutFilterKey,
 } from './feedFilter'
 import { MAX_PAGE } from './api/posts'
@@ -268,5 +271,70 @@ describe('scope of the list in the address', () => {
     expect(filter).toEqual({})
     expect(isFilterActive(filter)).toBe(false)
     expect(activeFilterKeys(filterFromQuery({ q: 'cdr', scope: 'all' }))).toEqual(['q'])
+  })
+})
+
+describe('words of the search in the address (FR-036)', () => {
+  const words = (count: number) => Array.from({ length: count }, (_, i) => `słowo${i}`).join(' ')
+
+  it('reads the key search like the text of q, and writes it back', () => {
+    expect(filterFromQuery({ search: 'orlen buyback' })).toEqual({ search: 'orlen buyback' })
+    expect(filterFromQuery({ search: ['orlen', 'cdr'] })).toEqual({ search: 'orlen' })
+    expect(filterToQuery({ search: 'orlen buyback', q: 'cdr' })).toEqual({ search: 'orlen buyback', q: 'cdr' })
+    const filter = { search: 'żabka  promocje', q: 'cdr' }
+    expect(filterFromQuery(filterToQuery(filter))).toEqual({ search: 'żabka  promocje', q: 'cdr' })
+  })
+
+  it('drops U+0000, the white space of the ends (contract §10) and a blank text', () => {
+    expect(filterFromQuery({ search: 'ab\u0000c orlen' })).toEqual({ search: 'abc orlen' })
+    expect(filterFromQuery({ search: '\u00A0\u00A0orlen\u3000' })).toEqual({ search: 'orlen' })
+    expect(filterFromQuery({ search: '\u00A0 \u0000 ' })).toEqual({})
+    expect(filterFromQuery({ search: '' })).toEqual({})
+  })
+
+  it('cuts the text to 100 characters, as q', () => {
+    expect(filterFromQuery({ search: 'a'.repeat(101) }).search).toBe('a'.repeat(100))
+  })
+
+  it('keeps up to the API\'s ten words and drops a text of more, which the API would refuse with a 400', () => {
+    expect(MAX_SEARCH_WORDS).toBe(10)
+    expect(filterFromQuery({ search: words(10) })).toEqual({ search: words(10) })
+    expect(filterFromQuery({ search: words(11) })).toEqual({})
+    expect(filterFromQuery({ search: words(11), q: 'orlen' })).toEqual({ q: 'orlen' })
+    // The white space between words is one separator, however long and of whatever character.
+    expect(filterFromQuery({ search: `${words(9)}\u00A0\n\u00A0x` })).toEqual({ search: `${words(9)}\u00A0\n\u00A0x` })
+    expect(filterFromQuery({ search: `${words(10)}\u00A0x` })).toEqual({})
+  })
+
+  it('splits the words as the API does: §10 white space is one separator, no text is no word', () => {
+    expect(searchWords('orlen buyback')).toEqual(['orlen', 'buyback'])
+    expect(searchWords('\u00A0orlen\n\u3000  buyback \u0085')).toEqual(['orlen', 'buyback'])
+    expect(searchWords('s&p c++')).toEqual(['s&p', 'c++'])
+    expect(searchWords('')).toEqual([])
+    expect(searchWords(' \u00A0\n')).toEqual([])
+  })
+
+  it('is a condition: active, listed first among the keys, and the filters differ by it alone', () => {
+    expect(isFilterActive({ search: 'orlen' })).toBe(true)
+    expect(activeFilterKeys({ search: 'orlen', q: 'cdr', from: '2026-10-11' })).toEqual(['search', 'q', 'date'])
+    expect(sameFilter({ search: 'orlen' }, {})).toBe(false)
+    expect(sameFilter({ search: 'orlen' }, { search: 'cdr' })).toBe(false)
+    expect(sameFilter({ search: 'orlen', q: 'cdr' }, { q: 'cdr', search: 'orlen' })).toBe(true)
+    expect(sameFilter({ search: '' }, {})).toBe(true)
+  })
+
+  it('is no key of the panel: "Filtry: N" counts the other keys only', () => {
+    expect(panelFilterKeys({ search: 'orlen' })).toEqual([])
+    expect(panelFilterKeys({ search: 'orlen', q: 'cdr', kind: 'asset', from: '2026-10-11' })).toEqual(['q', 'kind', 'date'])
+    expect(panelFilterKeys({})).toEqual([])
+  })
+
+  it('is taken off alone, and the other keys go on with the search', () => {
+    expect(withoutFilterKey({ search: 'orlen', q: 'cdr' }, 'search')).toEqual({ q: 'cdr' })
+    expect(withoutFilterKey({ search: 'orlen' }, 'search')).toEqual({})
+    expect(withoutFilterKey({ search: 'orlen', q: 'cdr', from: '2026-10-11' }, 'q')).toEqual({
+      search: 'orlen',
+      from: '2026-10-11',
+    })
   })
 })

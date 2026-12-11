@@ -16,7 +16,7 @@ import { DIRECTIONS, type Direction, type PostFilter, TARGET_KINDS, type TargetK
 import {
   DAY_MAX_YEAR,
   MAX_QUERY_LENGTH,
-  activeFilterKeys,
+  panelFilterKeys,
   dateRangeError,
   isDay,
   normalizeQuery,
@@ -47,7 +47,7 @@ const titleId = `${id}-title`
 
 /** "Filtry", or with the number of the applied filter's keys: "Filtry: 2". */
 const toggleText = computed(() => {
-  const count = activeFilterKeys(props.filter).length
+  const count = panelFilterKeys(props.filter).length
   return count > 0 ? `Filtry: ${count}` : 'Filtry'
 })
 

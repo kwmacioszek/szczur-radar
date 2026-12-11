@@ -40,7 +40,7 @@ import {
 } from '../api/posts'
 import type { QualityStatus } from '../api/quality'
 import { TARGETS_PAGE_SIZE, type TargetOrder, type TargetPeriod } from '../api/targets'
-import { DAY_MAX_YEAR, MAX_QUERY_LENGTH, MAX_SEARCH_WORDS } from '../feedFilter'
+import { DAY_MAX_YEAR, MAX_QUERY_LENGTH, MAX_SEARCH_WORDS, searchWords } from '../feedFilter'
 import { CHANNEL_PREFIXES, ITEM_TYPE_WORDS, labels } from '../labels'
 import { MAX_RANGE_DAYS } from '../missingDays'
 import { attentionReasons, runTone, sourceTone, stepTone } from '../runs'
@@ -71,8 +71,25 @@ describe('white space', () => {
     expect(matched).toEqual(rules.whitespace)
   })
 
+  it('the words of the search are split at exactly these characters, as the API does (PostFilter.searchWords)', () => {
+    for (const code of rules.whitespace) {
+      expect(searchWords(`a${String.fromCharCode(code)}${String.fromCharCode(code)}b`), `U+${code.toString(16)}`).toEqual(['a', 'b'])
+    }
+    expect(searchWords('a\u200Bb')).toEqual(['a\u200Bb'])
+    expect(searchWords(rules.whitespace.map((code) => String.fromCharCode(code)).join(''))).toEqual([])
+  })
+
   it('has no code point beyond the BMP, which the scan above would not see', () => {
     expect(rules.whitespace.every((code) => code <= 0xffff)).toBe(true)
+  })
+})
+
+describe('the folding of the search', () => {
+  it('maps every letter of `from` to one of `to`, the capitals as their small letters', () => {
+    expect([...rules.searchFold.to]).toHaveLength([...rules.searchFold.from].length)
+    const [small, capital] = [rules.searchFold.from.slice(0, 9), rules.searchFold.from.slice(9)]
+    expect(capital.toLowerCase()).toBe(small)
+    expect(rules.searchFold.to.slice(0, 9)).toBe(rules.searchFold.to.slice(9))
   })
 })
 
@@ -99,6 +116,12 @@ describe('limits', () => {
 
   it('the mock answers a 400 for the first page above pageMax, like the API', () => {
     expect(mockApi).toContain(`pageNumber > ${rules.limits.pageMax}`)
+  })
+
+  it('the mock folds the search with the map of searchFold, and takes the limit of words, like the API', () => {
+    expect(mockApi).toContain(`const SEARCH_FOLD_FROM = '${rules.searchFold.from}'`)
+    expect(mockApi).toContain(`const SEARCH_FOLD_TO = '${rules.searchFold.to}'`)
+    expect(mockApi).toContain(`const MAX_SEARCH_WORDS = ${rules.limits.feedSearchMaxWords}`)
   })
 
   it('the mock answers a 400 for a size above pageMaxSize, like the API', () => {
