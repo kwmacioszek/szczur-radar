@@ -1,7 +1,7 @@
 ---
 change_id: post-content-search
 title: "S-56: Wyszukiwanie postów po słowach w tytule i treści"
-status: implementing
+status: implemented
 created: 2026-12-10
 updated: 2026-12-11
 archived_at: null

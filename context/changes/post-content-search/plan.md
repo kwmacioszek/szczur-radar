@@ -571,10 +571,10 @@ Dokumentacja opisuje wyszukiwanie, agent sprawdza PR env, a właściciel ocenia 
 
 #### Automated
 
-- [x] 5.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 5.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker`
-- [ ] 5.3 CI na PR jest zielone, w tym `db-backup-test`, `web-e2e` (krok wizualny), `mutation` i `api-container-smoke`: `gh pr checks`
-- [x] 5.4 W PR env wyszukiwanie działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`)
+- [x] 5.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify` — 3e3251f4
+- [x] 5.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker` — 3e3251f4
+- [x] 5.3 CI na PR jest zielone, w tym `db-backup-test`, `web-e2e` (krok wizualny), `mutation` i `api-container-smoke`: `gh pr checks` — 3e3251f4
+- [x] 5.4 W PR env wyszukiwanie działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`) — 3e3251f4
 
 #### Manual
 
