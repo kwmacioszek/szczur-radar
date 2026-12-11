@@ -1,7 +1,7 @@
 /*
  * Mock /api/* for screenshots of /admin, a run (/admin/runs/:id), the list of posts (/posts), a post in its panel over
- * the list (/posts/:id), the catalogue of targets (/api/targets) and /activate without a running API (playwright-cli run-code), kept for /10x-ui changes and
- * the browser tests. The file is one expression, the function `async (page, modes = {}) => control` (no export, no
+ * the list (/posts/:id), the catalogue of targets (/api/targets), a target's card (/api/targets/card) and /activate
+ * without a running API (playwright-cli run-code), kept for /10x-ui changes and the browser tests. The file is one expression, the function `async (page, modes = {}) => control` (no export, no
  * trailing semicolon, no code outside it): `playwright-cli run-code`, the guard (src/contract/mockApi.ts) and the E2E
  * fixture all evaluate this text.
  * The modes are the keys of `modes`: MODE, NOTIFICATIONS, AUTH, LOGIN, START, ACTIVATION, FRESHNESS, MISSING, QUALITY
@@ -24,11 +24,12 @@
  * 00000000-0000-4000-8000-0001 followed by N as 8 digits (run 1 = 00000000-0000-4000-8000-000100000001).
  * MODE: 'data'         runs + failed posts; the feed has 165 posts, 128 of them investment posts (the default scope: 3
  *                      pages of 50; the scope all: 4), each with its page and raw data,
- *       'loading'      admin calls (the notification bell's too), /api/posts, /api/posts/:id (with /raw) and
- *                      /api/targets hang 60 s,
- *       'error'        admin calls (the bell's too), /api/posts, /api/posts/:id (with /raw) and /api/targets answer 500,
+ *       'loading'      admin calls (the notification bell's too), /api/posts, /api/posts/:id (with /raw),
+ *                      /api/targets and /api/targets/card hang 60 s,
+ *       'error'        admin calls (the bell's too), /api/posts, /api/posts/:id (with /raw), /api/targets and
+ *                      /api/targets/card answer 500,
  *       'empty'        no runs, no failed posts, the feed's total is 0, every post id and run id is 404, the catalogue of
- *                      targets has no target and counts no post,
+ *                      targets has no target and counts no post, every card is a card of zeros,
  *       'loading-next' feed page 0 answers, later pages hang 60 s (admin as in 'data'),
  *       'error-next'   feed page 0 answers, later pages answer 500 (admin as in 'data'),
  *       'raw-loading'  /api/posts/:id/raw hangs 60 s (the rest as in 'data'),
@@ -158,6 +159,15 @@
  * unknown period, scope or order (a constant's name such as LAST_7_DAYS too), a q over 100 characters or with a NUL,
  * or a bad page or size is 400 invalid_request. The feed's posts are from 10–12.10.2026 (Warsaw), so with the tests'
  * now (2026-10-20T10:00:00Z) only 30d has data: 11 targets, e.g. orlen with 24 posts; yesterday and 7d are empty.
+ * /api/targets/card?key&period&scope answers like posts/api/TargetController.card (S-58), from the same tally as the
+ * catalogue (a card is one row of it): key required, normalized as a key (#ORLEN is orlen; at most 100 characters
+ * after, not empty), period and scope as the catalogue's (the same card in both scopes); the key's row with the key's
+ * posts in both scopeCounts, and its statements: the 20 newest posts of the key, newest first (publishedAt, then the id),
+ * each with the author's different stances on the key in the order of the assessment's targets — { direction, hedged }
+ * with hedged the target's assertiveness 'hedged'. A key no post names is a card of zeros, named by the key, kind null,
+ * no statements (not a 404); a missing or empty key, or one empty or over 100 characters once normalized, or an unknown
+ * period or scope is 400 invalid_request, before any mode. Feed post 101 names PGE twice (mixed, and bullish hedged): the
+ * one post in the data with two stances on a key — the card of pge has two stances on it, and it counts once, in other.
  * Only paths starting with /api/ are mocked — a '**\/api/**' glob would also catch Vite's /src/api/*.ts modules.
  * failureClass values are the API's FailureClass (agents/assessor/validation/FailureClass.java), lower case.
  * The app bar of the shell shows "Posty" and "Cele" (/targets, the catalogue of targets) to every account; with AUTH
@@ -493,6 +503,16 @@ async (page, modes = {}) => {
       flags: [],
     },
   ]
+  // One post of variant 5 (post 101) also names PGE bullish and hedged, besides the mixed PGE every post of the variant
+  // has: one key with two different stances in one post, so the post counts once in the bucket `other` (the pair is no
+  // single stance) and its card statement has two stances. The catalogue's rows do not change (PGE's posts are all
+  // `other` already); the card's tests count such a post by an independent rule.
+  const TWO_STANCES_POST = 101
+  const withSecondPge = (assessment) => ({
+    ...assessment,
+    targets: [...assessment.targets, target('t6', 'PGE', 'bullish', 'hedged', ['c6'])],
+    claims: [...assessment.claims, claim('c6', 'opinion', 'author', ['t6'], 'PGE ma swoje plusy i minusy', 'Autor widzi w PGE więcej plusów niż minusów.')],
+  })
   // Where post n came from: every third is Reddit's, so its variants are a post and a link, what Reddit gives.
   const REDDIT_CHANNELS = ['stocks', 'ValueInvesting', 'investing']
   const feedOrigin = (n) => {
@@ -502,7 +522,8 @@ async (page, modes = {}) => {
   }
   const feedItem = (n) => {
     const k = n % feedTexts.length
-    const assessment = isNotInvestment(n) ? NOT_INVESTMENT_ASSESSMENT : feedAssessments[k]
+    const assessment = isNotInvestment(n) ? NOT_INVESTMENT_ASSESSMENT
+      : n === TWO_STANCES_POST ? withSecondPge(feedAssessments[k]) : feedAssessments[k]
     return {
       id: uuid(4, n), ...feedOrigin(n), ...(isNotInvestment(n) ? NOT_INVESTMENT_TEXT : feedTexts[k]), author: `uzytkownik${n}`,
       publishedAt: new Date(Date.UTC(2026, 9, 12, 20, 0) - n * 17 * 60000).toISOString(),
@@ -687,17 +708,10 @@ async (page, modes = {}) => {
   // The most frequent entry of a Map of counts; on a tie the first by `tie`.
   const mostFrequent = (counts, tie) => [...counts.entries()]
     .sort(([a, m], [b, n]) => n - m || tie(a, b))[0][0]
-  const catalogue = (url) => {
-    const params = pageParams(url, 50)
-    // Like the API: an absent or empty period, scope or order is its default, any other value a contract value.
-    const period = url.searchParams.get('period') || '7d'
-    const scope = url.searchParams.get('scope') || 'investment'
-    const order = url.searchParams.get('order') || 'posts'
-    const rawQ = url.searchParams.get('q')
-    if (params === null || !Object.hasOwn(PERIOD_DAYS, period) || !SCOPES.includes(scope) || !ORDERS.includes(order)
-      || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0')))) return null
-    const { pageNumber, size } = params
-    // Whole Warsaw days ending yesterday: [start of from, start of today).
+  // The posts of a period and their targets grouped by key, shared by the catalogue and the card (so a card is a row
+  // of the catalogue): whole Warsaw days ending yesterday, [start of from, start of today). `byKey`: each key's posts
+  // (id → the post's stance on it), its forms and kinds, and its posts' items, in the order the keys came.
+  const periodTally = (period, scope) => {
     const from = dMinus(PERIOD_DAYS[period])
     const to = dMinus(1)
     const start = warsawStart(from)
@@ -710,29 +724,45 @@ async (page, modes = {}) => {
     }
     const investment = posts.filter((item) => item.assessment.resultSource !== 'prefilter'
       && item.assessment.output.relevance !== 'not_investment_related')
-    // Each key's posts with their stance, its forms and kinds, in the order the keys came.
     const byKey = new Map()
     for (const item of scope === 'all' ? posts : investment) {
       for (const t of item.assessment.output.targets) {
         const key = targetKey(t.anchor.quote)
         if (key === '') continue
-        const entry = byKey.get(key) ?? { stances: new Map(), forms: new Map(), kinds: new Map() }
+        const entry = byKey.get(key) ?? { stances: new Map(), forms: new Map(), kinds: new Map(), items: new Map() }
         byKey.set(key, entry)
         const stance = stanceOf(t.stance.direction)
         const before = entry.stances.get(item.id)
         entry.stances.set(item.id, before === undefined || before === stance ? stance : 'other')
+        entry.items.set(item.id, item)
         const form = stripWhitespace(t.anchor.quote)
         entry.forms.set(form, (entry.forms.get(form) ?? 0) + 1)
         entry.kinds.set(t.kind, (entry.kinds.get(t.kind) ?? 0) + 1)
       }
     }
-    const count = (entry, stance) => [...entry.stances.values()].filter((s) => s === stance).length
-    const rows = [...byKey.entries()].map(([key, entry]) => ({
+    return { from, to, posts, investment, byKey }
+  }
+  // A key's row: its most frequent form and kind, its posts by their stance (posts = bullish + bearish + other).
+  const targetRow = (key, entry) => {
+    const count = (stance) => [...entry.stances.values()].filter((s) => s === stance).length
+    return {
       key, name: mostFrequent(entry.forms, byCodeUnits),
       kind: mostFrequent(entry.kinds, (a, b) => KINDS.indexOf(a) - KINDS.indexOf(b)),
-      posts: entry.stances.size, bullish: count(entry, 'bullish'), bearish: count(entry, 'bearish'),
-      other: count(entry, 'other'),
-    }))
+      posts: entry.stances.size, bullish: count('bullish'), bearish: count('bearish'), other: count('other'),
+    }
+  }
+  const catalogue = (url) => {
+    const params = pageParams(url, 50)
+    // Like the API: an absent or empty period, scope or order is its default, any other value a contract value.
+    const period = url.searchParams.get('period') || '7d'
+    const scope = url.searchParams.get('scope') || 'investment'
+    const order = url.searchParams.get('order') || 'posts'
+    const rawQ = url.searchParams.get('q')
+    if (params === null || !Object.hasOwn(PERIOD_DAYS, period) || !SCOPES.includes(scope) || !ORDERS.includes(order)
+      || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0')))) return null
+    const { pageNumber, size } = params
+    const { from, to, posts, investment, byKey } = periodTally(period, scope)
+    const rows = [...byKey.entries()].map(([key, entry]) => targetRow(key, entry))
     // q: a key matches when it contains q normalized as a key; nothing left of it is no condition.
     const needle = rawQ === null ? '' : targetKey(rawQ)
     const named = needle === '' ? rows : rows.filter((row) => row.key.includes(needle))
@@ -745,6 +775,43 @@ async (page, modes = {}) => {
     return {
       items: sorted.slice(pageNumber * size, (pageNumber + 1) * size), page: pageNumber, size, total: sorted.length,
       period, from, to, order, scope, scopeCounts,
+    }
+  }
+  // A target's card, like posts/api/TargetController.card with TargetCatalog.card: one key of the catalogue's tally —
+  // its row, the key's posts in each scope (equal), and its newest posts (CARD_STATEMENTS), newest first (publishedAt,
+  // then the id, both descending), each with the author's different stances on the key in the order of the assessment's
+  // targets: a direction and whether it is hedged (its assertiveness). A key no post names is a card of zeros named by
+  // the key, without a kind; null = a 400 invalid_request.
+  const CARD_STATEMENTS = 20
+  const card = (url) => {
+    const period = url.searchParams.get('period') || '7d'
+    const scope = url.searchParams.get('scope') || 'investment'
+    const rawKey = url.searchParams.get('key')
+    if (rawKey === null || !Object.hasOwn(PERIOD_DAYS, period) || !SCOPES.includes(scope)) return null
+    const key = targetKey(rawKey)
+    if (key === '' || key.length > 100) return null
+    const { from, to, byKey } = periodTally(period, scope)
+    const entry = byKey.get(key)
+    const common = { key, period, from, to, scope }
+    if (entry === undefined) {
+      return { ...common, name: key, kind: null, scopeCounts: { investment: 0, all: 0 }, posts: 0, bullish: 0, bearish: 0,
+        other: 0, statements: [] }
+    }
+    const { name, kind, posts, bullish, bearish, other } = targetRow(key, entry)
+    const stancesOf = (item) => {
+      const seen = new Set()
+      return item.assessment.output.targets.filter((t) => targetKey(t.anchor.quote) === key)
+        .map((t) => ({ direction: t.stance.direction, hedged: t.stance.assertiveness === 'hedged' }))
+        .filter((s) => !seen.has(`${s.direction}/${s.hedged}`) && seen.add(`${s.direction}/${s.hedged}`))
+    }
+    const newest = [...entry.items.values()].sort((a, b) => byCodeUnits(b.publishedAt, a.publishedAt) || byCodeUnits(b.id, a.id))
+      .slice(0, CARD_STATEMENTS)
+    return {
+      ...common, name, kind, scopeCounts: { investment: posts, all: posts }, posts, bullish, bearish, other,
+      statements: newest.map((item) => ({
+        postId: item.id, source: item.source, channel: item.channel, itemType: item.itemType,
+        publishedAt: item.publishedAt, title: item.title, author: item.author, stances: stancesOf(item),
+      })),
     }
   }
   await page.unrouteAll().catch(() => {})
@@ -932,9 +999,9 @@ async (page, modes = {}) => {
         scopeCounts: { investment: investment.length, all: filtered.length },
       })
     }
-    if (p === '/api/targets') {
+    if (p === '/api/targets' || p === '/api/targets/card') {
       // Like the API: a bad parameter is a 400 at once, before the controller (and before any mode).
-      const body = catalogue(url)
+      const body = p === '/api/targets' ? catalogue(url) : card(url)
       if (body === null) return invalid(route)
       if (MODE === 'loading') await hang()
       if (MODE === 'error') return json(route, { detail: 'internal_error' }, 500)

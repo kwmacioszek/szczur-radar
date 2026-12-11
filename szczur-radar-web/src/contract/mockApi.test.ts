@@ -61,10 +61,7 @@ const contract: Record<string, unknown> = Object.fromEntries(
 )
 
 /** Contract files without a route in ROUTES, each with the reason. A phase that gives the file a route removes it. */
-const NOT_COVERED: Record<string, string> = {
-  'target-card.json': 'trasa atrapy w fazie 3 (target-card-stance-shares)',
-  'target-card-empty.json': 'trasa atrapy w fazie 3 (target-card-stance-shares)',
-}
+const NOT_COVERED: Record<string, string> = {}
 
 const RUN_ENUMS: Record<string, ValueSet> = {
   '$.kind': 'runKind',
@@ -303,6 +300,37 @@ const ROUTES: Route[] = [
         enums: { '$.period': 'targetPeriod', '$.order': 'targetOrder', '$.scope': 'postScope' },
       },
       { at: '$.items[]', refs: [{ file: 'targets-page.json', at: '$.items[]' }], enums: { '$.kind': 'targetKind' } },
+    ],
+  },
+  {
+    // A card with hedged and unhedged stances (cdr, pko), one post with two stances on the key (pge), the scope all, and
+    // a key no post names (the empty card); in 30d of FIXED_NOW, the period that has the feed's posts.
+    name: 'GET /api/targets/card (keys with one and two stances, both scopes, a key no post names)',
+    request: { method: 'GET', path: '/api/targets/card?key=orlen' },
+    fetch: async () => {
+      const api = await installMock({ now: FIXED_NOW })
+      const card = (query: string) => ok(api, 'GET', `/api/targets/card?period=30d&${query}`)
+      return [
+        await card('key=orlen'), await card('key=cdr'), await card('key=pko&scope=all'), await card('key=pge'),
+        await card('key=%23Zzz'),
+      ]
+    },
+    checks: [
+      {
+        at: '$',
+        refs: [
+          { file: 'target-card.json', at: '$' },
+          { file: 'target-card-empty.json', at: '$' },
+        ],
+        enums: {
+          '$.period': 'targetPeriod',
+          '$.scope': 'postScope',
+          '$.kind': 'targetKind',
+          '$.statements[].source': 'source',
+          '$.statements[].itemType': 'itemType',
+          '$.statements[].stances[].direction': 'direction',
+        },
+      },
     ],
   },
   {
@@ -692,10 +720,25 @@ const ROWS: Row[] = [
     name: `the catalogue with ${query.slice(0, 20)} is a bad request`, method: 'GET', path: `/api/targets?${query}`,
     status: 400, detail: 'invalid_request',
   })),
+  // the card's parameters: the key is required and, once normalized as a key, not empty and at most 100 characters;
+  // period and scope as the catalogue's (posts/api/TargetController.card)
+  ...['key=orlen', 'key=%23ORLEN', 'key=%23%20orlen', 'key=usd%2Fpln', 'key=zzz', `key=${'a'.repeat(rules.limits.feedQueryMaxLength)}`,
+    'key=orlen&period=yesterday', 'key=orlen&period=7d', 'key=orlen&period=30d', 'key=orlen&period=', 'key=orlen&scope=all',
+    'key=orlen&scope='].map((query): Row => ({
+    name: `the card with ${query.slice(0, 24)} is allowed`, method: 'GET', path: `/api/targets/card?${query}`, status: 200,
+  })),
+  ...['', 'period=7d', 'key=', 'key=%20', 'key=%23', 'key=%23%20%23', `key=${'a'.repeat(rules.limits.feedQueryMaxLength + 1)}`,
+    'key=orlen&period=today', 'key=orlen&period=7D', 'key=orlen&period=LAST_7_DAYS', 'key=orlen&scope=zzz',
+    'key=orlen&scope=ALL'].map((query): Row => ({
+    name: `the card with ${query.slice(0, 24) || 'no query'} is a bad request`, method: 'GET',
+    path: `/api/targets/card?${query}`, status: 400, detail: 'invalid_request',
+  })),
+  { name: 'the card: a bad request outranks MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/targets/card?key=orlen&period=today', status: 400, detail: 'invalid_request' },
   { name: 'the catalogue: a bad request outranks MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/targets?period=today', status: 400, detail: 'invalid_request' },
 
   // a mode's error answer is the API's unexpected error
   { name: 'the catalogue: MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/targets', status: 500, detail: 'internal_error' },
+  { name: 'the card: MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/targets/card?key=orlen', status: 500, detail: 'internal_error' },
   { name: 'freshness: error', constants: { FRESHNESS: 'error' }, method: 'GET', path: '/api/freshness', status: 500, detail: 'internal_error' },
   { name: 'quality: error', constants: { QUALITY: 'error' }, method: 'GET', path: '/api/admin/assessment-quality', status: 500, detail: 'internal_error' },
 ]
@@ -880,6 +923,35 @@ describe('dev/mock-api.js behaves like the API', () => {
         items: [], total: 0, scope, scopeCounts: { investment: 0, all: 0 },
       })
     }
+  })
+
+  it('the card of a key no post of the period names is a card of zeros named by its key, not a 404', async () => {
+    const api = await installMock()
+    const zeros = {
+      name: 'zzz', kind: null, scopeCounts: { investment: 0, all: 0 }, posts: 0, bullish: 0, bearish: 0, other: 0, statements: [],
+    }
+    // 7d, the default, has no post of the feed: even orlen is a card of zeros there.
+    expect(await ok(api, 'GET', '/api/targets/card?key=%23ZZZ')).toEqual({
+      key: 'zzz', period: '7d', from: dMinus(7), to: dMinus(1), scope: 'investment', ...zeros,
+    })
+    expect(await ok(api, 'GET', '/api/targets/card?key=orlen&period=yesterday&scope=all')).toEqual({
+      key: 'orlen', period: 'yesterday', from: dMinus(1), to: dMinus(1), scope: 'all', ...zeros, name: 'orlen',
+    })
+    const empty = await installMock({ MODE: 'empty', now: FIXED_NOW })
+    expect(await ok(empty, 'GET', '/api/targets/card?key=orlen&period=30d')).toEqual({
+      key: 'orlen', period: '30d', from: dMinus(30), to: dMinus(1), scope: 'investment', ...zeros, name: 'orlen',
+    })
+  })
+
+  it('the card normalizes its key as a key and is the same in both scopes', async () => {
+    const api = await installMock({ now: FIXED_NOW })
+    const card = (query: string) => ok(api, 'GET', `/api/targets/card?period=30d&${query}`) as Promise<{ scope: string }>
+    const orlen = await card('key=orlen')
+    expect(orlen).toMatchObject({ key: 'orlen', name: 'Orlen', kind: 'company', posts: 24, bullish: 24, scope: 'investment' })
+    expect(await card('key=%23%20ORLEN')).toEqual(orlen)
+    expect(await card('key=orlen&scope=all')).toEqual({ ...orlen, scope: 'all' })
+    // The key is equal, not contained: pkn has its own card.
+    expect(await card('key=pk')).toMatchObject({ posts: 0 })
   })
 
   describe('the feed\'s days of publication', () => {
@@ -1121,6 +1193,11 @@ describe('the mock\'s suspended answers wait 60 s (fake clocks)', () => {
     expect((await answersAt60s(api, 'GET', '/api/targets')).status).toBe(200)
   })
 
+  it('the card in MODE loading is answered at 60 s, not before', async () => {
+    const api = await installMock({ MODE: 'loading' })
+    expect((await answersAt60s(api, 'GET', '/api/targets/card?key=orlen')).status).toBe(200)
+  })
+
   it('a later feed page in MODE loading-next is answered at 60 s, page 0 at once', async () => {
     const api = await installMock({ MODE: 'loading-next' })
     expect(await answersAfter(api, 0, 'GET', '/api/posts?page=0')).toBe(true)
@@ -1243,6 +1320,83 @@ describe('the mock\'s data is a state the API produces', () => {
       const named = feed.filter((post) => post.assessment.output.targets.some((t) => targetKey(t.anchor.quote) === row.key))
       expect(named.length, row.key).toBe(row.posts)
     }
+  })
+
+  it.each(['investment', 'all'])('the card of each key of the catalogue of 30d in the scope %s is its row, and counts the key\'s posts by a rule of its own', async (scope) => {
+    type FeedPost = {
+      id: string
+      source: string
+      channel: string
+      itemType: string
+      publishedAt: string
+      title: string | null
+      author: string | null
+      assessment: { output: { targets: { anchor: { quote: string }; stance: { direction: string; assertiveness: string | null } }[] } }
+    }
+    type Card = {
+      key: string
+      name: string
+      kind: string
+      scopeCounts: { investment: number; all: number }
+      posts: number
+      bullish: number
+      bearish: number
+      other: number
+      statements: (Omit<FeedPost, 'assessment'> & { postId: string; stances: { direction: string; hedged: boolean }[] })[]
+    }
+    const api = await installMock({ now: FIXED_NOW })
+    const rows = (await pages(api, '/api/targets', 50, `&period=30d&scope=${scope}`)).items as {
+      key: string; name: string; kind: string; posts: number; bullish: number; bearish: number; other: number
+    }[]
+    // The rows are the same in both scopes (the posts out of the investment scope have no targets), so one feed serves.
+    const feed = (await pages(api, '/api/posts', 50, '&scope=all')).items as FeedPost[]
+    let capped = 0
+    let twoStances = 0
+    for (const row of rows) {
+      const card = (await ok(api, 'GET', `/api/targets/card?key=${encodeURIComponent(row.key)}&period=30d&scope=${scope}`)) as Card
+      // The card is the row of its key, and its key's posts in both scopes
+      expect(card, row.key).toMatchObject({ key: row.key, name: row.name, kind: row.kind, posts: row.posts,
+        bullish: row.bullish, bearish: row.bearish, other: row.other, scopeCounts: { investment: row.posts, all: row.posts } })
+      // The posts of the key and their stances counted here, by the rule of TargetTally and not by the mock's code: a
+      // post is bullish or bearish when every target of the key in it is that direction, otherwise other (any other
+      // direction, or targets of the key in different stances).
+      const named = feed.filter((post) => post.assessment.output.targets.some((t) => targetKey(t.anchor.quote) === row.key))
+      const expected = { posts: named.length, bullish: 0, bearish: 0, other: 0 }
+      const targetsOf = (post: FeedPost) => post.assessment.output.targets.filter((t) => targetKey(t.anchor.quote) === row.key)
+      for (const post of named) {
+        const stances = new Set(targetsOf(post).map((t) => (t.stance.direction === 'bullish' || t.stance.direction === 'bearish' ? t.stance.direction : 'other')))
+        const [only] = [...stances]
+        expected[stances.size === 1 ? (only as 'bullish' | 'bearish' | 'other') : 'other']++
+      }
+      expect({ posts: card.posts, bullish: card.bullish, bearish: card.bearish, other: card.other }, `${row.key}: the posts by stance`)
+        .toEqual(expected)
+      // The statements: the key's newest posts, at most 20, newest first, each as its post and its targets of the key.
+      expect(card.statements.length, row.key).toBe(Math.min(20, named.length))
+      const newest = [...named].sort((a, b) => (a.publishedAt < b.publishedAt ? 1 : a.publishedAt > b.publishedAt ? -1 : 0)).slice(0, 20)
+      expect(card.statements.map((statement) => statement.postId), `${row.key}: newest first`).toEqual(newest.map((post) => post.id))
+      for (const [i, statement] of card.statements.entries()) {
+        const post = newest[i]
+        expect(statement, `${row.key} ${post.id}`).toEqual({
+          postId: post.id, source: post.source, channel: post.channel, itemType: post.itemType, publishedAt: post.publishedAt,
+          title: post.title, author: post.author,
+          // The distinct (direction, hedged) of the key's targets in the order of the assessment
+          stances: targetsOf(post)
+            .map((t) => ({ direction: t.stance.direction, hedged: t.stance.assertiveness === 'hedged' }))
+            .filter((stance, at, all) => all.findIndex((other) => other.direction === stance.direction && other.hedged === stance.hedged) === at),
+        })
+        if (statement.stances.length === 2) twoStances++
+      }
+      if (named.length > 20) capped++
+    }
+    // At least one key has more posts than the card shows, and at least one post names its key in two stances.
+    expect(capped).toBeGreaterThan(0)
+    expect(twoStances).toBeGreaterThan(0)
+    // The post of the feed that names pge twice (mixed, bullish and hedged) counts once, in other, and has two stances.
+    const pge = (await ok(api, 'GET', `/api/targets/card?key=pge&period=30d&scope=${scope}`)) as Card
+    const both = pge.statements.find((statement) => statement.postId === id(4, 101))
+    expect(both?.stances).toEqual([{ direction: 'mixed', hedged: false }, { direction: 'bullish', hedged: true }])
+    expect(pge.other).toBe(pge.posts)
+    expect(pge.bullish + pge.bearish).toBe(0)
   })
 
   it('every last attempt carries at least one violation (AssessmentResult refuses none)', async () => {

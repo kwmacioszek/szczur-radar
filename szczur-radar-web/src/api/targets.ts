@@ -65,6 +65,15 @@ export function fetchTargets(
   return apiFetch<TargetPage>(`/api/targets?${params}`)
 }
 
+/**
+ * The card of the target `key` (a key of the catalogue: the `key` of a `TargetItem`; the API normalizes it again) in
+ * `period` and `scope`. The key goes in the query, encoded: it may hold `/`, `#` or a space (`usd/pln`).
+ */
+export function fetchTargetCard(key: string, period: TargetPeriod, scope: PostScope): Promise<TargetCard> {
+  const params = new URLSearchParams({ key, period, scope })
+  return apiFetch<TargetCard>(`/api/targets/card?${params}`)
+}
+
 /** An author's stance on a card's target: the direction, and whether it is hedged ("(ostrożnie)"). */
 export interface StatementStance {
   direction: Direction

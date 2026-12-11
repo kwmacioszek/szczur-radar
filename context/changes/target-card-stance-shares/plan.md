@@ -613,20 +613,20 @@ Trasa karty czyta ten sam strumień okresu co katalog (`post_targets` po `publis
 
 #### Automated
 
-- [x] 2.1 Testy API i kontraktu: `TargetCardApiIT`, `TargetsApiIT`, `ContractRoutesIT`, `AuthorizationCompletenessIT`, `AdminRoleIT`, `TargetTallyTest`, `ContractVariantsTest`, `SpaRulesTest`
-- [x] 2.2 Pełna bramka: `./mvnw -B verify`
-- [x] 2.3 Mutacje rdzenia: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally`
-- [x] 2.4 Kształty SPA: `npm test -- src/contract`
-- [x] 2.5 Koszt: `ReadCostProbe` z progiem 450 ms zielony; raport z trasami karty w `evidence/read-cost-card.md`
-- [x] 2.6 Celowe złamanie: zmiana `Stance.merge` czerwieni `TargetTallyTest` i `TargetCardApiIT`; cofnięte
+- [x] 2.1 Testy API i kontraktu: `TargetCardApiIT`, `TargetsApiIT`, `ContractRoutesIT`, `AuthorizationCompletenessIT`, `AdminRoleIT`, `TargetTallyTest`, `ContractVariantsTest`, `SpaRulesTest` — 6414d43a
+- [x] 2.2 Pełna bramka: `./mvnw -B verify` — 6414d43a
+- [x] 2.3 Mutacje rdzenia: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally` — 6414d43a
+- [x] 2.4 Kształty SPA: `npm test -- src/contract` — 6414d43a
+- [x] 2.5 Koszt: `ReadCostProbe` z progiem 450 ms zielony; raport z trasami karty w `evidence/read-cost-card.md` — 6414d43a
+- [x] 2.6 Celowe złamanie: zmiana `Stance.merge` czerwieni `TargetTallyTest` i `TargetCardApiIT`; cofnięte — 6414d43a
 
 ### Phase 3: Dane karty w SPA i atrapie
 
 #### Automated
 
-- [ ] 3.1 Testy SPA: `npm test` (m.in. `mockApi.test.ts`, `shapes.test.ts`, `responseTypes.test.ts`, `rules.test.ts`, `targets.test.ts`)
-- [ ] 3.2 Typy i build: `npm run build`
-- [ ] 3.3 Celowe złamanie: atrapa licząca post z dwoma stanowiskami jako `bullish` czerwieni niezmiennik karty i katalogu; cofnięte
+- [x] 3.1 Testy SPA: `npm test` (m.in. `mockApi.test.ts`, `shapes.test.ts`, `responseTypes.test.ts`, `rules.test.ts`, `targets.test.ts`)
+- [x] 3.2 Typy i build: `npm run build`
+- [x] 3.3 Celowe złamanie: atrapa licząca post z dwoma stanowiskami jako `bullish` czerwieni niezmiennik karty i katalogu; cofnięte
 
 ### Phase 4: Panel karty w SPA
 

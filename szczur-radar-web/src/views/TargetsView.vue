@@ -21,7 +21,7 @@ import PagerNav from '../components/PagerNav.vue'
 import ProportionBar from '../components/ProportionBar.vue'
 import ScopeSwitch from '../components/ScopeSwitch.vue'
 import { MAX_QUERY_LENGTH, normalizeQuery, scopeToQuery } from '../feedFilter'
-import { formatCount, formatDate, label, plural } from '../labels'
+import { PERIOD_NAME, PERIOD_SINCE, formatCount, formatDate, label, plural } from '../labels'
 import {
   TARGET_ORDERS,
   TARGET_PERIODS,
@@ -39,20 +39,6 @@ const errorState = useTemplateRef<InstanceType<typeof ErrorState>>('error-state'
 
 /** How long the name may rest before it goes into the address (and the catalogue is asked again). */
 const TYPING_PAUSE_MS = 300
-
-/** The period in the subtitle: „{N} celów w postach z …”. */
-const PERIOD_SINCE: Record<TargetPeriod, string> = {
-  yesterday: 'wczoraj',
-  '7d': 'ostatnich 7 dni',
-  '30d': 'ostatnich 30 dni',
-}
-
-/** The period in the table's caption: „Cele z liczbą postów i udziałem stanowisk, …”. */
-const PERIOD_NAME: Record<TargetPeriod, string> = {
-  yesterday: 'wczoraj',
-  '7d': 'ostatnie 7 dni',
-  '30d': 'ostatnie 30 dni',
-}
 
 /** The longest period: the empty catalogue of a shorter one leads to it. */
 const LONGEST_PERIOD: TargetPeriod = '30d'
