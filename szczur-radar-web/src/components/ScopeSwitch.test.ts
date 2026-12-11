@@ -19,7 +19,6 @@ describe('ScopeSwitch', () => {
     const buttons = wrapper.findAll('button')
     expect(buttons.map((button) => button.text())).toEqual(['Inwestycyjne 128', 'Wszystkie 165'])
     expect(buttons.map((button) => button.attributes('type'))).toEqual(['button', 'button'])
-    expect(buttons.map((button) => button.find('.scope-count').text())).toEqual(['128', '165'])
   })
 
   it.each<[PostScope, string[]]>([
@@ -50,7 +49,6 @@ describe('ScopeSwitch', () => {
     const buttons = wrapper.findAll('button')
     expect(buttons.map((button) => button.attributes('disabled'))).toEqual(['', ''])
     expect(buttons.map((button) => button.text())).toEqual(['Inwestycyjne', 'Wszystkie'])
-    expect(wrapper.find('.scope-count').exists()).toBe(false)
     expect(buttons.map((button) => button.attributes('aria-pressed'))).toEqual(['true', 'false'])
     await buttons[1].trigger('click')
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()

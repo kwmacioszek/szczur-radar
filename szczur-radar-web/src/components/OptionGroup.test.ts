@@ -63,4 +63,25 @@ describe('OptionGroup', () => {
       undefined,
     ])
   })
+
+  it('shows an option\'s count after its label, and nothing for an option without one', () => {
+    const wrapper = mount(OptionGroup, {
+      props: {
+        modelValue: 'a',
+        label: 'Zakres',
+        options: [
+          { value: 'a', label: 'Pierwsza', count: 128 },
+          { value: 'b', label: 'Druga', count: 0 },
+          { value: 'c', label: 'Trzecia', count: null },
+          { value: 'd', label: 'Czwarta' },
+        ],
+      },
+    })
+    expect(wrapper.findAll('button').map((button) => button.text())).toEqual([
+      'Pierwsza 128',
+      'Druga 0',
+      'Trzecia',
+      'Czwarta',
+    ])
+  })
 })
