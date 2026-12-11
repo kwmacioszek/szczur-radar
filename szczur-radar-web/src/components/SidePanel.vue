@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The panel that slides in from the right over the page (ui-design.md, "Panel boczny"): a post's assessment now, a
-// target's card later (S-58). It holds only the dialog's mechanics and its frame, never what it shows: the bar (`bar`:
+// The panel that slides in from the right over the page (ui-design.md, "Panel boczny"): a post's assessment or a
+// target's card (S-58). It holds only the dialog's mechanics and its frame, never what it shows: the bar (`bar`:
 // the metadata and the buttons, the close button among them) and the content below it, which scrolls on its own.
 // The WAI-ARIA dialog pattern: `role="dialog"` with `aria-modal="true"`, named by the content's heading
 // (`labelledby`). While it is mounted the rest of the page (`#app`) is inert under a scrim and does not scroll; both

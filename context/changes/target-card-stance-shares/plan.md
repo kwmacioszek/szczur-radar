@@ -624,18 +624,18 @@ Trasa karty czyta ten sam strumień okresu co katalog (`post_targets` po `publis
 
 #### Automated
 
-- [x] 3.1 Testy SPA: `npm test` (m.in. `mockApi.test.ts`, `shapes.test.ts`, `responseTypes.test.ts`, `rules.test.ts`, `targets.test.ts`)
-- [x] 3.2 Typy i build: `npm run build`
-- [x] 3.3 Celowe złamanie: atrapa licząca post z dwoma stanowiskami jako `bullish` czerwieni niezmiennik karty i katalogu; cofnięte
+- [x] 3.1 Testy SPA: `npm test` (m.in. `mockApi.test.ts`, `shapes.test.ts`, `responseTypes.test.ts`, `rules.test.ts`, `targets.test.ts`) — b882e03f
+- [x] 3.2 Typy i build: `npm run build` — b882e03f
+- [x] 3.3 Celowe złamanie: atrapa licząca post z dwoma stanowiskami jako `bullish` czerwieni niezmiennik karty i katalogu; cofnięte — b882e03f
 
 ### Phase 4: Panel karty w SPA
 
 #### Automated
 
-- [ ] 4.1 Testy SPA: `npm test` (router, `scroll`, `TargetsView`, `TargetPanel`, `TargetPanelBar`, `ProportionBar`, `StanceText`, `styleContract`)
-- [ ] 4.2 Typy i build: `npm run build`
-- [ ] 4.3 Zgodność z projektem: `design-check.mjs app` zielony
-- [ ] 4.4 Celowe złamanie: usunięcie `target` z `withinOneScreen` czerwieni przypadki karty w `NotificationBell.test.ts` i `AppShell.test.ts`; cofnięte
+- [x] 4.1 Testy SPA: `npm test` (router, `scroll`, `TargetsView`, `TargetPanel`, `TargetPanelBar`, `ProportionBar`, `StanceText`, `styleContract`)
+- [x] 4.2 Typy i build: `npm run build`
+- [x] 4.3 Zgodność z projektem: `design-check.mjs app` zielony
+- [x] 4.4 Celowe złamanie: usunięcie `target` z `withinOneScreen` czerwieni przypadki karty w `NotificationBell.test.ts` i `AppShell.test.ts`; cofnięte
 
 ### Phase 5: E2E, wzorce i projekt
 

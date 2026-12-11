@@ -4,9 +4,12 @@
 // searched for, the order and the page live in the address (targetsQuery.ts), so a refresh, a link and back/forward
 // keep them. As on the list of posts (FeedView): an answer overtaken by a later request is dropped, the table, its
 // counts and its pager are read from the answer on screen (`shown`), never from the address, and the heading takes
-// the focus once a new list of the view's own controls is there. A target's name leads to the list of its posts
-// (`/posts?q=<key>`) in the same scope until the target's card comes (S-58).
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+// the focus once a new list of the view's own controls is there. A target's name opens its card (S-58) in a panel over
+// the catalogue (`/targets/<key>`, the child route, views/TargetPanel.vue), with the catalogue's keys kept: the
+// catalogue stays mounted under it, its open row marked, and neither scrolls nor takes the focus while the panel is
+// open; the focus comes back to the row's name when the panel closes. The panel's steps go through the catalogue's
+// order, across the edge of its page too, as a post's panel goes through the list of posts (FeedView).
+import { type ComponentPublicInstance, computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { PostScope, ScopeCounts } from '../api/posts'
 import { TARGETS_PAGE_SIZE, type TargetOrder, type TargetPage, type TargetPeriod, fetchTargets } from '../api/targets'
@@ -18,10 +21,12 @@ import LoadingState from '../components/LoadingState.vue'
 import OptionGroup, { type GroupOption } from '../components/OptionGroup.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PagerNav from '../components/PagerNav.vue'
+import type { PostPosition, StepDirection } from '../components/PostPanelBar.vue'
 import ProportionBar from '../components/ProportionBar.vue'
 import ScopeSwitch from '../components/ScopeSwitch.vue'
-import { MAX_QUERY_LENGTH, normalizeQuery, scopeToQuery } from '../feedFilter'
+import { MAX_QUERY_LENGTH, normalizeQuery } from '../feedFilter'
 import { PERIOD_NAME, PERIOD_SINCE, formatCount, formatDate, label, plural } from '../labels'
+import { isTargetsScreen } from '../router/screens'
 import {
   TARGET_ORDERS,
   TARGET_PERIODS,
@@ -152,9 +157,183 @@ const resultText = computed(() => {
 /** What the button of the order says: the order on screen in the address. */
 const orderText = computed(() => `Kolejność: ${label('targetOrder', query.value.order)}`)
 
-/** The list of a target's posts, in the scope of the catalogue: its key is the list's filter by target. */
-function postsOf(key: string) {
-  return { name: 'posts', query: { q: key, ...scopeToQuery(query.value.scope) } }
+/** A target's card over the catalogue, with the catalogue's keys: closing it leaves the catalogue as it was. */
+function cardOf(key: string) {
+  return { name: 'target', params: { name: key }, query: route.query }
+}
+
+// --- a target's card over the catalogue ---------------------------------------------------------
+/** The rows of the page on screen, for the card over the catalogue (its child route); none while none are shown. */
+const panelItems = computed(() => (listOnScreen.value && shown.value ? shown.value.result.items : []))
+
+/** The key of the target whose card is open over the catalogue, if any: its row is the selected one. */
+const openKey = computed(() =>
+  route.name === 'target' && typeof route.params.name === 'string' ? route.params.name : null,
+)
+
+/**
+ * A card is open over the catalogue: a page that ends loading under it (another scope from the card's switch, a step's
+ * page) neither scrolls nor takes the focus, which the panel holds over the inert catalogue.
+ */
+function panelOpen(): boolean {
+  return openKey.value !== null
+}
+
+/**
+ * The open target's place in the whole catalogue, from the page on screen; null when it is not on that page (a link to
+ * a target off it), with no table on screen, and while another list loads (its rows would not be the catalogue's).
+ */
+const position = computed<PostPosition | null>(() => {
+  if (!listOnScreen.value || !shown.value || loading.value?.kind === 'fresh' || openKey.value === null) return null
+  const { query: shownQuery, result } = shown.value
+  const index = result.items.findIndex((item) => item.key === openKey.value)
+  if (index < 0) return null
+  return {
+    number: shownQuery.page * TARGETS_PAGE_SIZE + index + 1,
+    total: result.total,
+    hasPrevious: index > 0 || shownQuery.page > 0,
+    hasNext: index < result.items.length - 1 || shownQuery.page < pages.value - 1,
+  }
+})
+
+/**
+ * A step of the card across the edge of the page on screen: the address already has the target with the neighbouring
+ * page (`page`), which loads as any page change does (the table stays); once it is on screen the address moves to its
+ * first target (`next`) or its last one (`previous`). Any other navigation meanwhile drops it.
+ */
+let crossing: { direction: StepDirection; key: string; page: number; list: TargetsQuery } | null = null
+/** The step whose page is loading: both steps are off, the pressed one busy. */
+const stepping = ref<StepDirection | null>(null)
+/** A step whose page failed, with the address it put back; it goes as soon as the address changes. */
+const stepFailure = ref<{ direction: StepDirection; path: string } | null>(null)
+const stepError = computed(() =>
+  stepFailure.value !== null && stepFailure.value.path === route.fullPath ? stepFailure.value.direction : null,
+)
+
+/** The address still is the one the crossing step went to: its target, its page and its list. */
+function crossingCurrent(step: NonNullable<typeof crossing>): boolean {
+  return openKey.value === step.key && query.value.page === step.page && sameTargetsList(query.value, step.list)
+}
+
+/** The catalogue's query (its keys, and any other) with the given page. */
+function queryWithPage(target: number) {
+  return { ...route.query, page: target > 0 ? String(target) : undefined }
+}
+
+/**
+ * The previous or the next target of the catalogue. On the page on screen the address moves to it at once, from that
+ * page (not from the address: a page may be loading under the panel); past the page's edge the neighbouring page loads
+ * first. Ignored while a step is under way or at an end of the catalogue. `replace`: "back" and "Zamknij cel" still
+ * close the panel.
+ */
+function step(direction: StepDirection): void {
+  const at = position.value
+  if (stepping.value !== null || !at || !shown.value) return
+  if (direction === 'previous' ? !at.hasPrevious : !at.hasNext) return
+  stepFailure.value = null
+  const { query: shownQuery, result } = shown.value
+  const index = result.items.findIndex((item) => item.key === openKey.value)
+  const neighbour = result.items[direction === 'next' ? index + 1 : index - 1]
+  if (neighbour) {
+    void router.replace({ name: 'target', params: { name: neighbour.key }, query: queryWithPage(shownQuery.page) })
+    return
+  }
+  const target = direction === 'next' ? shownQuery.page + 1 : shownQuery.page - 1
+  crossing = { direction, key: openKey.value!, page: target, list: query.value }
+  stepping.value = direction
+  void router.replace({ name: 'target', params: { name: crossing.key }, query: queryWithPage(target) })
+}
+
+/**
+ * The crossing step's page is on screen: the address moves to the target next to the one the step started from. The
+ * catalogue may have changed since the page on screen was read (the nightly run, or a period ending at another
+ * yesterday), so that target may be on the new page too; when it is not, the step goes to the page's first target
+ * (`next`) or its last one (`previous`). When there is none to go to the panel stays on its target. `stepping` ends only
+ * after the address has moved, so the panel tells a step that stayed from one that moved. False when there was none.
+ */
+function completeCrossing(): boolean {
+  const step = crossing
+  if (step === null || !crossingCurrent(step) || shown.value?.query.page !== step.page) return false
+  crossing = null
+  const items = shown.value.result.items
+  const from = items.findIndex((item) => item.key === step.key)
+  const target =
+    from >= 0
+      ? items[step.direction === 'next' ? from + 1 : from - 1]
+      : step.direction === 'next'
+        ? items[0]
+        : items.at(-1)
+  if (!target) {
+    stepping.value = null
+    return true
+  }
+  void router.replace({ name: 'target', params: { name: target.key }, query: route.query }).finally(() => {
+    stepping.value = null
+  })
+  return true
+}
+
+/** Set while a failed step puts the page on screen back into the address: there is nothing to load. */
+let restoringStep = false
+
+/**
+ * The crossing step's page failed: the table and the card stay, the address goes back to the page on screen, and the
+ * panel says so. False when there was no such step.
+ */
+async function failCrossing(): Promise<boolean> {
+  const step = crossing
+  if (step === null || !crossingCurrent(step) || !shown.value) return false
+  crossing = null
+  loading.value = null
+  const back = router.resolve({ name: 'target', params: { name: step.key }, query: queryWithPage(shown.value.query.page) })
+  stepFailure.value = { direction: step.direction, path: back.fullPath }
+  restoringStep = true
+  try {
+    await router.replace(back)
+  } finally {
+    restoringStep = false
+    // With the address back, so the panel sees the step's end together with its error.
+    stepping.value = null
+  }
+  return true
+}
+
+// Another navigation during a crossing step (closing, "back", another target) drops it; a step's error goes with its
+// address.
+watch(
+  () => route.fullPath,
+  (path) => {
+    if (crossing !== null && !crossingCurrent(crossing)) {
+      crossing = null
+      stepping.value = null
+    }
+    if (stepFailure.value !== null && stepFailure.value.path !== path) stepFailure.value = null
+  },
+)
+
+/** The names of the rows on screen by their target's key, for the focus to come back to one when its card closes. */
+const rows = new Map<string, HTMLElement>()
+
+function setRow(key: string, link: Element | ComponentPublicInstance | null): void {
+  const element = link && '$el' in link ? (link.$el as HTMLElement) : null
+  if (element) rows.set(key, element)
+  else rows.delete(key)
+}
+
+/** Set while the view goes: the panel over it goes with it, and nothing is left to take the focus. */
+let leaving = false
+
+/**
+ * The card of a target is gone (closed, or "back"): the focus goes back to that target's name in its row, or to the
+ * heading when the target is not on this page. Once the panel has left the page, so the catalogue is no longer inert.
+ */
+function onPanelClosed(key: string): void {
+  void nextTick(() => {
+    if (leaving) return
+    const row = rows.get(key)
+    if (row) row.focus()
+    else header.value?.focus()
+  })
 }
 
 async function load(target: TargetsQuery, kind: LoadKind, after: After): Promise<void> {
@@ -168,16 +347,17 @@ async function load(target: TargetsQuery, kind: LoadKind, after: After): Promise
     shown.value = { query: target, result }
     failed.value = false
     loading.value = null
+    // The card's new rows first, so the target the step comes to is one of them.
     await nextTick()
-    if (id !== latestLoad) return
+    if (id !== latestLoad || completeCrossing() || panelOpen()) return
     if (after === 'top') window.scrollTo({ top: 0 })
     if (after !== 'none') header.value?.focus()
   } catch {
-    if (id !== latestLoad) return
+    if (id !== latestLoad || (await failCrossing())) return
     failed.value = true
     loading.value = null
     await nextTick()
-    if (id !== latestLoad) return
+    if (id !== latestLoad || panelOpen()) return
     if (after === 'top') {
       window.scrollTo({ top: 0 })
       header.value?.focus()
@@ -269,6 +449,7 @@ function showLongest(): void {
 }
 
 onBeforeUnmount(() => {
+  leaving = true
   latestLoad++
   cancelTyping()
 })
@@ -279,18 +460,19 @@ onBeforeUnmount(() => {
 watch(
   query,
   (next, previous) => {
-    // Leaving the view for another page of the shell: its address is not the catalogue's.
-    if (route.name !== 'targets') return
+    // Leaving the view for another page of the shell: its address is not the catalogue's (nor a card's over it).
+    if (!isTargetsScreen(route)) return
     if (previous === undefined) {
       void load(next, 'fresh', 'none')
       return
     }
     const sameList = sameTargetsList(next, previous)
     if (sameList && next.page === previous.page) return
-    // Back to the page on screen while another one loads ("Następne", then back): that load is dropped.
+    // Back to the page on screen while another one loads ("Następne", then back), or after a step's page failed: that
+    // load is dropped and nothing is fetched; the view goes to the top and the heading, unless a card is open over it.
     if (
       sameList &&
-      loading.value?.kind === 'page' &&
+      (loading.value?.kind === 'page' || restoringStep) &&
       shown.value !== null &&
       sameTargetsList(shown.value.query, next) &&
       shown.value.query.page === next.page
@@ -298,6 +480,7 @@ watch(
       latestLoad++
       loading.value = null
       void nextTick(() => {
+        if (panelOpen()) return
         window.scrollTo({ top: 0 })
         header.value?.focus()
       })
@@ -408,9 +591,14 @@ watch(
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in shown.result.items" :key="item.key">
+            <tr v-for="item in shown.result.items" :key="item.key" :class="{ 'is-selected': item.key === openKey }">
               <th scope="row" class="name">
-                <RouterLink :to="postsOf(item.key)">{{ item.name }}</RouterLink>
+                <RouterLink
+                  :ref="(link) => setRow(item.key, link)"
+                  :to="cardOf(item.key)"
+                  :aria-current="item.key === openKey ? 'true' : undefined"
+                  >{{ item.name }}</RouterLink
+                >
                 {{ ' ' }}
                 <span class="kind">{{ label('targetKind', item.kind) }}</span>
               </th>
@@ -436,6 +624,16 @@ watch(
         />
       </template>
     </div>
+    <!-- A target's card opened from the catalogue, in a panel over it (views/TargetPanel.vue), with the rows of the page
+         on screen. -->
+    <RouterView
+      :items="panelItems"
+      :position="position"
+      :stepping="stepping"
+      :step-error="stepError"
+      @closed="onPanelClosed"
+      @step="step"
+    />
   </section>
 </template>
 

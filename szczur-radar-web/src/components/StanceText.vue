@@ -3,14 +3,21 @@
 // green from red). The word comes from labels.ts; "(ostrożnie)" follows it when the author hedges. With `target`
 // (and `kind`) it is the target with its stance in one marker: the name first, which is cut short with an ellipsis on a
 // narrow screen, never the stance.
-import type { Direction, Stance } from '../api/posts'
+// It reads only the direction and whether the author hedges: an assessment's stance says it as its `assertiveness`, a
+// target's card (S-58) as `hedged`, and neither needs the fields it does not read (an assessment's `claim_ids`).
+import { computed } from 'vue'
+import type { Assertiveness, Direction } from '../api/posts'
+import type { StatementStance } from '../api/targets'
 import { label } from '../labels'
 import AppIcon from './AppIcon.vue'
 import type { IconName } from './iconNames'
 
-withDefaults(
+/** What the marker reads of a stance: its direction, and its hedge as an assessment or a card says it. */
+export type StanceMark = { direction: Direction; assertiveness: Assertiveness | null } | StatementStance
+
+const props = withDefaults(
   defineProps<{
-    stance: Stance
+    stance: StanceMark
     /** The target's name: the marker is then a target with its stance. */
     target?: string
     /** The target's kind, after its name. */
@@ -28,6 +35,11 @@ const MARKS: Record<Direction, IconName> = {
   not_expressed: 's-none',
   unclear: 's-none',
 }
+
+/** "(ostrożnie)": the author hedges. */
+const hedged = computed(() =>
+  'hedged' in props.stance ? props.stance.hedged : props.stance.assertiveness === 'hedged',
+)
 </script>
 
 <template>
@@ -36,7 +48,7 @@ const MARKS: Record<Direction, IconName> = {
     <span v-if="kind" class="kind">{{ kind }}</span>
     <AppIcon class="mark" :name="MARKS[stance.direction]" />
     <span class="t-stance">{{ label('direction', stance.direction) }}</span>
-    <span v-if="stance.assertiveness === 'hedged'" class="t-hedge"> (ostrożnie)</span>
+    <span v-if="hedged" class="t-hedge"> (ostrożnie)</span>
   </span>
 </template>
 

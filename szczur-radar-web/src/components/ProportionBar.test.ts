@@ -50,4 +50,45 @@ describe('ProportionBar', () => {
     expect(bar.findAll('.segment')).toHaveLength(0)
     expect(wrapper.text()).toBe('Brak stanowisk')
   })
+
+  describe('the large bar of a card', () => {
+    function mountLarge(bullish: number, bearish: number, other: number) {
+      return mount(ProportionBar, { props: { bullish, bearish, other, target: 'Orlen', size: 'lg' } })
+    }
+
+    it('is thicker and says its numbers under it, in the forms of its description', () => {
+      const wrapper = mountLarge(33, 17, 11)
+      expect(wrapper.get('[role="img"]').classes()).toContain('lg')
+      expect(wrapper.findAll('.legend span').map((share) => share.text())).toEqual([
+        '33 wzrostowe',
+        '17 spadkowych',
+        '11 pozostałych',
+      ])
+      expect(wrapper.get('[role="img"]').attributes('aria-label')).toBe(
+        'Stanowiska wobec Orlen: 33 wzrostowe, 17 spadkowych, 11 pozostałych',
+      )
+    })
+
+    it('colours each count by its stance and mutes a count of 0', () => {
+      const wrapper = mountLarge(0, 7, 2)
+      expect(wrapper.findAll('.legend span').map((share) => [share.text(), share.classes()])).toEqual([
+        ['0 wzrostowych', ['share-other']],
+        ['7 spadkowych', ['share-bearish']],
+        ['2 pozostałe', ['share-other']],
+      ])
+      expect(mountLarge(1, 0, 0).get('.legend span').classes()).toEqual(['share-bullish'])
+    })
+
+    it('has „Brak stanowisk” and no legend without stances', () => {
+      const wrapper = mountLarge(0, 0, 0)
+      expect(wrapper.find('.legend').exists()).toBe(false)
+      expect(wrapper.text()).toBe('Brak stanowisk')
+    })
+
+    it('leaves the thin bar of a row as it was: no legend, no class of its own', () => {
+      const wrapper = mountBar(33, 17, 11)
+      expect(wrapper.get('[role="img"]').classes()).toEqual(['bar'])
+      expect(wrapper.find('.legend').exists()).toBe(false)
+    })
+  })
 })
