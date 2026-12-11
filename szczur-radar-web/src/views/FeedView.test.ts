@@ -840,11 +840,21 @@ describe('FeedView', () => {
       return wrapper.find(`form[role="search"] ${selector}`).element as HTMLInputElement | HTMLSelectElement
     }
 
+    /** The panel's field "Spółka lub temat" (the search field over the panel is a search field too). */
+    const TARGET_FIELD = '[role="group"] input[type="search"]'
+    const SEARCH_FIELD = 'input[aria-label="Szukaj w postach"]'
+
+    /** Opens the filter's panel under "Filtry". */
+    async function openFilters(wrapper: VueWrapper): Promise<void> {
+      await wrapper.find('form button[aria-expanded]').trigger('click')
+    }
+
     it('reads the filter from the address and fills the form', async () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 3))
       const { wrapper } = await mountFeed('/posts?q=cdr&direction=bullish')
       expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'cdr', direction: 'bullish' }, 'investment')
-      expect(field(wrapper, 'input[type="search"]').value).toBe('cdr')
+      expect(field(wrapper, TARGET_FIELD).value).toBe('cdr')
+      expect(field(wrapper, SEARCH_FIELD).value).toBe('')
       expect(wrapper.findAll('form select').map((select) => (select.element as HTMLSelectElement).value)).toEqual([
         '',
         'bullish',
@@ -856,11 +866,12 @@ describe('FeedView', () => {
       const { wrapper, router } = await mountFeed('/posts?page=2', document.body)
       const heading = wrapper.find('h1').element
 
-      const text = wrapper.find('form input[type="search"]')
+      await openFilters(wrapper)
+      const text = wrapper.find(`form ${TARGET_FIELD}`)
       await text.setValue('xtb')
       await wrapper.findAll('form select')[0]!.setValue('company')
       ;(text.element as HTMLInputElement).focus()
-      await wrapper.find('form button[type="submit"]').trigger('click')
+      await button(wrapper, 'Filtruj').trigger('click')
       await flushPromises()
 
       expect(router.currentRoute.value.query).toEqual({ q: 'xtb', kind: 'company' })
@@ -873,10 +884,10 @@ describe('FeedView', () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('101')], 120))
       const { wrapper, router } = await mountFeed('/posts?q=xtb&page=2', document.body)
       const heading = wrapper.find('h1').element
-      const text = wrapper.find('form input[type="search"]').element as HTMLInputElement
+      const text = wrapper.find(`form ${SEARCH_FIELD}`).element as HTMLInputElement
       text.focus()
 
-      await wrapper.find('form button[type="submit"]').trigger('click')
+      await button(wrapper, 'Szukaj').trigger('click')
       await flushPromises()
 
       expect(router.currentRoute.value.query).toEqual({ q: 'xtb' })
@@ -889,6 +900,48 @@ describe('FeedView', () => {
       await flushPromises()
       expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 })
       expect(document.activeElement).toBe(heading)
+    })
+
+    it('applies the words of the search field with the applied filter and scope, from the first page, the focus staying on the field', async () => {
+      vi.mocked(fetchPosts).mockResolvedValue(answer([post('101')], 120))
+      const { wrapper, router } = await mountFeed('/posts?q=orlen&scope=all&page=2', document.body)
+      const search = wrapper.find(`form ${SEARCH_FIELD}`)
+      await search.setValue('zabka')
+      ;(search.element as HTMLInputElement).focus()
+      ;(search.element as HTMLInputElement).form!.requestSubmit()
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ search: 'zabka', q: 'orlen', scope: 'all' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { search: 'zabka', q: 'orlen' }, 'all')
+      expect(window.scrollTo).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(search.element)
+      expect(wrapper.find('ul[aria-label="Włączone filtry"]').findAll('button').map((chip) => chip.text())).toEqual([
+        'Szukaj: zabka',
+        'Cel: orlen',
+        'Wyczyść filtry',
+      ])
+      // The search is no key of the panel.
+      expect(wrapper.find('form button[aria-expanded]').text()).toBe('Filtry: 1')
+    })
+
+    it('takes the search off by its marker, emptying the field, and tells its empty result from an empty feed', async () => {
+      vi.mocked(fetchPosts).mockResolvedValueOnce(answer([], 0)).mockResolvedValue(answer([post('1')], 120))
+      const { wrapper, router } = await mountFeed('/posts?search=zzz', document.body)
+      expect(wrapper.find('.posts .state h2').text()).toBe('Brak postów dla tych filtrów')
+      expect(field(wrapper, SEARCH_FIELD).value).toBe('zzz')
+
+      const chip = wrapper
+        .find('ul[aria-label="Włączone filtry"]')
+        .findAll('button')
+        .find((candidate) => candidate.attributes('aria-label') === 'Usuń filtr: Szukaj: zzz')!
+      await chip.trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe('/posts')
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+      expect(field(wrapper, SEARCH_FIELD).value).toBe('')
+      // It was the only marker: the focus goes to "Filtry".
+      expect(document.activeElement).toBe(wrapper.find('form button[aria-expanded]').element)
     })
 
     it('keeps the filter when paging', async () => {
@@ -947,7 +1000,7 @@ describe('FeedView', () => {
       expect(router.currentRoute.value.fullPath).toBe('/posts')
       expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
       expect(wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
-      expect(field(wrapper, 'input[type="search"]').value).toBe('')
+      expect(field(wrapper, TARGET_FIELD).value).toBe('')
       // The button is gone with the empty result: the focus goes to the start of the list.
       expect(document.activeElement).toBe(wrapper.find('h1').element)
     })
@@ -1298,8 +1351,9 @@ describe('FeedView', () => {
       expect(router.currentRoute.value.query).toEqual({ q: 'orlen', direction: 'bullish', scope: 'all', page: '1' })
       expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { q: 'orlen', direction: 'bullish' }, 'all')
 
-      await wrapper.find('form input[type="search"]').setValue('kghm')
-      await wrapper.find('form button[type="submit"]').trigger('click')
+      await wrapper.find('form button[aria-expanded]').trigger('click')
+      await wrapper.find('form [role="group"] input[type="search"]').setValue('kghm')
+      await button(wrapper, 'Filtruj').trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.query).toEqual({ q: 'kghm', direction: 'bullish', scope: 'all' })
 

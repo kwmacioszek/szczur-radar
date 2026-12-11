@@ -49,6 +49,27 @@ describe('FilterChips', () => {
     expect(buttons[2]!.find('use').attributes('href')).toBe('#i-x')
   })
 
+  it('draws the words of the search as the first marker, "Szukaj: …", and emits search for it', async () => {
+    const wrapper = mountChips({ q: 'orlen', from: '2026-10-11', search: 'zabka promocje' })
+    const buttons = wrapper.findAll('li > button')
+    expect(buttons.map((button) => button.text())).toEqual([
+      'Szukaj: zabka promocje',
+      'Cel: orlen',
+      'Od 11.10.2026',
+      'Wyczyść filtry',
+    ])
+    expect(buttons[0]!.attributes('aria-label')).toBe('Usuń filtr: Szukaj: zabka promocje')
+    expect(buttons[0]!.find('use').attributes('href')).toBe('#i-x')
+    // The search alone is a filter: its marker and "Wyczyść filtry".
+    expect(mountChips({ search: 'zabka' }).findAll('li > button').map((button) => button.text())).toEqual([
+      'Szukaj: zabka',
+      'Wyczyść filtry',
+    ])
+
+    await buttons[0]!.trigger('click')
+    expect(wrapper.emitted('remove')).toEqual([['search']])
+  })
+
   it('names one day, a range across the year and a range open at one end', () => {
     const marker = (filter: PostFilter) => mountChips(filter).findAll('li > button')[0]!.attributes('aria-label')
     expect(marker({ from: '2026-10-11', to: '2026-10-11' })).toBe('Usuń filtr: 11.10.2026')

@@ -552,20 +552,20 @@ Dokumentacja opisuje wyszukiwanie, agent sprawdza PR env, a właściciel ocenia 
 
 #### Automated
 
-- [x] 3.1 Testy jednostkowe SPA przechodzą, w tym `mockApi.test.ts`, `rules.test.ts`, `feedFilter.test.ts`, `shapes.test.ts` i `responseTypes.test.ts`: `cd szczur-radar-web && npm test`
-- [x] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [x] 3.3 Istniejące E2E przechodzą bez zmian: `cd szczur-radar-web && npm run e2e`
+- [x] 3.1 Testy jednostkowe SPA przechodzą, w tym `mockApi.test.ts`, `rules.test.ts`, `feedFilter.test.ts`, `shapes.test.ts` i `responseTypes.test.ts`: `cd szczur-radar-web && npm test` — 40eea687
+- [x] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build` — 40eea687
+- [x] 3.3 Istniejące E2E przechodzą bez zmian: `cd szczur-radar-web && npm run e2e` — 40eea687
 
 ### Phase 4: Pole, znacznik i ekran
 
 #### Automated
 
-- [ ] 4.1 Testy jednostkowe przechodzą, w tym `FeedFilter.test.ts`, `FilterChips.test.ts`, `SearchField.test.ts` i `styleContract.test.ts`: `cd szczur-radar-web && npm test`
-- [ ] 4.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [ ] 4.3 Testy E2E przechodzą, w tym nowe przepływy wyszukiwania: `cd szczur-radar-web && npm run e2e`
-- [ ] 4.4 Każdy nowy test E2E jest czerwony na swoim złamaniu (`evidence/e2e-breaks.md`)
-- [ ] 4.5 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker`
-- [ ] 4.6 Kontrole projektu przechodzą: `node tools/design-check/design-check.mjs app && node tools/design-check/design-check.mjs pages && node tools/design-check/design-check.mjs doc --stage 4`
+- [x] 4.1 Testy jednostkowe przechodzą, w tym `FeedFilter.test.ts`, `FilterChips.test.ts`, `SearchField.test.ts` i `styleContract.test.ts`: `cd szczur-radar-web && npm test`
+- [x] 4.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
+- [x] 4.3 Testy E2E przechodzą, w tym nowe przepływy wyszukiwania: `cd szczur-radar-web && npm run e2e`
+- [x] 4.4 Każdy nowy test E2E jest czerwony na swoim złamaniu (`evidence/e2e-breaks.md`)
+- [x] 4.5 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker`
+- [x] 4.6 Kontrole projektu przechodzą: `node tools/design-check/design-check.mjs app && node tools/design-check/design-check.mjs pages && node tools/design-check/design-check.mjs doc --stage 4`
 
 ### Phase 5: Domknięcie i weryfikacja
 
