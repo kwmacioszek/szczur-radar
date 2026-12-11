@@ -82,7 +82,8 @@ class SpaRulesTest {
 			"passwordMaxLength", Passwords.MAX_LENGTH,
 			"maxAssessmentAttempts", Post.MAX_ASSESSMENT_ATTEMPTS,
 			"pageMax", PageLimits.MAX_PAGE,
-			"dayMaxYear", PostController.MAX_YEAR);
+			"dayMaxYear", PostController.MAX_YEAR,
+			"feedSearchMaxWords", PostFilter.MAX_SEARCH_WORDS);
 
 	/**
 	 * The lists of values by their name in {@code rules.json}, which is the name of the SPA's {@code labels}
@@ -131,7 +132,8 @@ class SpaRulesTest {
 
 	@Test
 	void theRegistryHasExactlyTheKnownSections() {
-		assertThat(keys(rules)).containsExactlyInAnyOrder("whitespace", "limits", "values", "errorCodes");
+		assertThat(keys(rules)).containsExactlyInAnyOrder("whitespace", "limits", "searchFold", "values",
+				"errorCodes");
 	}
 
 	@Test

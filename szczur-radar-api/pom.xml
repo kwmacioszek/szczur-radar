@@ -252,8 +252,8 @@
 						</dependencies>
 						<configuration>
 							<!-- The core: the assessment contract V2 validator, the run (steps, state, attention
-							     reasons, attempt counting, the dispatcher), the assessment quality measures and the
-							     counting of the catalogue of targets. -->
+							     reasons, attempt counting, the dispatcher), the assessment quality measures, the
+							     counting of the catalogue of targets and the feed filter's words of a search. -->
 							<targetClasses>
 								<param>pl.szczurradar.api.agents.assessor.*</param>
 								<param>pl.szczurradar.api.pipeline.assess.*</param>
@@ -265,6 +265,7 @@
 								<param>pl.szczurradar.api.pipeline.RunWatchdog*</param>
 								<param>pl.szczurradar.api.posts.AssessmentQuality*</param>
 								<param>pl.szczurradar.api.posts.TargetTally*</param>
+								<param>pl.szczurradar.api.posts.PostFilter*</param>
 							</targetClasses>
 							<!-- PIT's glob `*` also matches dots, so the api subpackages are spelled from the base
 							     package (a bare *.api.* would match pl.szczurradar.api itself). RunRecorder and

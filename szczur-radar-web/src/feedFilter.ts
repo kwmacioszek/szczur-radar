@@ -8,6 +8,9 @@ import { WHITE_SPACE } from './whitespace'
 /** The API's limit for `q` (PostController, `@Size(max = 100)`). */
 export const MAX_QUERY_LENGTH = 100
 
+/** The most words of the feed's search, the API's (`PostFilter.MAX_SEARCH_WORDS`, `limits.feedSearchMaxWords`). */
+export const MAX_SEARCH_WORDS = 10
+
 /** The first value of a query key: `?q=a&q=b` gives `a`. Shared with targetsQuery.ts. */
 export function first(value: LocationQueryValue | LocationQueryValue[] | undefined): string | undefined {
   const found = Array.isArray(value) ? value[0] : value

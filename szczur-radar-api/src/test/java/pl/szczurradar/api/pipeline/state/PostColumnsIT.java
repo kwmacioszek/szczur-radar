@@ -77,10 +77,13 @@ class PostColumnsIT {
 
 	private static final String UPDATED_AT = "updated_at";
 
-	/** Written by the {@code INSERT} only ({@code step/PostStore}); no transition may change them. */
+	/**
+	 * Written by the {@code INSERT} only ({@code step/PostStore}); no transition may change them. {@code search_text}
+	 * is generated from {@code title} and {@code body} (V18), so it is set once with them.
+	 */
 	private static final Set<String> SET_ONCE = Set.of("id", "source", "item_type", "source_item_id", "channel",
-			"language", "published_at", "title", "body", "author", "slug", "web_url", "tags", "raw_payload_id",
-			"content_hash", "first_run_id", "created_at");
+			"language", "published_at", "title", "body", "search_text", "author", "slug", "web_url", "tags",
+			"raw_payload_id", "content_hash", "first_run_id", "created_at");
 
 	/** The post's assessment state: what {@link PostTransitions} writes (and {@link PostFacts}: {@code investment}). */
 	private static final Set<String> STATE = Set.of("stage", "assessment_attempts", "assessing_run_id",

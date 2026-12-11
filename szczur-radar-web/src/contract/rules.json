@@ -12,8 +12,10 @@
     "passwordMaxLength": 128,
     "maxAssessmentAttempts": 3,
     "pageMax": 21474836,
-    "dayMaxYear": 9999
+    "dayMaxYear": 9999,
+    "feedSearchMaxWords": 10
   },
+  "searchFold": { "from": "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "to": "acelnoszzacelnoszz" },
   "values": {
     "itemType": ["post", "link", "comment"],
     "relevance": ["investment_related", "not_investment_related", "unclear"],

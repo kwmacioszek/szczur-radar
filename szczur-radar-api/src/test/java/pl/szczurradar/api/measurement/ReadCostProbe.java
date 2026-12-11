@@ -303,7 +303,7 @@ class ReadCostProbe {
 	 */
 	private static PostFilter filter(String q, TargetKind kind, Direction direction, LocalDate from, LocalDate to) {
 		return new PostFilter(q, kind, direction, from == null ? null : startOf(from),
-				to == null ? null : startOf(to.plusDays(1)));
+				to == null ? null : startOf(to.plusDays(1)), null);
 	}
 
 	/**
