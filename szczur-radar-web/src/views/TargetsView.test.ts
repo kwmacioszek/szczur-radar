@@ -4,7 +4,7 @@ import { createMemoryHistory, viewDepthKey } from 'vue-router'
 import { fetchMe } from '../api/auth'
 import { type TargetItem, type TargetPage, type TargetPeriod, fetchTargets } from '../api/targets'
 import { resetSession } from '../auth/session'
-import type { PostPosition } from '../components/PostPanelBar.vue'
+import type { PanelPosition } from '../panelSteps'
 import { createAppRouter } from '../router'
 import TargetsView from './TargetsView.vue'
 
@@ -24,7 +24,7 @@ vi.mock('./TargetPanel.vue', async () => {
       name: 'TargetPanel',
       props: {
         items: { type: Array as () => TargetItem[], default: () => [] },
-        position: { type: Object as () => PostPosition | null, default: null },
+        position: { type: Object as () => PanelPosition | null, default: null },
         stepping: { type: String, default: null },
         stepError: { type: String, default: null },
       },

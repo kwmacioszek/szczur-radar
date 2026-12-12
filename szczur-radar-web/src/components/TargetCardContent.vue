@@ -3,8 +3,9 @@
 // and quote of a statement, S-58): the target's name, the share of the stances on it in the large bar with its numbers,
 // the scope of its posts, then its newest statements — each post's source and channel, its day and hour, every
 // different stance of its author on the target and its title leading to the post — and „Pokazano N z M” with the way to
-// all its posts. Both links keep the target as the list's filter (`q`), the card's days (`from`, `to`) and its scope, so
-// the list of posts shows what the card counted.
+// all its posts. Both links keep the target as the list's filter (`q`), the card's days (`from`, `to`) and its scope.
+// That filter matches targets that contain the key (as the catalogue's link did in S-57), not the key itself, so the
+// list may show more posts than the card counted (`pkn orlen` under `orlen`).
 // Its data come from props, so the catalogue (/kitchen-sink) draws it from a sample; TargetPanel fills it from the API.
 // The name is the `headingId` heading, focusable by script: the panel's name and where its focus goes. It stands also
 // while the card loads or failed (`card` null): the slot then holds that state, under the name, so the dialog is
@@ -39,7 +40,7 @@ const id = useId()
 const titleId = computed(() => props.headingId ?? `${id}-title`)
 const statementsId = `${id}-statements`
 
-/** The list of posts the card counted: its target as the filter by target, its days and its scope. */
+/** The list of the target's posts: its key as the filter by target ("contains"), the card's days and its scope. */
 const listQuery = computed(() => {
   if (!props.card) return {}
   const { key, from, to, scope } = props.card

@@ -18,6 +18,7 @@ import notificationBell from './components/NotificationBell.vue?raw'
 import notificationMenu from './components/NotificationMenu.vue?raw'
 import optionGroup from './components/OptionGroup.vue?raw'
 import pageHeader from './components/PageHeader.vue?raw'
+import panelSteps from './components/PanelSteps.vue?raw'
 import pagerNav from './components/PagerNav.vue?raw'
 import postAssessment from './components/PostAssessment.vue?raw'
 import postInspector from './components/PostInspector.vue?raw'
@@ -164,6 +165,7 @@ const CLEANED: Record<string, string> = {
   'src/components/SidePanel.vue': sidePanel,
   'src/components/PostInspector.vue': postInspector,
   'src/components/PostPanelBar.vue': postPanelBar,
+  'src/components/PanelSteps.vue': panelSteps,
   'src/views/PostPanel.vue': postPanel,
   'src/components/FeedFilter.vue': feedFilter,
   'src/components/FilterChips.vue': filterChips,

@@ -787,9 +787,11 @@ async (page, modes = {}) => {
     const period = url.searchParams.get('period') || '7d'
     const scope = url.searchParams.get('scope') || 'investment'
     const rawKey = url.searchParams.get('key')
-    if (rawKey === null || !Object.hasOwn(PERIOD_DAYS, period) || !SCOPES.includes(scope)) return null
+    if (rawKey === null || rawKey.length > 400 || !Object.hasOwn(PERIOD_DAYS, period) || !SCOPES.includes(scope)) {
+      return null
+    }
     const key = targetKey(rawKey)
-    if (key === '' || key.length > 100) return null
+    if (key === '') return null
     const { from, to, byKey } = periodTally(period, scope)
     const entry = byKey.get(key)
     const common = { key, period, from, to, scope }

@@ -175,7 +175,8 @@ test('„Wszystkie posty o …” prowadzi do listy postów celu z jego dniami i
   await expect(main.getByRole('heading', { level: 1, name: 'Posty', exact: true })).toBeVisible()
   await expect(main.getByRole('list', { name: 'Włączone filtry', exact: true }).getByRole('button', { name: /^Usuń filtr: / }))
     .toHaveText(['Cel: orlen', DAYS])
-  // The list counts the posts the card counted.
+  // The mock has no other target containing "orlen", so here the list counts the posts the card counted; on real data
+  // the list's "contains" filter may count more (TargetCardContent).
   await expect(main.getByRole('group', { name: 'Zakres postów', exact: true })
     .getByRole('button', { name: `Inwestycyjne ${ORLEN_POSTS}`, exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
@@ -201,6 +202,51 @@ test('„Wszystkie” w zakresie postów o celu zapisuje zakres w adresie, a lic
   await expect(page).toHaveURL(`/posts?q=orlen&from=${FROM}&to=${TO}&scope=all`)
   await expect(page.getByRole('main').getByRole('group', { name: 'Zakres postów', exact: true })
     .getByRole('button', { name: `Wszystkie ${ORLEN_POSTS}`, exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('po zmianie zakresu na karcie „wstecz” przeglądarki nadal zamyka kartę, zamiast wracać do poprzedniego zakresu', async ({ page }) => {
+  await page.goto(CATALOGUE)
+  const link = targetLink(page, 'Orlen')
+  await link.click()
+  const dialog = targetDialog(page, 'Orlen')
+  await cardScopeOption(dialog, `Wszystkie ${ORLEN_POSTS}`).click()
+  await expect(page).toHaveURL(`${ORLEN}&scope=all`)
+
+  await page.goBack()
+
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL(CATALOGUE)
+  await expect(link).toBeFocused()
+})
+
+test('po zmianie zakresu na karcie „Zamknij cel” wraca do katalogu w tym zakresie, a „wstecz” nie otwiera karty ponownie', async ({ page }) => {
+  await page.goto(CATALOGUE)
+  const link = targetLink(page, 'Orlen')
+  await link.click()
+  const dialog = targetDialog(page, 'Orlen')
+  await cardScopeOption(dialog, `Wszystkie ${ORLEN_POSTS}`).click()
+  await expect(page).toHaveURL(`${ORLEN}&scope=all`)
+
+  await dialog.getByRole('button', { name: 'Zamknij cel', exact: true }).click()
+
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL(`${CATALOGUE}&scope=all`)
+  await expect(link).toBeFocused()
+
+  await page.goBack()
+
+  await expect(page).toHaveURL(CATALOGUE)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('adres karty z kluczem w innej pisowni przechodzi na klucz katalogu, z zaznaczonym wierszem i miejscem w katalogu', async ({ page }) => {
+  await page.goto('/targets/%23ORLEN?period=30d')
+
+  const dialog = targetDialog(page, 'Orlen')
+  await expect(dialog.getByRole('img', { name: ORLEN_STANCES, exact: true })).toBeVisible()
+  await expect(page).toHaveURL(ORLEN)
+  await expect(dialog.getByText(`Cel 7 z ${TARGETS_30D}`, { exact: true })).toBeVisible()
+  await expect(targetLink(page, 'Orlen')).toHaveAttribute('aria-current', 'true')
 })
 
 test('wejście wprost na adres karty pokazuje katalog pod panelem i kartę z miejscem w katalogu', async ({ page }) => {

@@ -16,6 +16,12 @@ export type TargetOrder = 'posts' | 'name'
 export const TARGETS_PAGE_SIZE = 50
 
 /**
+ * The most UTF-16 units of a card's key the API takes (`TargetCatalog.MAX_KEY_LENGTH`, `rules.json`), far above any key
+ * of the catalogue, whose keys the SPA sends; longer, or empty once normalized, is a 400.
+ */
+export const TARGET_KEY_MAX_LENGTH = 400
+
+/**
  * One target of the catalogue: its anchor text grouped without case and without a leading `#` (`key`, also the `q`
  * of the list of its posts), its most frequent form (`name`) and kind, and the posts naming it, each once in one of
  * three stances, so `posts = bullish + bearish + other`.

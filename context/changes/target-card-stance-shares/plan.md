@@ -642,7 +642,7 @@ Trasa karty czyta ten sam strumień okresu co katalog (`post_targets` po `publis
 #### Automated
 
 - [x] 5.1 E2E: `npm run e2e` (w tym `target.spec.ts` i zmieniony `targets.spec.ts`) — d4eb93b8
-- [x] 5.2 Wzorce: `npm run visual:docker` zielone po aktualizacji tylko `view-target`, „Panel boczny” i „Pasek proporcji” — d4eb93b8
+- [x] 5.2 Wzorce: `npm run visual:docker` zielone po aktualizacji tylko `view-target`, „Panel boczny” i „Pasek proporcji” — d4eb93b8 (odstępstwo: także 20 wzorców arkusza 375 px pod „Panelem bocznym”, przesuniętych bez zmiany wyglądu — opis PR #212, grupa 2; akceptacja razem z 5.9)
 - [x] 5.3 Projekt: `design-check pages`, `inventory`, `doc --stage 4` i `app` zielone — d4eb93b8
 - [x] 5.4 Pełne bramki: `./mvnw -B verify`, `npm test && npm run build` — d4eb93b8
 - [x] 5.5 CI na PR zielone: `gh pr checks <PR> --watch` — 324e36b9

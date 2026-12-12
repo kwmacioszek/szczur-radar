@@ -116,13 +116,17 @@ class TargetController {
 	 * </ul>
 	 *
 	 * A key no post of the period names is a card of zeros, named by the key, without a kind and statements, not a
-	 * 404. An empty or longer key, an unknown {@code period} or {@code scope} is a 400 {@code invalid_request}.
+	 * 404. A key longer than {@link TargetCatalog#MAX_KEY_LENGTH} or empty once normalized, an unknown
+	 * {@code period} or {@code scope} is a 400 {@code invalid_request}.
 	 */
 	@GetMapping("/api/targets/card")
 	TargetCard card(@RequestParam String key, @RequestParam(defaultValue = "7d") TargetPeriod period,
 			@RequestParam(defaultValue = "investment") PostScope scope) {
+		if (key.length() > TargetCatalog.MAX_KEY_LENGTH) {
+			throw new InvalidKeyException();
+		}
 		String normalized = AnchorText.normalize(key);
-		if (normalized.isEmpty() || normalized.length() > PostFilter.MAX_QUERY_LENGTH) {
+		if (normalized.isEmpty()) {
 			throw new InvalidKeyException();
 		}
 		LocalDate to = LocalDate.ofInstant(clock.instant(), PipelineRunService.ZONE).minusDays(1);
@@ -143,7 +147,7 @@ class TargetController {
 		return ApiError.response(ErrorCode.INVALID_REQUEST);
 	}
 
-	/** A card's {@code key} that is empty or too long once normalized: a 400 {@code invalid_request}. */
+	/** A card's {@code key} that is too long, or empty once normalized: a 400 {@code invalid_request}. */
 	private static final class InvalidKeyException extends RuntimeException {
 
 		InvalidKeyException() {

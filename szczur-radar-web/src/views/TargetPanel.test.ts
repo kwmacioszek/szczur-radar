@@ -2,6 +2,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type RouterHistory, createMemoryHistory } from 'vue-router'
 import { fetchMe } from '../api/auth'
+import { ApiError } from '../api/client'
 import { type TargetCard, type TargetItem, type TargetStatement, fetchTargetCard } from '../api/targets'
 import { resetSession } from '../auth/session'
 import { createAppRouter } from '../router'
@@ -184,6 +185,19 @@ describe('TargetPanel', () => {
     expect(document.activeElement).toBe(dialog().querySelector('h2'))
   })
 
+  it('says a key that is no target (a 400) is not there, without a retry, named by the key', async () => {
+    vi.mocked(fetchTargetCard).mockRejectedValue(new ApiError(400, 'invalid_request'))
+    await mountPanel('/targets/%23')
+
+    expect(dialogName()).toBe('#')
+    expect(dialog().textContent).toContain('Nie ma takiego celu')
+    expect(dialog().querySelector('[role="alert"]')).toBeNull()
+    expect([...dialog().querySelectorAll('button')].map((element) => element.textContent?.trim())).not.toContain(
+      'Spróbuj ponownie',
+    )
+    expect(content().getAttribute('aria-busy')).toBeNull()
+  })
+
   it('gives the focus back to "Spróbuj ponownie" after another failed retry', async () => {
     vi.mocked(fetchTargetCard).mockRejectedValue(new TypeError('Failed to fetch'))
     await mountPanel('/targets/orlen')
@@ -306,6 +320,8 @@ describe('TargetPanel', () => {
       const { router } = await mountPanel('/targets/orlen?period=30d&page=1')
       const later = deferred<TargetCard>()
       vi.mocked(fetchTargetCard).mockReturnValueOnce(later.promise)
+      const push = vi.spyOn(router, 'push')
+      const replace = vi.spyOn(router, 'replace')
 
       const all = [...dialog().querySelectorAll('[aria-label="Zakres postów o celu"] button')].find((option) =>
         option.textContent?.startsWith('Wszystkie'),
@@ -315,6 +331,9 @@ describe('TargetPanel', () => {
       await flushPromises()
 
       expect(router.currentRoute.value.fullPath).toBe('/targets/orlen?period=30d&page=1&scope=all')
+      // In place of the card's entry, so "back" still closes the card.
+      expect(replace).toHaveBeenCalledTimes(1)
+      expect(push).not.toHaveBeenCalled()
       expect(fetchTargetCard).toHaveBeenLastCalledWith('orlen', '30d', 'all')
       // The card stays, busy; the switch marks the scope asked for and keeps the focus.
       expect(content().getAttribute('aria-busy')).toBe('true')
@@ -343,6 +362,17 @@ describe('TargetPanel', () => {
       expect(dialog().querySelector('[role="alert"]')?.textContent).toContain('Nie udało się wczytać celu')
       expect(document.activeElement).toBe(dialog().querySelector('h2'))
     })
+  })
+
+  it("moves an address with a key that is not normalized to the card's key, keeping the card without reading it again", async () => {
+    vi.mocked(fetchTargetCard).mockResolvedValue(card('orlen', { period: '30d' }))
+    const { router } = await mountPanel('/targets/%23ORLEN?period=30d&page=1')
+
+    expect(router.currentRoute.value.fullPath).toBe('/targets/orlen?period=30d&page=1')
+    expect(fetchTargetCard).toHaveBeenCalledTimes(1)
+    expect(fetchTargetCard).toHaveBeenCalledWith('#ORLEN', '30d', 'investment')
+    expect(dialogName()).toBe('Orlen')
+    expect(dialog().querySelector('[role="img"]')).not.toBeNull()
   })
 
   it('opens another target when the key changes and drops the late answer of the previous one', async () => {

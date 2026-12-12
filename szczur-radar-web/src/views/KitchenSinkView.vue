@@ -42,7 +42,7 @@ import OptionGroup, { type GroupOption } from '../components/OptionGroup.vue'
 import PagerNav from '../components/PagerNav.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PostInspector from '../components/PostInspector.vue'
-import PostPanelBar, { type PostPosition, type StepDirection } from '../components/PostPanelBar.vue'
+import PostPanelBar from '../components/PostPanelBar.vue'
 import PostRow from '../components/PostRow.vue'
 import ProportionBar from '../components/ProportionBar.vue'
 import ScopeSwitch from '../components/ScopeSwitch.vue'
@@ -54,6 +54,7 @@ import TargetCardContent from '../components/TargetCardContent.vue'
 import TargetPanelBar from '../components/TargetPanelBar.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import { label } from '../labels'
+import type { PanelPosition, StepDirection } from '../panelSteps'
 
 /** The colour roles of :root in src/style.css, in the order of tokens.css (context/foundation/ui-design/). */
 const colourRoles = [
@@ -707,7 +708,7 @@ const panelSamples: {
   id: string
   title: string
   post: PostItem
-  position: PostPosition | null
+  position: PanelPosition | null
   stepping?: StepDirection
   stepError?: StepDirection
 }[] = [
@@ -782,7 +783,7 @@ function targetCard(overrides: Partial<TargetCard>): TargetCard {
 }
 
 /** The card of a target in the frame of its panel, with the bar's variants (TargetPanel puts them in a dialog). */
-const targetPanelSamples: { id: string; title: string; card: TargetCard; position: PostPosition | null }[] = [
+const targetPanelSamples: { id: string; title: string; card: TargetCard; position: PanelPosition | null }[] = [
   {
     id: 'statements',
     title: 'Wypowiedzi od najnowszych, jedna ostrożna; pasek: środek katalogu',

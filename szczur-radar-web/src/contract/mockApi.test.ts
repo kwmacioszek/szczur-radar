@@ -722,12 +722,12 @@ const ROWS: Row[] = [
   })),
   // the card's parameters: the key is required and, once normalized as a key, not empty and at most 100 characters;
   // period and scope as the catalogue's (posts/api/TargetController.card)
-  ...['key=orlen', 'key=%23ORLEN', 'key=%23%20orlen', 'key=usd%2Fpln', 'key=zzz', `key=${'a'.repeat(rules.limits.feedQueryMaxLength)}`,
+  ...['key=orlen', 'key=%23ORLEN', 'key=%23%20orlen', 'key=usd%2Fpln', 'key=zzz', `key=${'a'.repeat(rules.limits.targetKeyMaxLength)}`,
     'key=orlen&period=yesterday', 'key=orlen&period=7d', 'key=orlen&period=30d', 'key=orlen&period=', 'key=orlen&scope=all',
     'key=orlen&scope='].map((query): Row => ({
     name: `the card with ${query.slice(0, 24)} is allowed`, method: 'GET', path: `/api/targets/card?${query}`, status: 200,
   })),
-  ...['', 'period=7d', 'key=', 'key=%20', 'key=%23', 'key=%23%20%23', `key=${'a'.repeat(rules.limits.feedQueryMaxLength + 1)}`,
+  ...['', 'period=7d', 'key=', 'key=%20', 'key=%23', 'key=%23%20%23', `key=${'a'.repeat(rules.limits.targetKeyMaxLength + 1)}`,
     'key=orlen&period=today', 'key=orlen&period=7D', 'key=orlen&period=LAST_7_DAYS', 'key=orlen&scope=zzz',
     'key=orlen&scope=ALL'].map((query): Row => ({
     name: `the card with ${query.slice(0, 24) || 'no query'} is a bad request`, method: 'GET',

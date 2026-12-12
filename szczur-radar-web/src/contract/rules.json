@@ -12,7 +12,8 @@
     "passwordMaxLength": 128,
     "maxAssessmentAttempts": 3,
     "pageMax": 21474836,
-    "dayMaxYear": 9999
+    "dayMaxYear": 9999,
+    "targetKeyMaxLength": 400
   },
   "values": {
     "itemType": ["post", "link", "comment"],

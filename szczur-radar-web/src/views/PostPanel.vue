@@ -12,23 +12,24 @@
 // failed (`stepError`). After a step the focus stays on the pressed button (on the post's title once that button is off,
 // at an end of the list) and a status region, empty until the first step, says "Post N z M: title".
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ApiError } from '../api/client'
 import { type PostItem, fetchPost } from '../api/posts'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
 import LoadingState from '../components/LoadingState.vue'
 import PostInspector from '../components/PostInspector.vue'
-import PostPanelBar, { type PostPosition, type StepDirection } from '../components/PostPanelBar.vue'
+import PostPanelBar from '../components/PostPanelBar.vue'
 import SidePanel from '../components/SidePanel.vue'
 import { postTitle } from '../labels'
+import { type PanelPosition, type StepDirection, usePanelClose, usePanelSteps } from '../panelSteps'
 
 const props = withDefaults(
   defineProps<{
     /** The rows of the list's page on screen; empty while the list loads or after its error. */
     items?: PostItem[]
     /** The post's place in the list on screen; null when it is not on that page (or with no list: the route alone). */
-    position?: PostPosition | null
+    position?: PanelPosition | null
     /** The step whose neighbouring page of the list is loading. */
     stepping?: StepDirection | null
     /** The step whose neighbouring page of the list failed to load; the panel stays on its post. */
@@ -44,7 +45,6 @@ const emit = defineEmits<{
 }>()
 
 const route = useRoute()
-const router = useRouter()
 const panel = useTemplateRef<InstanceType<typeof SidePanel>>('panel')
 const bar = useTemplateRef<InstanceType<typeof PostPanelBar>>('bar')
 const errorState = useTemplateRef<InstanceType<typeof ErrorState>>('error-state')
@@ -69,12 +69,6 @@ let latestLoad = 0
 /** The id of the post this panel opened last: the address has already left it when the panel goes. */
 let openedId: string | null = null
 
-/** The step asked for by the bar whose post has not come yet: the next opening comes from it. */
-let pendingStep: StepDirection | null = null
-/** A step's post that opened while its step was still under way (its buttons off): the focus waits for its end. */
-let arrivedStep: StepDirection | null = null
-/** What the status region says: empty until a step, then the place and title of the post it came to. */
-const announcement = ref('')
 
 /** The id in the address; null while the router leaves this route. */
 const postId = computed(() => (route.name === 'post' && typeof route.params.id === 'string' ? route.params.id : null))
@@ -88,10 +82,7 @@ const labelledby = computed(() => headingIds[state.value])
  */
 function open(postToOpen: string): void {
   openedId = postToOpen
-  const stepped = pendingStep
-  pendingStep = null
-  arrivedStep = null
-  announcement.value = ''
+  const stepped = steps.opening()
   const row = props.items.find((item) => item.id === postToOpen)
   if (!row) {
     void load(postToOpen)
@@ -102,63 +93,22 @@ function open(postToOpen: string): void {
   state.value = 'loaded'
   retrying.value = false
   void nextTick(() => {
-    if (current !== latestLoad) return
-    if (stepped === null) {
-      panel.value?.focus()
-      return
-    }
-    if (props.stepping !== null) arrivedStep = stepped
-    else settleStep(stepped)
+    if (current === latestLoad) steps.opened(stepped)
   })
 }
 
-/** A step has ended on the post shown: the focus on the pressed button (the title once it is off), and the announcement. */
-function settleStep(direction: StepDirection): void {
-  if (!bar.value?.focusStep(direction)) panel.value?.focus()
-  if (props.position && post.value) {
-    announcement.value = `Post ${props.position.number} z ${props.position.total}: ${postTitle(post.value)}`
-  }
-}
-
-/** The bar's step: FeedView changes the address, and the post it comes to opens as a step's. */
-function step(direction: StepDirection): void {
-  pendingStep = direction
-  emit('step', direction)
-}
-
-// The end of a step that crossed the page's edge (FeedView ends it once the address has moved): the post it came to
-// takes its focus now that the buttons are on again; a step that found no post to go to (the list moved under it) stays
-// on the post shown, and the pressed button gets its focus back, as after a failed step (its error is already there).
-watch(
-  () => props.stepping,
-  (now) => {
-    if (now !== null) return
-    const failed = props.stepError
-    if (failed !== null) {
-      pendingStep = null
-      void nextTick(() => bar.value?.focusStep(failed))
-    } else if (arrivedStep !== null) {
-      const direction = arrivedStep
-      arrivedStep = null
-      void nextTick(() => settleStep(direction))
-    } else if (pendingStep !== null && postId.value === openedId) {
-      const direction = pendingStep
-      pendingStep = null
-      void nextTick(() => settleStep(direction))
-    }
-  },
-)
-
-// A step whose page failed: the panel stays on its post, and the focus goes back to the pressed button (it was busy, so
-// off, and lost the focus) once the step has ended (above, when the error comes first).
-watch(
-  () => props.stepError,
-  (direction) => {
-    if (direction === null) return
-    pendingStep = null
-    if (props.stepping === null) void nextTick(() => bar.value?.focusStep(direction))
-  },
-)
+/** The bar's steps through the list (src/panelSteps.ts): FeedView moves the address, this panel puts the focus. */
+const steps = usePanelSteps({
+  position: () => props.position,
+  stepping: () => props.stepping,
+  stepError: () => props.stepError,
+  focusStep: (direction) => bar.value?.focusStep(direction) ?? false,
+  focusPanel: () => panel.value?.focus(),
+  announce: (position) => (post.value ? `Post ${position.number} z ${position.total}: ${postTitle(post.value)}` : ''),
+  stayed: () => postId.value === openedId,
+  emitStep: (direction) => emit('step', direction),
+})
+const { announcement } = steps
 
 /**
  * `retry`: from the error's own button, whose error stays until the answer. The busy button loses the focus, so after
@@ -194,30 +144,8 @@ function retry(): void {
   if (openedId !== null) void load(openedId, { retry: true })
 }
 
-/**
- * A close under way: another request (a double click, Escape and the scrim) waits until its navigation has ended, or a
- * second `back()` would leave the list for the entry before it.
- */
-let closing = false
-const stopAfterEach = router.afterEach(() => {
-  closing = false
-})
-
 /** Back to the list the post was opened from, at the same place; to the list with the same query otherwise. */
-function close(): void {
-  if (closing) return
-  closing = true
-  const list = router.resolve({ name: 'posts', query: route.query })
-  const back = router.options.history.state.back
-  if (typeof back === 'string') {
-    const previous = router.resolve(back)
-    if (previous.name === 'posts' && previous.fullPath === list.fullPath) {
-      router.back()
-      return
-    }
-  }
-  void router.replace(list)
-}
+const close = usePanelClose(() => ({ name: 'posts', query: route.query }))
 
 watch(
   postId,
@@ -228,7 +156,6 @@ watch(
 )
 
 onBeforeUnmount(() => {
-  stopAfterEach()
   if (openedId !== null) emit('closed', openedId)
 })
 </script>
@@ -243,8 +170,8 @@ onBeforeUnmount(() => {
         :stepping="stepping"
         :step-error="stepError"
         @close="close"
-        @previous="step('previous')"
-        @next="step('next')"
+        @previous="steps.step('previous')"
+        @next="steps.step('next')"
       />
     </template>
     <!-- In the dialog from its opening and empty, so only a step is announced (an opening names the dialog itself). -->

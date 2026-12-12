@@ -43,6 +43,7 @@ import pl.szczurradar.api.posts.AssessmentRepository;
 import pl.szczurradar.api.posts.PostRepository;
 import pl.szczurradar.api.posts.PostSeeds;
 import pl.szczurradar.api.posts.PostStage;
+import pl.szczurradar.api.posts.TargetCatalog;
 import pl.szczurradar.api.raw.RawPayloadStore;
 import pl.szczurradar.api.user.Role;
 import pl.szczurradar.api.user.UserRepository;
@@ -265,10 +266,13 @@ class TargetCardApiIT {
 		assertThat(numbers(get(CARD, "key=orlen"))).isEqualTo("Orlen:1:1:0:0");
 	}
 
-	/** A key empty once normalized or longer than 100 characters, and the catalogue's bad values. */
+	/**
+	 * A key longer than 400 UTF-16 units or empty once normalized, and the catalogue's bad values; a key the
+	 * catalogue may have — over 100 UTF-16 units once normalized — is a card.
+	 */
 	@Test
 	void badParametersAreAnInvalidRequest() {
-		for (String query : List.of("", "key=", "key=%23", "key=%20%23%20", "key=" + "x".repeat(101),
+		for (String query : List.of("", "key=", "key=%23", "key=%20%23%20", "key=" + "x".repeat(TargetCatalog.MAX_KEY_LENGTH + 1),
 				"key=orlen&period=today", "key=orlen&period=LAST_7_DAYS", "key=orlen&scope=ALL",
 				"key=orlen&scope=zzz")) {
 			assertThat(mvc.get().uri(URI.create(CARD + (query.isEmpty() ? "" : "?" + query))).with(asUser()))
@@ -277,9 +281,14 @@ class TargetCardApiIT {
 				.bodyJson()
 				.isStrictlyEqualTo(INVALID_REQUEST);
 		}
-		assertThat(mvc.get().uri(CARD + "?key=" + "x".repeat(100)).with(asUser())).hasStatusOk();
-		assertThat(mvc.get().uri(URI.create(CARD + "?key=%23" + "x".repeat(100))).with(asUser())).as("100 once normalized")
-			.hasStatusOk();
+		assertThat(mvc.get().uri(CARD + "?key=" + "x".repeat(TargetCatalog.MAX_KEY_LENGTH)).with(asUser())).hasStatusOk();
+		// An anchor of 100 code points beyond the BMP: 200 UTF-16 units, a key of the catalogue.
+		String astral = "\uD835\uDC00".repeat(100);
+		assertThat(mvc.get().uri(CARD + "?key={key}", astral).with(asUser())).as("100 code points, 200 units")
+			.hasStatusOk()
+			.bodyJson()
+			.extractingPath("$.key")
+			.isEqualTo(astral);
 	}
 
 	@Test

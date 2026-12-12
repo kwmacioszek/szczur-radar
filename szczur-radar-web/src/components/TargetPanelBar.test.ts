@@ -1,11 +1,11 @@
 import { type VueWrapper, enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { PostPosition } from './PostPanelBar.vue'
+import type { PanelPosition } from '../panelSteps'
 import TargetPanelBar from './TargetPanelBar.vue'
 
 enableAutoUnmount(afterEach)
 
-const at = (number: number, total: number): PostPosition => ({
+const at = (number: number, total: number): PanelPosition => ({
   number,
   total,
   hasPrevious: number > 1,
