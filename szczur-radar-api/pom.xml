@@ -278,6 +278,12 @@
 								<param>pl.szczurradar.api.*.api.*</param>
 								<param>pl.szczurradar.api.pipeline.state.RunRecorder</param>
 								<param>pl.szczurradar.api.pipeline.state.PostTransitions</param>
+								<!-- The dispatcher runs the assessments of a run on threads of their own, and its test
+								     waits on them: under PIT's load that test sometimes fails or times out on a mutant
+								     that cannot change its result, which made the AcceptedMutants guard red at random
+								     (2026-12-02, 12-10, 12-12). The dispatcher and its test are out of PIT; the test
+								     still runs in every ./mvnw test and verify, the run's ITs cover it too. -->
+								<param>pl.szczurradar.api.pipeline.assess.ConcurrentAssessmentDispatcher*</param>
 							</excludedClasses>
 							<!-- OutputParser.readSchemaText runs once per JVM, in the class initializer of its holder
 							     SchemaText. Whether that initializer already ran in PIT's minion before a mutant is
@@ -294,6 +300,11 @@
 							<targetTests>
 								<param>pl.szczurradar.api.*Test</param>
 							</targetTests>
+							<!-- The dispatcher's test, out of PIT with its class (excludedClasses above): its timing
+							     makes the kills of other classes' mutants it covers random as well. -->
+							<excludedTestClasses>
+								<param>pl.szczurradar.api.pipeline.assess.ConcurrentAssessmentDispatcherTest</param>
+							</excludedTestClasses>
 							<parseSurefireConfig>false</parseSurefireConfig>
 							<excludedGroups>
 								<param>measurement</param>
