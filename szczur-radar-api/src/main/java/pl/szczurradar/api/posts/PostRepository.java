@@ -354,7 +354,9 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/**
 	 * A search without a target condition whose word {@code :pattern} the trigram index can find
 	 * ({@code ix_posts_search_trgm}): {@code search_text} {@code LIKE} the pattern ({@link PostFilter#searchPattern()},
-	 * escape {@link PostFilter#LIKE_ESCAPE}), folded by the column's function, then {@link #SEARCH_WORDS}.
+	 * escape {@link PostFilter#LIKE_ESCAPE}), folded by the column's function, then {@link #SEARCH_WORDS}. Unlike the
+	 * words, the pattern is folded in place, not in a scalar subquery: so a custom plan folds it to a constant while
+	 * planning and estimates from the index how many posts have it ({@code ReadCostProbe} measures both plans).
 	 */
 	String SEARCH_FEED_INDEXED = SEARCH_PAGE_START + SEARCH_POSTS
 			+ " AND p.search_text LIKE search_fold(CAST(:pattern AS text)) ESCAPE '" + PostFilter.LIKE_ESCAPE + "'"

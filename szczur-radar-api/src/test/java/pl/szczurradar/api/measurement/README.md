@@ -266,6 +266,17 @@ them with their medians; they are never in the list of routes above the threshol
 three are the unindexed ones, so a route that falls out of the index by a change of the rule shows as a failed run, not as
 a quiet exemption.
 
+**The slowest route in the gate (S-56 implementation review, F1).** A search with a target condition
+(`SEARCH_TARGET_FEED`) checks the words on the posts of the matching targets through `t.post_id IN (SELECT p.id FROM posts
+p WHERE <words>)`, without the trigram index. With many matching targets (`jest` with a kind and a direction: 3 602 posts)
+the custom plan reads the texts of every post: 439.1 ms against the gate's 450 ms, the closest route to it
+(`context/changes/post-content-search/evidence/read-cost-search.md`). A fourth text with the index pattern in that subquery
+was measured on 2026-12-11 and rejected: that route fell only to 399.5 ms (custom plan; the generic one 289 → 178 ms),
+while `market` with a rare `q` rose from 97.6 to 222.9 ms, because for a few hundred posts it is cheaper to read their
+texts than to walk the index over every post with a frequent word. When a change of the corpus or the data makes this route
+red, the next step is a shape chosen with `EXPLAIN` on the probe's database (for example: the texts checked only for the
+posts of the matching targets), not that fourth text.
+
 The evidence of S-52 and S-57 (`context/archive/2026-12-02-investment-posts-by-default/evidence/feed-scope-cost.md`,
 `context/archive/2026-12-07-target-catalog/evidence/targets-cost.md`) came from `FeedScopeCostProbe`; archived and
 read-only, a new run never overwrites them.
