@@ -84,6 +84,7 @@ class SpaRulesTest {
 			"maxAssessmentAttempts", Post.MAX_ASSESSMENT_ATTEMPTS,
 			"pageMax", PageLimits.MAX_PAGE,
 			"dayMaxYear", PostController.MAX_YEAR,
+			"feedSearchMaxWords", PostFilter.MAX_SEARCH_WORDS,
 			"targetKeyMaxLength", TargetCatalog.MAX_KEY_LENGTH);
 
 	/**
@@ -133,7 +134,8 @@ class SpaRulesTest {
 
 	@Test
 	void theRegistryHasExactlyTheKnownSections() {
-		assertThat(keys(rules)).containsExactlyInAnyOrder("whitespace", "limits", "values", "errorCodes");
+		assertThat(keys(rules)).containsExactlyInAnyOrder("whitespace", "limits", "searchFold", "values",
+				"errorCodes");
 	}
 
 	@Test
