@@ -652,4 +652,4 @@ Trasa karty czyta ten sam strumień okresu co katalog (`post_targets` po `publis
 
 #### Manual
 
-- [ ] 5.9 Właściciel akceptuje kartę na zrzutach obok prototypu i zmieniony prototyp `target.html`; po akceptacji wiersz w „Decyzji właściciela”
+- [x] 5.9 Właściciel akceptuje kartę na zrzutach obok prototypu i zmieniony prototyp `target.html`; po akceptacji wiersz w „Decyzji właściciela” — zaakceptowane 2026-12-12 (z 26 przesuniętymi wzorcami arkusza 375 px)
