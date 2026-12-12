@@ -3,7 +3,11 @@ package pl.szczurradar.api.posts;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import jakarta.persistence.QueryHint;
@@ -126,14 +130,22 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	 * so the scope changes nothing then: both counts are the posts that match;</li>
 	 * <li>the filter's publication bounds, each only when given — {@code published_at} from
 	 * {@link PostFilter#publishedFrom()} (inclusive) and before {@link PostFilter#publishedBefore()}
-	 * (exclusive), whatever the targets.</li>
+	 * (exclusive), whatever the targets;</li>
+	 * <li>the filter's search, only when given ({@link PostFilter#search()}, FR-036) — every word of it
+	 * ({@link PostFilter#searchWords()}) is a part of the post's title or body, ignoring case and Polish letters
+	 * ({@code posts.search_text}, folded by {@code search_fold}); with a target condition the scope changes nothing
+	 * either, without one both counts may differ.</li>
 	 * </ul>
-	 * Two queries, from two texts chosen here — without a target condition the index of {@code posts}
-	 * ({@link #FEED_PAGE}, {@link #FEED_COUNTS}), with one the table of targets alone ({@link #TARGET_FEED_PAGE},
-	 * {@link #TARGET_FEED_COUNT}) —, never one text with a switch, whose generic plan would probe the targets of
-	 * every post.
+	 * Without a search, two queries, from two texts chosen here — without a target condition the index of
+	 * {@code posts} ({@link #FEED_PAGE}, {@link #FEED_COUNTS}), with one the table of targets alone
+	 * ({@link #TARGET_FEED_PAGE}, {@link #TARGET_FEED_COUNT}) —, never one text with a switch, whose generic plan would
+	 * probe the targets of every post. With a search, one query reads the texts once for the page's ids and both
+	 * counts ({@link #findSearchedPage}).
 	 */
 	default FeedPage findAssessedPage(PostFilter filter, PostScope scope, int page, int size) {
+		if (filter.search() != null) {
+			return findSearchedPage(filter, scope, page, size);
+		}
 		if (!filter.hasTargetCondition()) {
 			String stage = PostStage.ASSESSED.value();
 			List<Post> found = findFeedPage(stage, filter.publishedFrom(), filter.publishedBefore(),
@@ -248,6 +260,137 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	@Query(value = TARGET_FEED_COUNT, nativeQuery = true)
 	long countTargetFeed(@Nullable String pattern, @Nullable String kind, @Nullable String direction,
 			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore);
+
+	/**
+	 * A page of the feed with a search ({@link PostFilter#search()}) and the counts of both scopes, from one of three
+	 * texts chosen here, never one text with a switch:
+	 * <ul>
+	 * <li>with a target condition, {@link #SEARCH_TARGET_FEED}: the matching targets of posts whose text has every
+	 * word; both counts are the posts that match, as without a search;</li>
+	 * <li>without one, if a word has a run of three letters or digits ({@link PostFilter#indexWord()}),
+	 * {@link #SEARCH_FEED_INDEXED}: the trigram index finds the posts with that word, then every word is checked;</li>
+	 * <li>otherwise {@link #SEARCH_FEED_SCANNED}: every word is checked on the posts of the filter.</li>
+	 * </ul>
+	 * Each reads the texts once, for the page's ids and both counts; then the page's posts are read by key and put in
+	 * the order of those ids (newest first, ties by id).
+	 *
+	 * @throws IllegalArgumentException for more than {@link PostFilter#MAX_SEARCH_WORDS} words, which have no slot
+	 */
+	default FeedPage findSearchedPage(PostFilter filter, PostScope scope, int page, int size) {
+		List<String> words = filter.searchWords();
+		if (words.size() > PostFilter.MAX_SEARCH_WORDS) {
+			throw new IllegalArgumentException(
+					"a search has at most " + PostFilter.MAX_SEARCH_WORDS + " words, not " + words.size());
+		}
+		String[] w = new String[PostFilter.MAX_SEARCH_WORDS];
+		for (int i = 0; i < w.length; i++) {
+			w[i] = i < words.size() ? words.get(i) : "";
+		}
+		boolean investmentOnly = scope == PostScope.INVESTMENT;
+		int offset = page * size;
+		String searchPattern = filter.searchPattern();
+		List<Object[]> rows;
+		if (filter.hasTargetCondition()) {
+			rows = findSearchTargetFeed(filter.quotePattern(), filter.kind() == null ? null : filter.kind().value(),
+					filter.direction() == null ? null : filter.direction().value(), filter.publishedFrom(),
+					filter.publishedBefore(), w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], investmentOnly,
+					size, offset);
+		}
+		else if (searchPattern != null) {
+			rows = findSearchFeedIndexed(PostStage.ASSESSED.value(), searchPattern, filter.publishedFrom(),
+					filter.publishedBefore(), w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], investmentOnly,
+					size, offset);
+		}
+		else {
+			rows = findSearchFeedScanned(PostStage.ASSESSED.value(), filter.publishedFrom(), filter.publishedBefore(),
+					w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], investmentOnly, size, offset);
+		}
+		Object[] counts = rows.getFirst();
+		List<UUID> ids = rows.stream().map(row -> (UUID) row[2]).filter(Objects::nonNull).toList();
+		Map<UUID, Post> found = findAllById(ids).stream().collect(Collectors.toMap(Post::getId, Function.identity()));
+		return new FeedPage(ids.stream().map(found::get).toList(),
+				new ScopeCounts(((Number) counts[0]).longValue(), ((Number) counts[1]).longValue()));
+	}
+
+	/**
+	 * The words of a search on {@code posts p}, each a part of its {@code search_text}: ten fixed slots {@code :w1} …
+	 * {@code :w10}, the words in the order typed and an unused slot {@code ''}, which the comparison of the parameter
+	 * decides without reading the text. Each word is folded once per query (the scalar subquery) by the function of the
+	 * column, {@code search_fold}; {@code strpos} has no wildcards, so a word is not escaped.
+	 */
+	String SEARCH_WORDS = "(CAST(:w1 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w1 AS text)))) > 0)"
+			+ " AND (CAST(:w2 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w2 AS text)))) > 0)"
+			+ " AND (CAST(:w3 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w3 AS text)))) > 0)"
+			+ " AND (CAST(:w4 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w4 AS text)))) > 0)"
+			+ " AND (CAST(:w5 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w5 AS text)))) > 0)"
+			+ " AND (CAST(:w6 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w6 AS text)))) > 0)"
+			+ " AND (CAST(:w7 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w7 AS text)))) > 0)"
+			+ " AND (CAST(:w8 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w8 AS text)))) > 0)"
+			+ " AND (CAST(:w9 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w9 AS text)))) > 0)"
+			+ " AND (CAST(:w10 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w10 AS text)))) > 0)";
+
+	/**
+	 * The start of a search's one pass: the CTE {@code matching} of rows {@code (id, published_at, investment)} that a
+	 * text puts between this and {@link #SEARCH_PAGE_END}, computed once.
+	 */
+	String SEARCH_PAGE_START = "WITH matching AS MATERIALIZED (";
+
+	/**
+	 * The end of {@link #SEARCH_PAGE_START}: both counts of {@code matching} ({@link PostScope#INVESTMENT}'s, then
+	 * {@link PostScope#ALL}'s) and the ids of its page — only the investment rows while {@code :investmentOnly}, newest
+	 * first, ties by id, {@code :size} rows from {@code :offset} —; rows of {@code (investment, all, id)} in the page's
+	 * order, or one row with the counts and a {@code null} id for an empty page.
+	 */
+	String SEARCH_PAGE_END = "), counts AS (SELECT count(*) FILTER (WHERE investment) AS investment,"
+			+ " count(*) AS all_posts FROM matching),"
+			+ " page AS (SELECT id, published_at FROM matching WHERE investment OR NOT CAST(:investmentOnly AS boolean)"
+			+ " ORDER BY published_at DESC, id DESC LIMIT :size OFFSET :offset)"
+			+ " SELECT c.investment, c.all_posts, page.id FROM counts c LEFT JOIN page ON true"
+			+ " ORDER BY page.published_at DESC, page.id DESC";
+
+	/** The posts of {@link #WITH_FACTS} in {@link #FEED_PUBLISHED}, as the rows of {@code matching}. */
+	String SEARCH_POSTS = "SELECT p.id, p.published_at, p.investment" + WITH_FACTS + FEED_PUBLISHED;
+
+	/**
+	 * A search without a target condition whose word {@code :pattern} the trigram index can find
+	 * ({@code ix_posts_search_trgm}): {@code search_text} {@code LIKE} the pattern ({@link PostFilter#searchPattern()},
+	 * escape {@link PostFilter#LIKE_ESCAPE}), folded by the column's function, then {@link #SEARCH_WORDS}. Unlike the
+	 * words, the pattern is folded in place, not in a scalar subquery: so a custom plan folds it to a constant while
+	 * planning and estimates from the index how many posts have it ({@code ReadCostProbe} measures both plans).
+	 */
+	String SEARCH_FEED_INDEXED = SEARCH_PAGE_START + SEARCH_POSTS
+			+ " AND p.search_text LIKE search_fold(CAST(:pattern AS text)) ESCAPE '" + PostFilter.LIKE_ESCAPE + "'"
+			+ " AND " + SEARCH_WORDS + SEARCH_PAGE_END;
+
+	/** A search without a target condition and without a word the index can find: {@link #SEARCH_WORDS} alone. */
+	String SEARCH_FEED_SCANNED = SEARCH_PAGE_START + SEARCH_POSTS + " AND " + SEARCH_WORDS + SEARCH_PAGE_END;
+
+	/**
+	 * A search with a target condition: the posts of {@link #MATCHING_TARGETS} whose text has {@link #SEARCH_WORDS},
+	 * each once; only an investment post has targets, so both counts are equal.
+	 */
+	String SEARCH_TARGET_FEED = SEARCH_PAGE_START + "SELECT t.post_id AS id, t.published_at, true AS investment"
+			+ MATCHING_TARGETS + " AND t.post_id IN (SELECT p.id FROM posts p WHERE " + SEARCH_WORDS + ")"
+			+ " GROUP BY t.post_id, t.published_at" + SEARCH_PAGE_END;
+
+	/** {@link #SEARCH_FEED_INDEXED}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_FEED_INDEXED, nativeQuery = true)
+	List<Object[]> findSearchFeedIndexed(String stage, String pattern, @Nullable Instant publishedFrom,
+			@Nullable Instant publishedBefore, String w1, String w2, String w3, String w4, String w5, String w6,
+			String w7, String w8, String w9, String w10, boolean investmentOnly, int size, int offset);
+
+	/** {@link #SEARCH_FEED_SCANNED}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_FEED_SCANNED, nativeQuery = true)
+	List<Object[]> findSearchFeedScanned(String stage, @Nullable Instant publishedFrom,
+			@Nullable Instant publishedBefore, String w1, String w2, String w3, String w4, String w5, String w6,
+			String w7, String w8, String w9, String w10, boolean investmentOnly, int size, int offset);
+
+	/** {@link #SEARCH_TARGET_FEED}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_TARGET_FEED, nativeQuery = true)
+	List<Object[]> findSearchTargetFeed(@Nullable String pattern, @Nullable String kind, @Nullable String direction,
+			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, String w1, String w2, String w3,
+			String w4, String w5, String w6, String w7, String w8, String w9, String w10, boolean investmentOnly,
+			int size, int offset);
 
 	/**
 	 * Every target of the posts published in {@code [from, until)}, one row each ({@link TargetStance}: the post, the

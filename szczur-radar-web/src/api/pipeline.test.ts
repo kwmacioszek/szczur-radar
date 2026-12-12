@@ -93,6 +93,9 @@ describe('pipeline and posts API', () => {
     await fetchPosts(0, 50, { q: 'orlen', from: '2026-10-11', to: '2026-10-12' }, 'all')
     await fetchPosts(0, 50, { from: '2026-10-11' })
     await fetchPosts(0, 50, { to: '2026-10-12' })
+    await fetchPosts(0, 50, { search: 'żabka orlen' })
+    await fetchPosts(0, 50, { search: 'orlen', q: 'cdr', kind: 'company' }, 'all')
+    await fetchPosts(0, 50, { search: '' })
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
       '/api/posts?page=0&size=50&q=%C5%BCabka&kind=company&direction=bullish&scope=investment',
       '/api/posts?page=1&size=50&direction=not_expressed&scope=all',
@@ -100,6 +103,9 @@ describe('pipeline and posts API', () => {
       '/api/posts?page=0&size=50&q=orlen&from=2026-10-11&to=2026-10-12&scope=all',
       '/api/posts?page=0&size=50&from=2026-10-11&scope=investment',
       '/api/posts?page=0&size=50&to=2026-10-12&scope=investment',
+      '/api/posts?page=0&size=50&search=%C5%BCabka+orlen&scope=investment',
+      '/api/posts?page=0&size=50&search=orlen&q=cdr&kind=company&scope=all',
+      '/api/posts?page=0&size=50&scope=investment',
     ])
   })
 

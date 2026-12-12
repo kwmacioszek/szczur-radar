@@ -291,6 +291,8 @@
   <div class="demo demo-wide">
     <div class="demo-item demo-stretch"><span class="demo-label">Duże wyszukiwanie nad listą postów: puste z podpowiedzią</span>
       <span class="input-wrap input-lg"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" aria-label="Szukaj w postach" placeholder="Szukaj w tytule i treści"></span></div>
+    <div class="demo-item demo-stretch"><span class="demo-label">Duże wyszukiwanie: ponad 10 słów, błąd pod polem</span>
+      <div class="field"><span class="input-wrap input-lg"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" aria-label="Szukaj w postach (błąd)" placeholder="Szukaj w tytule i treści" value="orlen pko kghm cdr xtb pzu pge lpp dino alior mbank" aria-invalid="true" aria-describedby="f-search-err"></span><p class="field-error" id="f-search-err"><svg class="icon" aria-hidden="true"><use href="#i-circle-alert"/></svg>Wpisz najwyżej 10 słów.</p></div></div>
   </div>
 </section>
 
@@ -562,19 +564,21 @@
 
 <section class="sheet-section" id="c-filtry" aria-labelledby="t-filtry">
   <h2 class="h-section" id="t-filtry">Filtry</h2>
-  <p class="note">Nad listą widać wyszukiwanie w treści i przycisk „Filtry”. Cel, stanowisko, daty i kolejność otwierają się pod przyciskiem, a włączone filtry stoją nad listą.</p>
+  <p class="note">Nad listą widać wyszukiwanie w treści z przyciskiem „Szukaj” i przycisk „Filtry”. Enter albo „Szukaj” stosuje słowa; cel, stanowisko, daty i kolejność otwierają się pod przyciskiem „Filtry”, a włączone filtry stoją nad listą. Słowa mają swój znacznik „Szukaj: …”, który nie liczy się w „Filtry: N”.</p>
   <div class="demo demo-wide">
     <div class="demo-item demo-stretch"><span class="demo-label">Zamknięte, bez filtrów</span>
       <div class="toolbar" style="margin-top: 0">
         <span class="input-wrap input-lg field-search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" aria-label="Szukaj w postach (przykład)" placeholder="Szukaj w tytule i treści"></span>
+        <button type="button" class="btn btn-lg">Szukaj</button>
         <button type="button" class="btn btn-lg" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-list-filter"/></svg>Filtry</button>
       </div></div>
-    <div class="demo-item demo-stretch"><span class="demo-label">Zamknięte, dwa filtry włączone: widać je nad listą i każdy da się zdjąć</span>
+    <div class="demo-item demo-stretch"><span class="demo-label">Zamknięte, słowa i dwa filtry włączone: widać je nad listą i każdy da się zdjąć; słowa nie liczą się w „Filtry: N”</span>
       <div class="toolbar" style="margin-top: 0">
-        <span class="input-wrap input-lg field-search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" aria-label="Szukaj w postach (przykład z filtrami)" placeholder="Szukaj w tytule i treści"></span>
+        <span class="input-wrap input-lg field-search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" aria-label="Szukaj w postach (przykład z filtrami)" placeholder="Szukaj w tytule i treści" value="miedź"></span>
+        <button type="button" class="btn btn-lg">Szukaj</button>
         <button type="button" class="btn btn-lg" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-list-filter"/></svg>Filtry: 2</button>
       </div>
-      <ul class="chips" aria-label="Włączone filtry"><li><button type="button" class="chip" aria-label="Usuń filtr: Cel: KGHM">Cel: KGHM<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></li><li><button type="button" class="chip is-hover" aria-label="Usuń filtr: 14.10–20.10.2026">14.10–20.10.2026<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></li><li><button type="button" class="btn-text">Wyczyść filtry</button></li></ul></div>
+      <ul class="chips" aria-label="Włączone filtry"><li><button type="button" class="chip" aria-label="Usuń filtr: Szukaj: miedź">Szukaj: miedź<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></li><li><button type="button" class="chip" aria-label="Usuń filtr: Cel: KGHM">Cel: KGHM<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></li><li><button type="button" class="chip is-hover" aria-label="Usuń filtr: 14.10–20.10.2026">14.10–20.10.2026<svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></li><li><button type="button" class="btn-text">Wyczyść filtry</button></li></ul></div>
     <div class="demo-item"><span class="demo-label">Otwarte</span>
       <form class="popover" role="search" aria-label="Filtr postów">
         <div class="popover-head"><span class="popover-title">Filtry</span>

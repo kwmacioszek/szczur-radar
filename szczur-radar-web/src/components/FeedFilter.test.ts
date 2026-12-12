@@ -1,7 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PostFilter } from '../api/posts'
-import { MAX_QUERY_LENGTH } from '../feedFilter'
+import { MAX_QUERY_LENGTH, MAX_SEARCH_WORDS } from '../feedFilter'
 import FeedFilter from './FeedFilter.vue'
 
 /** `attachTo`: in the document, for focus and for a button that submits its form. */
@@ -23,11 +23,19 @@ function isOpen(wrapper: Wrapper): boolean {
   return (panel(wrapper).element as HTMLElement).style.display !== 'none'
 }
 
+/** The panel's fields; the search field stands over the panel, outside it. */
 function fields(wrapper: Wrapper) {
   const [kind, direction] = wrapper.findAll('select')
   const [from, to] = wrapper.findAll('input[type="date"]')
-  return { text: wrapper.find('input[type="search"]'), kind: kind!, direction: direction!, from: from!, to: to! }
+  return { text: panel(wrapper).find('input[type="search"]'), kind: kind!, direction: direction!, from: from!, to: to! }
 }
+
+function searchField(wrapper: Wrapper) {
+  return wrapper.find('input[aria-label="Szukaj w postach"]')
+}
+
+/** Eleven words: one more than the API takes. */
+const TOO_MANY_WORDS = Array.from({ length: MAX_SEARCH_WORDS + 1 }, (_, index) => `slowo${index}`).join(' ')
 
 function value(field: ReturnType<Wrapper['find']>): string {
   return (field.element as HTMLInputElement | HTMLSelectElement).value
@@ -48,15 +56,27 @@ async function openPanel(wrapper: Wrapper): Promise<void> {
 enableAutoUnmount(afterEach)
 
 describe('FeedFilter', () => {
-  it('is a search form with the button "Filtry" and, right after it, its closed panel', () => {
+  it('is a search form with the field "Szukaj w postach", "Szukaj", the button "Filtry" and, right after it, its closed panel', () => {
     const wrapper = mountFilter()
     const form = wrapper.find('form')
     expect(form.attributes('role')).toBe('search')
     expect(form.attributes('aria-label')).toBe('Filtr postów')
-    // The panel says what is wrong with a field, not the browser's own bubble.
+    // The form says what is wrong with a field, not the browser's own bubble.
     expect(form.attributes('novalidate')).toBeDefined()
-    expect(form.element.firstElementChild).toBe(toggle(wrapper).element)
-    expect(toggle(wrapper).element.nextElementSibling).toBe(panel(wrapper).element)
+    const search = button(wrapper, 'Szukaj')
+    expect([...form.element.children]).toEqual([
+      searchField(wrapper).element.closest('.search-field'),
+      search.element,
+      toggle(wrapper).element,
+      panel(wrapper).element,
+    ])
+    expect(searchField(wrapper).attributes('type')).toBe('search')
+    expect(searchField(wrapper).attributes('placeholder')).toBe('Szukaj w tytule i treści')
+    expect(searchField(wrapper).attributes('maxlength')).toBe(String(MAX_QUERY_LENGTH))
+    // "Szukaj" submits the form; it is as large as "Filtry", next to the large field.
+    expect(search.attributes('type')).toBe('submit')
+    expect(search.classes()).toContain('large')
+    expect(toggle(wrapper).classes()).toContain('large')
     expect(toggle(wrapper).attributes('type')).toBe('button')
     expect(toggle(wrapper).text()).toBe('Filtry')
     expect(toggle(wrapper).find('use').attributes('href')).toBe('#i-list-filter')
@@ -72,6 +92,9 @@ describe('FeedFilter', () => {
     expect(toggle(mountFilter({ to: '2026-10-12' })).text()).toBe('Filtry: 1')
     expect(toggle(mountFilter({ q: 'orlen', kind: 'company', direction: 'bullish' })).text()).toBe('Filtry: 3')
     expect(toggle(mountFilter({ q: '' })).text()).toBe('Filtry')
+    // The search has its own field and its marker: it is no key of the panel.
+    expect(toggle(mountFilter({ search: 'zabka' })).text()).toBe('Filtry')
+    expect(toggle(mountFilter({ search: 'zabka', q: 'orlen', from: '2026-10-11' })).text()).toBe('Filtry: 2')
   })
 
   it('opens a panel named "Filtry" with its heading, the five labelled fields and the buttons', async () => {
@@ -454,5 +477,133 @@ describe('FeedFilter', () => {
     await text.setValue('xt')
     await wrapper.setProps({ filter: { q: 'cdr' } })
     expect((text.element as HTMLInputElement).value).toBe('xt')
+  })
+
+  describe('the search over the panel', () => {
+    it('applies the applied filter with the words on Enter with the panel closed, the focus staying on the field', async () => {
+      const wrapper = mountFilter({ q: 'orlen', from: '2026-10-11' }, document.body)
+      const search = searchField(wrapper)
+      await search.setValue('  zabka  promocje ')
+      ;(search.element as HTMLInputElement).focus()
+      // Enter in a field is the form's implicit submission.
+      ;(search.element as HTMLInputElement).form!.requestSubmit()
+      await flushPromises()
+
+      expect(wrapper.emitted('apply')).toEqual([[{ search: 'zabka  promocje', q: 'orlen', from: '2026-10-11' }]])
+      expect(isOpen(wrapper)).toBe(false)
+      expect(document.activeElement).toBe(search.element)
+      // The field shows the words as they were applied.
+      expect(value(search)).toBe('zabka  promocje')
+    })
+
+    it('applies the words on "Szukaj" with the panel closed, the focus staying on "Szukaj"', async () => {
+      const wrapper = mountFilter({ search: 'cdr', kind: 'company' }, document.body)
+      await searchField(wrapper).setValue('zabka')
+      const search = button(wrapper, 'Szukaj')
+      ;(search.element as HTMLButtonElement).focus()
+      await search.trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('apply')).toEqual([[{ search: 'zabka', kind: 'company' }]])
+      expect(document.activeElement).toBe(search.element)
+    })
+
+    it('takes the words off with an empty field, the rest of the filter staying', async () => {
+      const wrapper = mountFilter({ search: 'zabka', q: 'orlen' })
+      expect(value(searchField(wrapper))).toBe('zabka')
+      await searchField(wrapper).setValue('   ')
+      await wrapper.find('form').trigger('submit')
+      expect(wrapper.emitted('apply')).toEqual([[{ q: 'orlen' }]])
+    })
+
+    it('leaves out a draft of the closed panel, even with a day it cannot use', async () => {
+      const wrapper = mountFilter({ q: 'orlen' }, document.body)
+      await openPanel(wrapper)
+      const { text, from } = fields(wrapper)
+      await text.setValue('kghm')
+      await from.setValue('10000-01-01')
+      // Escape closes the panel without applying; its draft stays in the hidden fields.
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      await flushPromises()
+      expect(isOpen(wrapper)).toBe(false)
+
+      await searchField(wrapper).setValue('zabka')
+      await button(wrapper, 'Szukaj').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('apply')).toEqual([[{ search: 'zabka', q: 'orlen' }]])
+      expect(from.attributes('aria-invalid')).toBeUndefined()
+    })
+
+    it('applies the whole draft with the words when the panel is open, closes it and focuses "Filtry"', async () => {
+      const wrapper = mountFilter({ q: 'orlen' }, document.body)
+      await searchField(wrapper).setValue('zabka')
+      await openPanel(wrapper)
+      // Opening the panel keeps the words typed in the field.
+      expect(value(searchField(wrapper))).toBe('zabka')
+      await fields(wrapper).text.setValue('cdr')
+      await fields(wrapper).direction.setValue('bullish')
+      await button(wrapper, 'Filtruj').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('apply')).toEqual([[{ search: 'zabka', q: 'cdr', direction: 'bullish' }]])
+      expect(isOpen(wrapper)).toBe(false)
+      expect(document.activeElement).toBe(toggle(wrapper).element)
+    })
+
+    it(`applies nothing with more than ${MAX_SEARCH_WORDS} words: the error under the field and the focus on it, until the field changes`, async () => {
+      const wrapper = mountFilter({ q: 'orlen' }, document.body)
+      const search = searchField(wrapper)
+      await search.setValue(TOO_MANY_WORDS)
+      await button(wrapper, 'Szukaj').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('apply')).toBeUndefined()
+      expect(search.attributes('aria-invalid')).toBe('true')
+      expect(wrapper.find(`#${search.attributes('aria-describedby')}`).text()).toBe('Wpisz najwyżej 10 słów.')
+      expect(document.activeElement).toBe(search.element)
+
+      // Another text takes the error off; ten words apply.
+      const ten = TOO_MANY_WORDS.split(' ').slice(0, MAX_SEARCH_WORDS).join(' ')
+      await search.setValue(ten)
+      expect(search.attributes('aria-invalid')).toBeUndefined()
+      expect(search.attributes('aria-describedby')).toBeUndefined()
+      await wrapper.find('form').trigger('submit')
+      expect(wrapper.emitted('apply')).toEqual([[{ search: ten, q: 'orlen' }]])
+    })
+
+    it(`applies nothing from the open panel with more than ${MAX_SEARCH_WORDS} words: the panel stays open, the focus on the field`, async () => {
+      const wrapper = mountFilter({}, document.body)
+      await openPanel(wrapper)
+      await fields(wrapper).text.setValue('orlen')
+      await searchField(wrapper).setValue(TOO_MANY_WORDS)
+      await button(wrapper, 'Filtruj').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('apply')).toBeUndefined()
+      expect(isOpen(wrapper)).toBe(true)
+      expect(searchField(wrapper).attributes('aria-invalid')).toBe('true')
+      expect(document.activeElement).toBe(searchField(wrapper).element)
+    })
+
+    it('follows the applied filter: a marker taken off or the filter cleared empties the field', async () => {
+      const wrapper = mountFilter({ search: 'zabka', q: 'orlen' })
+      expect(value(searchField(wrapper))).toBe('zabka')
+      await wrapper.setProps({ filter: { q: 'orlen' } })
+      expect(value(searchField(wrapper))).toBe('')
+      await wrapper.setProps({ filter: { search: 'cdr' } })
+      expect(value(searchField(wrapper))).toBe('cdr')
+      await wrapper.setProps({ filter: {} })
+      expect(value(searchField(wrapper))).toBe('')
+    })
+
+    it('"Wyczyść filtry" empties the field, also of words not applied yet', async () => {
+      const wrapper = mountFilter({}, document.body)
+      await searchField(wrapper).setValue('zabka')
+      await openPanel(wrapper)
+      await button(wrapper, 'Wyczyść filtry').trigger('click')
+      expect(wrapper.emitted('clear')).toHaveLength(1)
+      expect(value(searchField(wrapper))).toBe('')
+    })
   })
 })

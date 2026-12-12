@@ -3118,6 +3118,108 @@ This step is optional, at the owner's decision. It needs no merge, and it change
   - Assessments stored while the old code runs have no facts. When the new code returns, its first start writes them (the WARN of step 7).
 - **The columns and the table stay** (fix-forward). Dropping them is a new migration in a change of its own.
 
+## S-56: wyszukiwanie w treści (post-content-search)
+
+**Status:** delivered by PR #213; production verification and closure in issue #188.
+
+Change: `post-content-search` (its folder moves to `context/archive/` when the change is archived). Until S-56 the list `/posts` could be narrowed by a target, a day and a scope, but never by what a post says. S-56 adds the search in a post's title and body (PRD: FR-036, must-have): the field "Szukaj w postach" with the button "Szukaj" over the list, kept in the address as `search` and shown as one marker without a count (`context/foundation/ui-design.md`, "Filtry"). One migration (`V18__post_search_text.sql`), no new variable, no IaC change, no change to the pipeline, the crons or the answer's shape (`posts-page.json`).
+
+### What changes
+
+- **Schema `V18__post_search_text.sql`**, in one transaction:
+  - `CREATE EXTENSION IF NOT EXISTS pg_trgm` (a trusted extension; the migration's role needs no superuser);
+  - the function `search_fold(text)`: SQL, `IMMUTABLE`, lower case, then the Polish letters (capitals too) without their marks. It is the one rule of folding: the column and every word of a search are folded by it, in the database;
+  - `posts.search_text`, `search_fold(title || ' ' || body)` (each `NULL` as `''`), `GENERATED … STORED` (a virtual column cannot be indexed). The entity `Post` does not map it;
+  - the GIN index `ix_posts_search_trgm` on it (`gin_trgm_ops`).
+- **`GET /api/posts?search=<words>`.** The posts whose title or body contains every word, each as a part of a word or more, ignoring case and Polish letters (`zabka` finds `ŻABKA`). It holds together with every other condition. At most 100 characters without a NUL and at most 10 words, more is 400 `invalid_request`. The answer's shape is unchanged.
+- **Three texts of the query** (`PostRepository.findSearchedPage`), each one pass that reads the texts once for the page's ids and both scope counts: `SEARCH_FEED_INDEXED` (a word with a run of three letters or digits: the index finds the posts, then every word is checked), `SEARCH_FEED_SCANNED` (no such word, e.g. `ai`, `s&p`: every text of the filter's posts is read) and `SEARCH_TARGET_FEED` (with a target condition).
+- **The SPA.** The field and "Szukaj" stand over "Filtry"; the words are not counted in "Filtry: N" and have their own marker ("Usuń filtr: Szukaj: zabka"); "Wyczyść filtry" takes them off with the rest. More than 10 words are the error „Wpisz najwyżej 10 słów.” under the field, with nothing applied.
+- **The cost.** `measurement/ReadCostProbe` on a 1-CPU Postgres 18 with about 204 000 posts and real, anonymized texts (`context/changes/post-content-search/evidence/read-cost-search.md`). Every route in the gate is under the threshold of 450 ms (the PRD's 1 s divided by 2.21): from 1.3 ms (no hit) and 4.8 ms (a rare word) to 349 ms for ten words and 439 ms for a frequent word with a kind and a direction. That last route (`SEARCH_TARGET_FEED`: the words checked on the matching targets' posts without the trigram index) is the closest to the gate; the implementation review (F1, 2026-12-11) measured a fourth text with the index in it and rejected it (399.5 ms there, but a rare `q` 97.6 → 222.9 ms), and the probe's `README.md` names the next step if it turns red.
+- **Outside the gate**, by the owner's decision of 2026-12-10: the three routes without a word for the index read the texts of all the filter's posts, so their cost grows linearly with the posts, not with the hits. Measured, worse median of the custom and the generic plan: `s&p` 308.4 ms, `ai` 346.8 ms, `na` 313.3 ms (204 000 posts; about 0.6–1.0 s on production in a year, by the same factor). When they near the PRD's 1 s, the next step is a change of its own (a trigram index cannot help a word shorter than three letters).
+- **Writes.** The GIN index slows an update of a `posts` row (480 posts in the probe: about 210 instead of 30 ms), which the night's run does not feel.
+- **The fold and the database's collation.** `search_fold` is `IMMUTABLE`, but its `lower()` follows the database's collation for the letters outside its Polish map (`Ü`, `Š`, Cyrillic); the Polish ones fold the same in every locale (`PostRepositoryIT.searchFoldFoldsThePolishCapitalsInTheLocaleC`). A restore recomputes `search_text`; an in-place change of the collation, glibc or the OS of production's database does not. After such a change, if a search for a letter outside the map stops finding its posts, rewrite the column and the index once: `UPDATE posts SET title = title;` (every row; a stored generated column is computed again on any update).
+
+### Size
+
+Index `ix_posts_search_trgm`: about 16 MB at about 25 000 posts (production's size now), about 118 MB at 200 000 (`evidence/search-25k-two-pass-E-F.md`, `evidence/search-200k-two-pass-E-F.md`); the column adds about 7 MB now. The probe's texts (55 million characters, eight times production's) gave an index of 170 MB. The backup's dump has the extension and the function; the column is generated, so a restore fills it. `db-backup-test` restores the migrated schema.
+
+### Deploy window
+
+- **The migration.**
+  - V18 runs in the API's pre-deploy `migrate`, in one transaction, while the old instance still serves.
+  - `ADD COLUMN … STORED` rewrites `posts` under an `ACCESS EXCLUSIVE` lock until the commit, and the index is built in the same transaction. Requests that touch `posts` (the list, the catalogue, a post's page, a run's writes) wait: a few seconds at about 25 000 posts, with no error.
+  - A failed migration stops the deploy. Flyway rolls it back, and the old code keeps running on V17.
+- **The old code on V18.** It does not read the new column. An old instance with the list's `SELECT p.*` prepared on the server may fail one request with "cached plan must not change result type" once; the next request prepares the statement again.
+- **The web does not change its contract.** The API and the web deploy apart, from the same commit. A new SPA on the old API sends `search`, which the old API ignores: the marker shows the words over an unfiltered list until the API is deployed (a reload after both deploys fixes it). An old SPA on the new API has no field and changes nothing.
+
+### Runbook — after the merge (owner / agent; tracked in issue #188, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, not while the 02:00 UTC backup runs, and not while a run is `RUNNING` (the migration's lock on `posts` would hold its writes). A busy database would also skew the times of step 3.
+1. **CI on `main`** green; `railway-config` plans no change on production (no new variable). The API's pre-deploy `migrate` log has `Migrating schema "public" to version "18 - post search text"` and ends without an error; the API's start log has no ERROR, and `/api/ready` answers 200.
+2. **The data, read-only.** Open psql with `railway connect postgres -e production`, then run:
+
+   ```sql
+   BEGIN READ ONLY;
+
+   SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1;
+
+   \dx pg_trgm
+
+   SELECT count(*) AS posts, count(*) FILTER (WHERE search_text IS NOT NULL) AS with_text FROM posts;
+
+   SELECT pg_size_pretty(pg_relation_size('ix_posts_search_trgm')) AS index_size;
+
+   ROLLBACK;
+   ```
+
+   Read the result: the latest migration is `18`, `post search text`, `t`; `pg_trgm` is listed; `posts` equals `with_text`; the index is of the order of the size above (about 16 MB, with production's posts today).
+3. **The cost on production's data, read-only.** Pick a rare word of a post (a name that stands in a few posts, typed without Polish letters if it has them), and run the repository's `SEARCH_FEED_INDEXED` with the values the API binds written in (the other nine word slots are `''` and fold away). Run it three times and take the last `Execution Time` (warm cache). The plan must show `Bitmap Index Scan on ix_posts_search_trgm`; a `Seq Scan on posts` means the planner chose to read the table (check `ANALYZE posts` and the word's frequency first).
+
+   ```sql
+   BEGIN READ ONLY;
+
+   \set word '<rare word without Polish letters>'
+   \set pattern '%<rare word without Polish letters>%'
+
+   -- the list's search with an index word (PostRepository.SEARCH_FEED_INDEXED), the investment scope, first page
+   EXPLAIN (ANALYZE, BUFFERS)
+   WITH matching AS MATERIALIZED (
+     SELECT p.id, p.published_at, p.investment FROM posts p
+       WHERE p.stage = 'assessed' AND p.investment IS NOT NULL
+       AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at >= CAST(NULL AS timestamptz))
+       AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at < CAST(NULL AS timestamptz))
+       AND p.search_text LIKE search_fold(CAST(:'pattern' AS text)) ESCAPE '!'
+       AND (CAST(:'word' AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:'word' AS text)))) > 0)),
+   counts AS (SELECT count(*) FILTER (WHERE investment) AS investment, count(*) AS all_posts FROM matching),
+   page AS (SELECT id, published_at FROM matching WHERE investment OR NOT CAST(true AS boolean)
+     ORDER BY published_at DESC, id DESC LIMIT 50 OFFSET 0)
+   SELECT c.investment, c.all_posts, page.id FROM counts c LEFT JOIN page ON true
+     ORDER BY page.published_at DESC, page.id DESC;
+
+   ROLLBACK;
+   ```
+
+   The database's `Execution Time` is a few milliseconds for a rare word. The API's pooled connections may run the generic plan, so the plan shows where the time goes, and the route's time is read in step 4.
+4. **The screen and the route, logged in, on the public address** (the agent through `playwright-cli`, the owner logging in in its window; `lessons.md`; the password and the session cookie never pass through the agent). On `/posts` the agent notes the switch's counts, then types the word of step 3 without Polish letters into "Szukaj w postach" and presses "Szukaj" (or Enter):
+   - the address has `?search=<word>`, the marker "Usuń filtr: Szukaj: <word>" stands over the list, "Filtry" says nothing of it (no "Filtry: 1"), and the list has at least the post the word was taken from;
+   - both counts are lower than without the search; "Usuń filtr: Szukaj: …" gives them back.
+
+   Load the search three times and read the last answer's time of `GET /api/posts?search=<word>` (the browser's network panel or `playwright-cli`). It includes the network, so it is an upper bound of the server's side; the HTTP log of `szczur-radar-web` in Railway gives that side. **At or under about 1 s:** nothing is to be done. Also try one word outside the gate (`ai`) and note its time: it reads every text, so it is the route that grows with the posts. **Above:** comment on #188 with the numbers and the plans' top nodes, and plan a change of its own (the roadmap's parked item on the feed's performance, `context/foundation/roadmap.md`, `## Parked`). Nothing to roll back: the search still works, only slower.
+5. **Record and close.** Comment on issue #188 with:
+   - the merge commit and the deployment IDs;
+   - the result of step 2, including the index's size;
+   - the plan's top node and `Execution Time` of step 3;
+   - the word's counts and the routes' times of step 4 (numbers only: no post content besides the word, and no session cookie).
+
+   Close #188 only after this verification.
+
+### Rollback
+
+- **No reverse migration.** The old code runs on V18 (deploy window above): it neither reads nor writes `search_text`, and the column fills itself from `title` and `body`.
+- **Back to the old image.** Prefer a revert in a PR, which goes through CI, the deploy guard and Wait for CI like any merge. A rollback in Railway's dashboard skips them (section S-14). It is safe for the schema: the old image's `migrate` ignores the applied V18, a migration newer than any it knows (Flyway's default `ignoreMigrationPatterns` `*:future`).
+  - The revert keeps `V18__post_search_text.sql` in the tree (`migrate` refuses an applied migration it cannot find below a later one, section S-27, "Rollback") and what guards V18's schema, or CI goes red and Wait for CI holds the rollback: `MigrationsIT` (the versions up to "18" and `ix_posts_search_trgm` among the indexes) and `pipeline/state/PostColumnsIT` (`search_text` among the columns of `posts`).
+- **The column, the function, the extension and the index stay** (fix-forward). Dropping them is a new migration in a change of its own.
+
 ## Phases
 
 > Historical (state of 2026-09-26 – 2026-09-27, FastAPI backend); current: the Java API in section F-03, its image in section `api-docker-image`, the pipeline in sections `first-assessed-wykop-feed` and S-05, the database backup in section F-01, CI and the deploy gate in section S-14.

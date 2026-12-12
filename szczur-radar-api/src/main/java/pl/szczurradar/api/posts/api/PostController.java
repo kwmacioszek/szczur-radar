@@ -49,9 +49,9 @@ import pl.szczurradar.api.sources.Source;
 
 /**
  * The feed (US-01, FR-006, FR-007): assessed posts, newest first, each with its latest {@code ok}
- * assessment, optionally filtered by that assessment (FR-011a) and by the day of publication (FR-035); and one
- * assessed post (US-01, FR-009, its original's link FR-010) with its source's raw payload (FR-009). Any
- * logged-in user (deny-by-default in {@code SecurityConfig}).
+ * assessment, optionally filtered by that assessment (FR-011a), by the day of publication (FR-035) and by words of
+ * its title and body (FR-036); and one assessed post (US-01, FR-009, its original's link FR-010) with its source's
+ * raw payload (FR-009). Any logged-in user (deny-by-default in {@code SecurityConfig}).
  */
 @RestController
 public class PostController {
@@ -108,6 +108,13 @@ public class PostController {
 	 * (which Postgres text cannot hold), a day in another format or with a year outside 1–9999, or {@code from}
 	 * after {@code to} is a 400 {@code invalid_request}. {@code total} counts the posts of the scope applied after
 	 * the filter, and {@code scopeCounts} those of both scopes after the same filter.
+	 * <p>
+	 * {@code search} (FR-036) keeps the posts whose title or body contains every word of it, each as a part of a word
+	 * or more, ignoring case and Polish letters ({@code zabka} finds {@code ŻABKA}, {@code orlen} finds
+	 * {@code Orlenu}); the words are split at white space (§10 set), in any order, and need not stand together or in
+	 * the same field. It holds together with every other condition (AND); without a target condition the two scope
+	 * counts may differ. Blank is no condition; at most 100 characters, without a NUL, and at most
+	 * {@value PostFilter#MAX_SEARCH_WORDS} words, else a 400 {@code invalid_request}.
 	 */
 	@GetMapping("/api/posts")
 	PostPage list(@RequestParam(defaultValue = "0") @Min(0) @Max(PageLimits.MAX_PAGE) int page,
@@ -117,14 +124,18 @@ public class PostController {
 			@RequestParam(required = false) @Nullable Direction direction,
 			@RequestParam(required = false) @DateTimeFormat(pattern = DAY) @Nullable LocalDate from,
 			@RequestParam(required = false) @DateTimeFormat(pattern = DAY) @Nullable LocalDate to,
-			@RequestParam(defaultValue = "investment") PostScope scope) {
+			@RequestParam(defaultValue = "investment") PostScope scope,
+			@RequestParam(required = false) @Size(max = PostFilter.MAX_QUERY_LENGTH) @Pattern(regexp = "[^\\x00]*") @Nullable String search) {
 		if (outOfRange(from) || outOfRange(to) || (from != null && to != null && from.isAfter(to))) {
 			throw new InvalidDaysException();
 		}
 		Instant publishedFrom = from == null ? null : from.atStartOfDay(PipelineRunService.ZONE).toInstant();
 		Instant publishedBefore = to == null ? null : to.plusDays(1).atStartOfDay(PipelineRunService.ZONE).toInstant();
-		FeedPage found = posts.findAssessedPage(new PostFilter(q, kind, direction, publishedFrom, publishedBefore),
-				scope, page, size);
+		PostFilter filter = new PostFilter(q, kind, direction, publishedFrom, publishedBefore, search);
+		if (filter.searchWords().size() > PostFilter.MAX_SEARCH_WORDS) {
+			throw new TooManySearchWordsException();
+		}
+		FeedPage found = posts.findAssessedPage(filter, scope, page, size);
 		Map<UUID, Assessment> latestOk = assessments.findLatestOk(found.posts().stream().map(Post::getId).toList())
 			.stream()
 			.collect(Collectors.toMap(Assessment::getPostId, Function.identity()));
@@ -161,6 +172,11 @@ public class PostController {
 		return ApiError.response(ErrorCode.INVALID_REQUEST);
 	}
 
+	@ExceptionHandler(TooManySearchWordsException.class)
+	ResponseEntity<ApiError> tooManySearchWords() {
+		return ApiError.response(ErrorCode.INVALID_REQUEST);
+	}
+
 	/** Whether {@code day} is given and its year is outside 1–{@value #MAX_YEAR}. */
 	private static boolean outOfRange(@Nullable LocalDate day) {
 		return day != null && (day.getYear() < 1 || day.getYear() > MAX_YEAR);
@@ -181,6 +197,15 @@ public class PostController {
 
 		InvalidDaysException() {
 			super("invalid days of publication");
+		}
+
+	}
+
+	/** The feed's {@code search} with more than {@value PostFilter#MAX_SEARCH_WORDS} words: a 400 {@code invalid_request}. */
+	private static final class TooManySearchWordsException extends RuntimeException {
+
+		TooManySearchWordsException() {
+			super("too many search words");
 		}
 
 	}

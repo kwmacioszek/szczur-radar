@@ -139,7 +139,15 @@
  * condition), its kind, its stance's direction (an empty kind or direction = no condition); total and scopeCounts
  * count them; an unknown kind or direction, or a q over 100 characters or with a NUL, is 400 invalid_request.
  * E.g. /posts?q=orlen&direction=bullish (24 posts in both scopes), /posts?kind=macro_topic, and an empty filter
- * result: /posts?q=zzz. from and to (FR-035) are days of publication in the Warsaw calendar (yyyy-MM-dd, a real day,
+ * result: /posts?q=zzz. search (FR-036) is the words of the search in the title and body, with the API's meaning
+ * (posts/PostFilter.searchWords, posts/PostRepository): the text normalized by the contract §10 white space set and
+ * split at the spaces, and every word a fragment of the post's title and body joined by a space, both with the case
+ * and the Polish letters folded (lower case, then the map searchFold of rules.json: "zabka" finds "Żabka", "dzien"
+ * "Dzień"), AND with every other condition; blank = no condition; more than 10 words, a text over 100 characters or
+ * with a NUL is 400 invalid_request. E.g. /posts?search=zabka (1 post, in both scopes: feed post 150, whose text
+ * ends with a sentence about Żabka; published 11.10.2026), /posts?search=dzien (no investment post, the 10
+ * greetings in the scope all).
+ * from and to (FR-035) are days of publication in the Warsaw calendar (yyyy-MM-dd, a real day,
  * a year 0001–9999), both inclusive, each optional (an empty one = no bound): publishedAt from the start of from to the
  * start of the day after to, before total and scopeCounts are counted; any other day, or from after to, is 400
  * invalid_request. The posts' Warsaw days: 12.10.2026 (78 posts), 11.10 (85) and 10.10 (2), e.g.
@@ -500,11 +508,19 @@ async (page, modes = {}) => {
     const channel = REDDIT_CHANNELS[Math.floor(n / 3) % REDDIT_CHANNELS.length]
     return { source: 'reddit', channel, webUrl: `https://www.reddit.com/r/${channel}/comments/${n}/` }
   }
+  // Post 150 (variant 0) ends with a sentence about a word with a Polish letter, for the search ("zabka" finds it): the
+  // sentence comes after the 200 characters the list's card shows, and the assessment's quotes stay verbatim.
+  const SEARCH_POST = 150
+  const feedText = (n) => {
+    if (isNotInvestment(n)) return NOT_INVESTMENT_TEXT
+    const text = feedTexts[n % feedTexts.length]
+    return n === SEARCH_POST ? { ...text, body: `${text.body} Żabka dorzuciła do tego promocje na dwa tygodnie.` } : text
+  }
   const feedItem = (n) => {
     const k = n % feedTexts.length
     const assessment = isNotInvestment(n) ? NOT_INVESTMENT_ASSESSMENT : feedAssessments[k]
     return {
-      id: uuid(4, n), ...feedOrigin(n), ...(isNotInvestment(n) ? NOT_INVESTMENT_TEXT : feedTexts[k]), author: `uzytkownik${n}`,
+      id: uuid(4, n), ...feedOrigin(n), ...feedText(n), author: `uzytkownik${n}`,
       publishedAt: new Date(Date.UTC(2026, 9, 12, 20, 0) - n * 17 * 60000).toISOString(),
       assessment: assessment
         ? { output: { modifiers: [], ...assessment }, resultSource: 'model', assessedAt: '2026-10-12T21:00:00Z' }
@@ -538,6 +554,15 @@ async (page, modes = {}) => {
   const KINDS = ['company', 'asset', 'sector', 'macro_topic', 'other', 'unknown']
   const DIRECTIONS = ['bullish', 'bearish', 'neutral', 'mixed', 'not_expressed', 'unclear']
   const SCOPES = ['investment', 'all']
+  // The folding of the search, as in the API's search_fold (V18): lower case, then the Polish letters without their marks
+  // (lower and upper case alike, for a database whose lower() leaves the capitals); a copy of searchFold of
+  // src/contract/rules.json, which the guard keeps equal. At most 10 words (limits.feedSearchMaxWords).
+  const SEARCH_FOLD_FROM = 'ąćęłńóśźżĄĆĘŁŃÓŚŹŻ'
+  const SEARCH_FOLD_TO = 'acelnoszzacelnoszz'
+  const MAX_SEARCH_WORDS = 10
+  const searchFold = (text) => [...text.toLowerCase()]
+    .map((char) => { const at = SEARCH_FOLD_FROM.indexOf(char); return at < 0 ? char : SEARCH_FOLD_TO[at] })
+    .join('')
   // The white space of contract-v2.md §10, as a regex class body (src/whitespace.ts, text/Whitespace.java).
   const WS = '\\t-\\r\\x1C-\\x20\\x85\\xA0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000'
   // One target meets every given condition, as in posts/PostRepository.java (null = no condition).
@@ -545,6 +570,16 @@ async (page, modes = {}) => {
     (q === null || t.anchor.quote.toLocaleLowerCase('pl').includes(q))
     && (kind === null || t.kind === kind)
     && (direction === null || t.stance.direction === direction))
+  // The words of the search: the text normalized by §10 and split at the spaces (PostFilter.searchWords); none when blank.
+  const searchWords = (text) => {
+    const normalized = normalizeWhitespace(text)
+    return normalized === '' ? [] : normalized.split(' ')
+  }
+  // The post holds every word as a fragment of its title and body joined by a space, folded (search_text of V18).
+  const holdsWords = (item, words) => {
+    const haystack = searchFold(`${item.title ?? ''} ${item.body ?? ''}`)
+    return words.every((word) => haystack.includes(searchFold(word)))
+  }
   // The session, as the API keeps it: who is signed in now (AUTH sets the start; login and logout change it).
   const ADMIN_EMAIL = 'admin@szczur-radar.pl'
   const account = (email) => ({ id: uuid(5, email === ADMIN_EMAIL ? 1 : 2), email, role: email === ADMIN_EMAIL ? 'admin' : 'user' })
@@ -893,6 +928,8 @@ async (page, modes = {}) => {
       if (MODE === 'loading' || (MODE === 'loading-next' && later)) await hang()
       if (MODE === 'error' || (MODE === 'error-next' && later)) return json(route, { detail: 'internal_error' }, 500)
       const rawQ = url.searchParams.get('q')
+      // Like the API: search has q's limits (100 characters, no NUL) and at most 10 words; blank is no condition.
+      const rawSearch = url.searchParams.get('search')
       // Like the API: an empty kind or direction is no condition; q loses the contract §10 white space at both ends.
       const kind = url.searchParams.get('kind') || null
       const direction = url.searchParams.get('direction') || null
@@ -904,9 +941,12 @@ async (page, modes = {}) => {
       const feedDay = (v) => isDay(v) && !v.startsWith('0000')
       if ((kind !== null && !KINDS.includes(kind)) || (direction !== null && !DIRECTIONS.includes(direction))
         || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0'))) || !SCOPES.includes(scope)
+        || (rawSearch !== null && (rawSearch.length > 100 || rawSearch.includes('\0')
+          || searchWords(rawSearch).length > MAX_SEARCH_WORDS))
         || (from !== null && !feedDay(from)) || (to !== null && !feedDay(to)) || (from !== null && to !== null && from > to)) {
         return invalid(route)
       }
+      const words = rawSearch === null ? [] : searchWords(rawSearch)
       const stripped = rawQ === null ? '' : stripWhitespace(rawQ)
       const q = stripped === '' ? null : stripped.toLocaleLowerCase('pl')
       const all = []
@@ -920,8 +960,9 @@ async (page, modes = {}) => {
         const at = Date.parse(item.publishedAt)
         return (after === null || at >= after) && (before === null || at < before)
       })
-      const filtered = q === null && kind === null && direction === null ? published
+      const targeted = q === null && kind === null && direction === null ? published
         : published.filter((item) => matches(item, q, kind, direction))
+      const filtered = words.length === 0 ? targeted : targeted.filter((item) => holdsWords(item, words))
       // Like posts/PostRepository.INVESTMENT: neither the prefilter's nor not investment related.
       const investment = filtered.filter((item) => item.assessment.resultSource !== 'prefilter'
         && item.assessment.output.relevance !== 'not_investment_related')
