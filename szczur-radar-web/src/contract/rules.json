@@ -13,7 +13,8 @@
     "maxAssessmentAttempts": 3,
     "pageMax": 21474836,
     "dayMaxYear": 9999,
-    "feedSearchMaxWords": 10
+    "feedSearchMaxWords": 10,
+    "targetKeyMaxLength": 400
   },
   "searchFold": { "from": "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "to": "acelnoszzacelnoszz" },
   "values": {

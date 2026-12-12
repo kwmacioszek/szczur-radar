@@ -1,9 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { Direction, Stance } from '../api/posts'
-import StanceText from './StanceText.vue'
+import StanceText, { type StanceMark } from './StanceText.vue'
 
-function mountStance(stance: Stance, props: { target?: string; kind?: string } = {}) {
+/** An assessment's stance (with its claims) or a card's (with `hedged`). */
+function mountStance(stance: Stance | StanceMark, props: { target?: string; kind?: string } = {}) {
   return mount(StanceText, { props: { stance, ...props } })
 }
 
@@ -22,6 +23,12 @@ describe('StanceText', () => {
     expect(mountStance({ direction: 'bullish', assertiveness: 'hedged', claim_ids: ['c1'] }).text()).toBe('wzrostowo (ostrożnie)')
     expect(mountStance({ direction: 'bearish', assertiveness: 'unhedged', claim_ids: ['c1'] }).text()).toBe('spadkowo')
     expect(mountStance({ direction: 'mixed', assertiveness: null, claim_ids: ['c1'] }).text()).toBe('mieszanie')
+  })
+
+  it("takes a target card's stance, which says only its direction and whether it is hedged", () => {
+    expect(mountStance({ direction: 'bullish', hedged: true }).text()).toBe('wzrostowo (ostrożnie)')
+    expect(mountStance({ direction: 'bearish', hedged: false }).text()).toBe('spadkowo')
+    expect(mountStance({ direction: 'neutral', hedged: false }).classes()).toContain('neutral')
   })
 
   it.each(['bullish', 'bearish', 'neutral', 'mixed', 'not_expressed', 'unclear'] as const)('marks the %s direction with its class', (direction) => {

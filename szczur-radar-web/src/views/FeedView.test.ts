@@ -4,7 +4,7 @@ import { createMemoryHistory, viewDepthKey } from 'vue-router'
 import { fetchMe } from '../api/auth'
 import { type PostItem, type PostPage, type PostScope, type ScopeCounts, fetchPosts } from '../api/posts'
 import { resetSession } from '../auth/session'
-import type { PostPosition } from '../components/PostPanelBar.vue'
+import type { PanelPosition } from '../panelSteps'
 import { createAppRouter } from '../router'
 import FeedView from './FeedView.vue'
 
@@ -26,7 +26,7 @@ vi.mock('./PostPanel.vue', async () => {
       name: 'PostPanel',
       props: {
         items: { type: Array as () => PostItem[], default: () => [] },
-        position: { type: Object as () => PostPosition | null, default: null },
+        position: { type: Object as () => PanelPosition | null, default: null },
         stepping: { type: String, default: null },
         stepError: { type: String, default: null },
       },

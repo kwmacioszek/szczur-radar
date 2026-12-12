@@ -2,6 +2,8 @@ package pl.szczurradar.api.posts;
 
 import java.text.CollationKey;
 import java.text.Collator;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -9,9 +11,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -22,8 +27,9 @@ import pl.szczurradar.api.text.Whitespace;
 
 /**
  * The one place of the catalogue's rules (FR-037, FR-038): targets grouped by their anchor text, with the posts and
- * the stances of each, in plain Java, without Spring or a database. The catalogue of targets (S-57) pages its rows;
- * a target's card (S-58) and the day's overview (S-59) take the same tally of another window or key.
+ * the stances of each, in plain Java, without Spring or a database. The catalogue of targets (S-57) pages its rows,
+ * a target's card (S-58) takes one key of the same stream of a period, and the day's overview (S-59) is to take the
+ * same tally of one day.
  *
  * <ul>
  *   <li><b>Key:</b> the anchor text normalized as FR-011a compares anchors ({@link AnchorText#normalize}: without
@@ -40,7 +46,11 @@ import pl.szczurradar.api.text.Whitespace;
  * </ul>
  *
  * <p>Fed one target at a time ({@link #add}), so a stream of targets is grouped without being held. Not
- * thread-safe: one tally per request.
+ * thread-safe: one tally per request. A target's card takes one key of a stream ({@link #card}): the same rules for
+ * its row, so the card's numbers are the catalogue's row, and its newest posts with their stances ({@link #stances}).
+ * Whether a stance is hedged is not in the facts: the caller reads it from the latest {@code ok} assessments of the
+ * posts it shows ({@code TargetCatalog.card}, at most 20) and gives it by the target's {@code ordinal}; the row's
+ * buckets never depend on it.
  */
 public final class TargetTally {
 
@@ -126,6 +136,84 @@ public final class TargetTally {
 	 * @param total the rows that meet the name's condition, on every page
 	 */
 	public record Page(List<TargetRow> items, long total) {
+	}
+
+	/**
+	 * The card of one key (S-58): of {@code stances}, only the targets whose key is {@code key}, counted by the rules
+	 * of {@link #add} into the key's row, and its posts newest first ({@code publishedAt} descending, then the post's
+	 * id descending in Postgres' order of a {@code uuid}, its hex text), each with its targets of the key in the order
+	 * of their {@code ordinal}, at most {@code limit} posts. Only those targets are held, not the other keys'.
+	 * Empty when no target has the key, or when {@code key} is empty (a target whose key is empty counts nowhere).
+	 *
+	 * @param key a key: normalized by {@link AnchorText#normalize}
+	 * @param limit from 0
+	 */
+	public static Optional<Card> card(String key, Stream<TargetStance> stances, int limit) {
+		if (key.isEmpty()) {
+			return Optional.empty();
+		}
+		Targets targets = new Targets();
+		Map<UUID, Keyed> posts = new LinkedHashMap<>();
+		stances.filter(target -> AnchorText.normalize(target.quote()).equals(key)).forEach(target -> {
+			targets.add(target);
+			posts.computeIfAbsent(target.postId(), any -> new Keyed(target.publishedAt(), new ArrayList<>()))
+				.targets()
+				.add(new KeyTarget(target.ordinal(), target.direction()));
+		});
+		if (posts.isEmpty()) {
+			return Optional.empty();
+		}
+		List<PostTargets> newest = posts.entrySet()
+			.stream()
+			.map(entry -> new PostTargets(entry.getKey(), entry.getValue().publishedAt(),
+					entry.getValue().targets().stream().sorted(Comparator.comparingInt(KeyTarget::ordinal)).toList()))
+			.sorted(Comparator.comparing(PostTargets::publishedAt)
+				.thenComparing(post -> post.postId().toString())
+				.reversed())
+			.limit(limit)
+			.toList();
+		return Optional.of(new Card(targets.row(key), newest));
+	}
+
+	/**
+	 * The different stances of an author's targets of one key in one post ({@link PostTargets#targets}), in their
+	 * order: a direction with whether it is hedged, which {@code hedgedAt} tells by the target's {@code ordinal}. Two
+	 * targets in the same direction, both hedged or both not, are one stance; otherwise two.
+	 */
+	public static List<StanceFact> stances(List<KeyTarget> targets, IntPredicate hedgedAt) {
+		return targets.stream()
+			.map(target -> new StanceFact(target.direction(), hedgedAt.test(target.ordinal())))
+			.distinct()
+			.toList();
+	}
+
+	/**
+	 * One key's card ({@link #card}).
+	 *
+	 * @param row the key's row, as the catalogue counts it
+	 * @param newest the key's posts, newest first, at most the limit asked for
+	 */
+	public record Card(TargetRow row, List<PostTargets> newest) {
+	}
+
+	/**
+	 * A post of a card with its targets of the card's key.
+	 *
+	 * @param targets in the order of their {@code ordinal}
+	 */
+	public record PostTargets(UUID postId, Instant publishedAt, List<KeyTarget> targets) {
+	}
+
+	/** One target of a card's key in a post: its position in the assessment, from 1, and its direction. */
+	public record KeyTarget(int ordinal, Direction direction) {
+	}
+
+	/** An author's stance on a target: its direction, and whether it is hedged. */
+	public record StanceFact(Direction direction, boolean hedged) {
+	}
+
+	/** The post's {@code published_at} and its targets of a card's key, in the order they came. */
+	private record Keyed(Instant publishedAt, List<KeyTarget> targets) {
 	}
 
 	/** A row with its name's collation key, computed once per row rather than at every comparison. */

@@ -196,7 +196,7 @@
   <div class="panel-bar">
     <p class="post-meta"><span class="src">Cel</span><span>spółka</span><span>ostatnie 7 dni</span></p>
     <div class="panel-nav">
-      <span class="pv-pos">1 z 118</span>
+      <span class="pv-pos"><span class="visually-hidden">Cel </span>1 z 118</span>
       <button type="button" class="icon-btn" aria-label="Poprzedni cel" disabled><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
       <button type="button" class="icon-btn" aria-label="Następny cel"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
       <button type="button" class="icon-btn panel-close" aria-label="Zamknij cel"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
@@ -208,13 +208,15 @@
       <div class="target-summary">
         <div class="bar bar-lg" role="img" aria-label="Stanowiska wobec Orlen: 33 wzrostowe, 17 spadkowych, 11 pozostałych"><span class="seg seg-up" style="flex-grow: 33"></span><span class="seg seg-down" style="flex-grow: 17"></span><span class="seg seg-rest" style="flex-grow: 11"></span></div>
         <p class="shares-legend"><span class="share-up">33 wzrostowe</span><span class="share-down">17 spadkowych</span><span class="share-rest">11 pozostałych</span></p>
+        <!-- Cele mają tylko posty inwestycyjne, więc oba zakresy liczą te same posty. -->
         <div class="scope" role="group" aria-label="Zakres postów o celu" style="justify-self: start">
           <button type="button" class="scope-opt" aria-pressed="true">Inwestycyjne <span class="scope-n">61</span></button>
-          <button type="button" class="scope-opt" aria-pressed="false">Wszystkie <span class="scope-n">64</span></button>
+          <button type="button" class="scope-opt" aria-pressed="false">Wszystkie <span class="scope-n">61</span></button>
         </div>
       </div>
     </article>
 
+    <!-- Wypowiedź to post o celu: źródło i kanał, czas, każde różne stanowisko autora wobec celu i tytuł posta, bez tezy i cytatu. -->
     <section class="assessment" aria-labelledby="tg-said">
       <div class="assess-head">
         <h3 class="h-section" id="tg-said">Wypowiedzi</h3>
@@ -223,44 +225,36 @@
       <ul class="said">
         <li>
           <div class="said-head">
-            <p class="post-meta"><span class="src">Wykop</span><span>#gielda</span><time datetime="2026-10-20T09:41">20.10.2026, 09:41</time></p>
-            <span class="stance stance-bullish"><svg class="mark" aria-hidden="true"><use href="#s-up"/></svg><span class="t-stance">wzrostowo</span></span>
+            <p class="post-meta"><span class="src">Wykop</span><span>#gielda</span><time datetime="2026-10-19T09:41">19.10.2026, 09:41</time></p>
+            <span class="post-targets"><span class="stance stance-bullish"><svg class="mark" aria-hidden="true"><use href="#s-up"/></svg><span class="t-stance">wzrostowo</span></span></span>
           </div>
           <a class="said-title" href="post.html">Orlen ogłasza buyback za 4 mld zł</a>
-          <p class="statement">Skup akcji to dobra wiadomość dla Orlenu. <span class="claim-kind">teza inwestycyjna</span></p>
-          <blockquote>„Dla Orlenu to dobra wiadomość, PKN wyceniam bez zmian”</blockquote>
         </li>
         <li>
           <div class="said-head">
-            <p class="post-meta"><span class="src">Wykop</span><span>#gielda</span><time datetime="2026-10-20T08:02">20.10.2026, 08:02</time></p>
-            <span class="stance stance-bearish"><svg class="mark" aria-hidden="true"><use href="#s-down"/></svg><span class="t-stance">spadkowo</span></span>
+            <p class="post-meta"><span class="src">Wykop</span><span>#gielda</span><time datetime="2026-10-19T08:02">19.10.2026, 08:02</time></p>
+            <span class="post-targets"><span class="stance stance-bearish"><svg class="mark" aria-hidden="true"><use href="#s-down"/></svg><span class="t-stance">spadkowo</span></span></span>
           </div>
           <a class="said-title" href="post.html">Buyback zamiast dywidendy to dla mnie sygnał, że zarząd nie ma pomysłu na inwestycje</a>
-          <p class="statement">Skup akcji zamiast dywidendy znaczy, że zarząd nie ma pomysłu na inwestycje. <span class="claim-kind">opinia</span></p>
-          <blockquote>„zarząd nie ma pomysłu na inwestycje”</blockquote>
         </li>
         <li>
           <div class="said-head">
-            <p class="post-meta"><span class="src">Wykop</span><span>#gielda</span><time datetime="2026-10-20T07:44">20.10.2026, 07:44</time></p>
-            <span class="stance stance-neutral"><svg class="mark" aria-hidden="true"><use href="#s-flat"/></svg><span class="t-stance">neutralnie</span></span>
+            <p class="post-meta"><span class="src">Wykop</span><span>#gielda</span><time datetime="2026-10-19T07:44">19.10.2026, 07:44</time></p>
+            <span class="post-targets"><span class="stance stance-neutral"><svg class="mark" aria-hidden="true"><use href="#s-flat"/></svg><span class="t-stance">neutralnie</span></span><span class="stance stance-bullish"><svg class="mark" aria-hidden="true"><use href="#s-up"/></svg><span class="t-stance">wzrostowo</span> <span class="t-hedge">ostrożnie</span></span></span>
           </div>
           <a class="said-title" href="post.html">Orlen: marże rafineryjne w górę, czekam na raport</a>
-          <p class="statement">Autor czeka z decyzją na raport kwartalny. <span class="claim-kind">działanie</span></p>
-          <blockquote>„czekam na raport”</blockquote>
         </li>
         <li>
           <div class="said-head">
-            <p class="post-meta"><span class="src">Reddit</span><span>r/ValueInvesting</span><time datetime="2026-10-19T21:30">19.10.2026, 21:30</time></p>
-            <span class="stance stance-bullish"><svg class="mark" aria-hidden="true"><use href="#s-up"/></svg><span class="t-stance">wzrostowo</span> <span class="t-hedge">ostrożnie</span></span>
+            <p class="post-meta"><span class="src">Reddit</span><span>r/ValueInvesting</span><time datetime="2026-10-18T21:30">18.10.2026, 21:30</time></p>
+            <span class="post-targets"><span class="stance stance-bullish"><svg class="mark" aria-hidden="true"><use href="#s-up"/></svg><span class="t-stance">wzrostowo</span> <span class="t-hedge">ostrożnie</span></span></span>
           </div>
           <a class="said-title" href="post.html">Polish refiners after the windfall tax debate</a>
-          <p class="statement">Wycena Orlenu jest niska wobec europejskich rafinerii, o ile podatek nie wróci. <span class="claim-kind">teza inwestycyjna</span></p>
-          <blockquote>„cheap versus European peers, unless the tax comes back”</blockquote>
         </li>
       </ul>
       <div class="assess-foot">
-        <span>Pokazano 4 z 61</span>
-        <a class="btn" href="posts-filters.html">Wszystkie posty o Orlen</a>
+        <span>Pokazano 20 z 61</span>
+        <a href="posts-filters.html">Wszystkie posty o Orlen</a>
       </div>
     </section>
   </div>

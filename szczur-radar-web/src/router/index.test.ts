@@ -48,6 +48,7 @@ vi.mock('../views/admin/AdminQualityView.vue', () => ({ default: emptyPage }))
 vi.mock('../views/admin/AdminFailedPostsView.vue', () => ({ default: emptyPage }))
 vi.mock('../views/RunDetailView.vue', () => ({ default: emptyPage }))
 vi.mock('../views/TargetsView.vue', () => ({ default: emptyPage }))
+vi.mock('../views/TargetPanel.vue', () => ({ default: emptyPage }))
 
 const ADMIN: User = { id: '1', email: 'admin@example.com', role: 'admin' }
 
@@ -125,6 +126,11 @@ describe('route guard', () => {
   it('sends an anonymous visitor on the catalogue of targets to /login with a redirect back', async () => {
     vi.mocked(fetchMe).mockRejectedValue(new ApiError(401, 'not_authenticated'))
     expect(await navigate('/targets')).toBe('/login?redirect=/targets')
+  })
+
+  it("sends an anonymous visitor on a target's card to /login with a redirect back", async () => {
+    vi.mocked(fetchMe).mockRejectedValue(new ApiError(401, 'not_authenticated'))
+    expect(await navigate('/targets/orlen?period=30d')).toBe('/login?redirect=/targets/orlen?period=30d')
   })
 
   it('lets an admin into /admin', async () => {
@@ -217,6 +223,7 @@ describe('shell', () => {
     ['/posts', 'posts', 'posts', 2],
     ['/posts/x', 'post', 'posts', 3],
     ['/targets', 'targets', 'targets', 2],
+    ['/targets/x', 'target', 'targets', 3],
     ['/admin', 'admin', 'admin', 3],
     ['/admin/quality', 'admin-quality', 'admin', 3],
     ['/admin/posts', 'admin-posts', 'admin', 3],
@@ -240,8 +247,26 @@ describe('shell', () => {
     expect(router.currentRoute.value.matched.every((record) => record.components?.default !== undefined)).toBe(true)
   })
 
+  it("opens a target's card over the catalogue: a child of the catalogue, in its section and its column", async () => {
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/targets/orlen?period=30d')
+    expect(router.currentRoute.value.name).toBe('target')
+    expect(router.currentRoute.value.params.name).toBe('orlen')
+    expect(router.currentRoute.value.matched.map((record) => record.name)).toEqual([undefined, 'targets', 'target'])
+    expect(router.currentRoute.value.matched.every((record) => record.components?.default !== undefined)).toBe(true)
+  })
+
+  it("keeps a key with a slash, a hash and a space in one parameter of a target's card", async () => {
+    const router = createAppRouter(createMemoryHistory())
+    await router.push({ name: 'target', params: { name: 'usd/pln #1' } })
+    expect(router.currentRoute.value.path).toBe('/targets/usd%2Fpln%20%231')
+    await router.push('/targets/usd%2Fpln')
+    expect(router.currentRoute.value.params.name).toBe('usd/pln')
+  })
+
   it.each([
     ['/targets', 'wide'],
+    ['/targets/x', 'wide'],
     ['/admin', 'wide'],
     ['/admin/quality', 'wide'],
     ['/admin/posts', 'wide'],

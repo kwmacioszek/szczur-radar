@@ -52,6 +52,7 @@ import pl.szczurradar.api.posts.PostFilter;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.posts.QualityStatus;
+import pl.szczurradar.api.posts.TargetCatalog;
 import pl.szczurradar.api.posts.TargetOrder;
 import pl.szczurradar.api.posts.TargetPeriod;
 import pl.szczurradar.api.posts.api.PostController;
@@ -83,7 +84,8 @@ class SpaRulesTest {
 			"maxAssessmentAttempts", Post.MAX_ASSESSMENT_ATTEMPTS,
 			"pageMax", PageLimits.MAX_PAGE,
 			"dayMaxYear", PostController.MAX_YEAR,
-			"feedSearchMaxWords", PostFilter.MAX_SEARCH_WORDS);
+			"feedSearchMaxWords", PostFilter.MAX_SEARCH_WORDS,
+			"targetKeyMaxLength", TargetCatalog.MAX_KEY_LENGTH);
 
 	/**
 	 * The lists of values by their name in {@code rules.json}, which is the name of the SPA's {@code labels}

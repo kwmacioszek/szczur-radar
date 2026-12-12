@@ -18,6 +18,7 @@ import notificationBell from './components/NotificationBell.vue?raw'
 import notificationMenu from './components/NotificationMenu.vue?raw'
 import optionGroup from './components/OptionGroup.vue?raw'
 import pageHeader from './components/PageHeader.vue?raw'
+import panelSteps from './components/PanelSteps.vue?raw'
 import pagerNav from './components/PagerNav.vue?raw'
 import postAssessment from './components/PostAssessment.vue?raw'
 import postInspector from './components/PostInspector.vue?raw'
@@ -28,6 +29,8 @@ import scopeSwitch from './components/ScopeSwitch.vue?raw'
 import searchField from './components/SearchField.vue?raw'
 import sidePanel from './components/SidePanel.vue?raw'
 import stanceText from './components/StanceText.vue?raw'
+import targetCardContent from './components/TargetCardContent.vue?raw'
+import targetPanelBar from './components/TargetPanelBar.vue?raw'
 import statusBadge from './components/StatusBadge.vue?raw'
 import statusMessage from './components/StatusMessage.vue?raw'
 import themeToggle from './components/ThemeToggle.vue?raw'
@@ -43,6 +46,7 @@ import kitchenSinkView from './views/KitchenSinkView.vue?raw'
 import loginView from './views/LoginView.vue?raw'
 import postPanel from './views/PostPanel.vue?raw'
 import runDetailView from './views/RunDetailView.vue?raw'
+import targetPanel from './views/TargetPanel.vue?raw'
 import targetsView from './views/TargetsView.vue?raw'
 
 type Theme = 'light' | 'dark'
@@ -162,6 +166,7 @@ const CLEANED: Record<string, string> = {
   'src/components/SidePanel.vue': sidePanel,
   'src/components/PostInspector.vue': postInspector,
   'src/components/PostPanelBar.vue': postPanelBar,
+  'src/components/PanelSteps.vue': panelSteps,
   'src/views/PostPanel.vue': postPanel,
   'src/components/FeedFilter.vue': feedFilter,
   'src/components/FilterChips.vue': filterChips,
@@ -187,6 +192,9 @@ const CLEANED: Record<string, string> = {
   'src/components/OptionGroup.vue': optionGroup,
   'src/components/SearchField.vue': searchField,
   'src/views/TargetsView.vue': targetsView,
+  'src/views/TargetPanel.vue': targetPanel,
+  'src/components/TargetPanelBar.vue': targetPanelBar,
+  'src/components/TargetCardContent.vue': targetCardContent,
 }
 
 /** The hardcoded-value scan of /10x-ui: colour literals, arbitrary values and palette classes. */
