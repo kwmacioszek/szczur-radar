@@ -578,5 +578,5 @@ Dokumentacja opisuje wyszukiwanie, agent sprawdza PR env, a właściciel ocenia 
 
 #### Manual
 
-- [ ] 5.5 Właściciel akceptuje wygląd pola „Szukaj w postach”, przycisku „Szukaj”, znacznika i błędu w galerii zrzutów obok prototypu
-- [ ] 5.6 Właściciel akceptuje edycję `ui-design.md` i prototypów (przycisk „Szukaj”, znaczenie słów, błąd, znacznik bez licznika, wiersze S-56)
+- [x] 5.5 Właściciel akceptuje wygląd pola „Szukaj w postach”, przycisku „Szukaj”, znacznika i błędu w galerii zrzutów obok prototypu — zaakceptowane 2026-12-12
+- [x] 5.6 Właściciel akceptuje edycję `ui-design.md` i prototypów (przycisk „Szukaj”, znaczenie słów, błąd, znacznik bez licznika, wiersze S-56) — zaakceptowane 2026-12-12
