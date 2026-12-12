@@ -89,7 +89,7 @@ Dowody kryteriów: CI PR #212 na HEAD `9f55384c` całe zielone (backend verify, 
   - Tradeoff: Do tego czasu poprawki nawigacji w dwóch miejscach.
   - Confidence: HIGH — lekcja każe proponować, nie przebudowywać bez zgody.
   - Blind spot: Follow-up może zostać pominięty przy planowaniu S-59.
-- **Decision**: FIXED via Fix A — `src/panelSteps.ts` (`useListSteps` w `FeedView`/`TargetsView`, `usePanelSteps` i `usePanelClose` w `PostPanel`/`TargetPanel`, typy `StepDirection`/`PanelPosition`) i `components/PanelSteps.vue` (kroki obu pasków, ten sam DOM); `REPOSITORY_GUIDELINES.md` zaktualizowane; `npm test` (1771), `npm run build`, `npm run e2e` (142) zielone; `npm run visual:docker` do potwierdzenia (Docker nie działał lokalnie).
+- **Decision**: FIXED via Fix A — `src/panelSteps.ts` (`useListSteps` w `FeedView`/`TargetsView`, `usePanelSteps` i `usePanelClose` w `PostPanel`/`TargetPanel`, typy `StepDirection`/`PanelPosition`) i `components/PanelSteps.vue` (kroki obu pasków, ten sam DOM); `REPOSITORY_GUIDELINES.md` zaktualizowane; `npm test` (1771), `npm run build`, `npm run e2e` (142) zielone; wzorce wizualne zielone w CI (899563cf). Pierwsza wersja `useListSteps` czytała stronę przed `ready()` i przed sprawdzeniem przejścia, co po nieudanym wczytaniu dawało nieobsłużony błąd w `FeedView.test.ts` (Vitest w CI czerwony); poprawione w następnym commicie.
 
 ### F6 — Długość klucza liczona w jednostkach UTF-16, nie w punktach kodowych
 

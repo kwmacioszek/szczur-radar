@@ -82,9 +82,11 @@ export function useListSteps<Item, List>(options: ListStepsOptions<Item, List>):
   let restoringStep = false
 
   const position = computed<PanelPosition | null>(() => {
+    // Whether the page is this list's first: after a failed load the page is in no state to read.
+    if (!options.ready()) return null
     const shown = options.shown()
     const open = options.openId()
-    if (!options.ready() || !shown || open === null) return null
+    if (!shown || open === null) return null
     const index = shown.items.findIndex((item) => options.idOf(item) === open)
     if (index < 0) return null
     return {
@@ -128,8 +130,10 @@ export function useListSteps<Item, List>(options: ListStepsOptions<Item, List>):
 
   function completeCrossing(): boolean {
     const step = crossing
+    // The page only once a crossing waits for it: the view's page may be in no state to read otherwise.
+    if (step === null || !crossingCurrent(step)) return false
     const shown = options.shown()
-    if (step === null || !crossingCurrent(step) || shown?.page !== step.page) return false
+    if (shown?.page !== step.page) return false
     crossing = null
     const from = shown.items.findIndex((item) => options.idOf(item) === step.id)
     const target =
@@ -150,8 +154,9 @@ export function useListSteps<Item, List>(options: ListStepsOptions<Item, List>):
 
   async function failCrossing(): Promise<boolean> {
     const step = crossing
+    if (step === null || !crossingCurrent(step)) return false
     const shown = options.shown()
-    if (step === null || !crossingCurrent(step) || !shown) return false
+    if (!shown) return false
     crossing = null
     options.dropLoad()
     const back = router.resolve(options.itemRoute(step.id, queryWithPage(shown.page)))
