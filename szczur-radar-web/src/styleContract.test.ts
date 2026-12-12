@@ -25,6 +25,7 @@ import postPanelBar from './components/PostPanelBar.vue?raw'
 import postRow from './components/PostRow.vue?raw'
 import proportionBar from './components/ProportionBar.vue?raw'
 import scopeSwitch from './components/ScopeSwitch.vue?raw'
+import searchField from './components/SearchField.vue?raw'
 import sidePanel from './components/SidePanel.vue?raw'
 import stanceText from './components/StanceText.vue?raw'
 import statusBadge from './components/StatusBadge.vue?raw'
@@ -184,6 +185,7 @@ const CLEANED: Record<string, string> = {
   'src/components/ScopeSwitch.vue': scopeSwitch,
   'src/components/ProportionBar.vue': proportionBar,
   'src/components/OptionGroup.vue': optionGroup,
+  'src/components/SearchField.vue': searchField,
   'src/views/TargetsView.vue': targetsView,
 }
 

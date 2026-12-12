@@ -13,7 +13,7 @@ const sources = Object.fromEntries(
 /** The optional fields allowed in src/api, per file, and why they are not part of a response. */
 const ALLOWED: Record<string, string[]> = {
   // PostFilter: the feed filter the SPA sends as query parameters; an absent key is no condition.
-  'posts.ts': ['q', 'kind', 'direction', 'from', 'to'],
+  'posts.ts': ['search', 'q', 'kind', 'direction', 'from', 'to'],
   // ApiFetchOptions.handleUnauthorized: an option of the SPA's own client. ApiError.retryAfter: read from the
   // Retry-After header of an error answer, absent when the API sends none; never a field of a JSON body.
   'client.ts': ['handleUnauthorized', 'retryAfter'],

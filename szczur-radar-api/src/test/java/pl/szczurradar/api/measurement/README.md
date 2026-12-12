@@ -195,9 +195,10 @@ Cost: about 7 requests per day (~6 pages of entries, 1 of links) and one `auth`,
 and the conclusion (does the search return deleted elements, and in what shape; how often the paging
 is inconsistent) go into `context/changes/wykop-ingest-completeness/change.md` (`## Notes`).
 
-## Read cost (`ReadCostProbe`, target-projection)
+## Read cost (`ReadCostProbe`, target-projection, S-56)
 
-Measures the routes of the feed (`GET /api/posts`) and the catalogue of targets (`GET /api/targets`) on synthetic
+Measures the routes of the feed (`GET /api/posts`, since S-56 also with `search`) and the catalogue of targets
+(`GET /api/targets`) on synthetic
 data shaped as production's, no key and no model calls; it replaces S-52's and S-57's `FeedScopeCostProbe`, whose
 data (270 posts a day, 401 target keys) and literal values measured another plan than the application's. It starts a
 Postgres 18 through Testcontainers (Docker, like the `*IT`) limited to 1 CPU and without autovacuum, migrates it with
@@ -205,7 +206,7 @@ Flyway and fills it, deterministically, with about 204 000 posts, 480 a Warsaw d
 assessed, and of the assessed 8 % prefiltered, 12 % `not_investment_related`, 25 % investment posts without targets
 and 55 % with 1–6 targets; 23 % of the targets' quotes are one-off phrases, the rest come from 3000 names with a power
 law in four spellings; an assessment row of production's size (`output` about 600 B) and about 3 % of the posts with a
-failed attempt before the `ok` one. The probe checks the shape of the catalogue's 30-day window (19 000–24 000 target
+failed attempt before the `ok` one. The texts of the posts are real ones (S-56): see "Texts of the posts" below. The probe checks the shape of the catalogue's 30-day window (19 000–24 000 target
 rows, 6 500–8 500 keys; production 21 867 and 7 583) and fails outside it. Flyway migrates the database before the
 data, so the backfill of `V17` finds nothing there: after the data the probe runs that backfill's own two statements,
 read from `db/migration/V17__post_facts.sql`, which write the facts the routes read (`posts.investment`,
@@ -228,6 +229,53 @@ by the owner's decision of 2026-12-09.
 ```bash
 ./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.out=<path> [-Dcost.threshold=450]
 ```
+
+**Texts of the posts (S-56, `post-content-search`).** A search reads the texts, so their lengths and words decide its
+cost; the probe takes both from real, already anonymized texts of the repository, never from a dictionary of its own
+(the 50 words of the earlier probe made every word frequent). The corpus is `Corpus` in the probe: Wykop's bodies from
+the gold set `src/test/resources/fixtures/assessor/gold/posts.json` (read in place, 120 posts) and Reddit's titles and
+bodies from `src/test/resources/measurement/search-corpus/reddit-posts.json` (392 posts, `[{title, body}]`, copied from
+`context/archive/2026-10-30-reddit-quality-and-cost/sample/posts.json`, nothing else of them). A text is runs of 4–14
+consecutive words of its corpus, from a random place, up to a length drawn from the lengths of its samples (so a few
+long Reddit posts and many short Wykop ones, as in production). 11 % of the posts are Reddit's (`source` `reddit`,
+`posts.language` `en`), each with a title, as production's 2 693 of 25 007; Wykop's lengths are scaled to production's
+mean body of 133 characters (`evidence/production-stats.md` of the change), and Wykop posts have no title. About 0.5 % of
+the posts that are not prefiltered also hold the rare word with a Polish letter, `Żabka`, `ŻABKA` or `żabka`, which the
+search `zabka` must find. The titles and bodies of the targets' claims and quotes stay synthetic (they feed the catalogue,
+whose window the probe still checks against production's). The report's header says what the generated texts came to:
+Reddit's posts, posts with a title, characters in all (production: 7.0 million at 25 007 posts), the mean Wykop body, the
+posts with the rare word and the size of `ix_posts_search_trgm`. A change of the corpus or the generator changes every
+random draw after it, so the report of an earlier commit is not comparable with a later one's.
+
+**Search routes (S-56).** Each is the statement `PostRepository.findSearchedPage` chooses for its filter —
+`SEARCH_FEED_INDEXED`, `SEARCH_FEED_SCANNED` or, with a target condition, `SEARCH_TARGET_FEED` — with the values it binds
+(the ten word slots, an unused one `''`), run as one statement for the page's ids and both counts, followed by the
+page's posts read by key; the choice between the three is the one place the probe copies from the repository. The
+routes, all in the investment scope, page 0 unless named: the rare word `zabka`; no hits (`xiaomiq`); a frequent word
+(`jest`); a medium one (`market`); `usd`; two, five and ten words; `zabka` with a week of dates; `jest` on page 40; `market`
+with the rare target `q`; `jest` with a kind and direction; and `s&p`, the 2-letter `ai` and `na`. A route of the older
+list keeps its column "Przed"; a search has "—" there (nothing before the change to compare with), and the probe fails if
+a route of the report "before" is not among those measured.
+
+**The gate and the searches without a word for the index.** `-Dcost.threshold` judges every route but the unindexed
+ones: a search with no target condition and no word of a run of three letters or digits (`PostFilter.searchPattern()` is
+`null`) — here `s&p`, `ai` and `na` — reads every text of the filter's posts, whatever the database does, so its cost
+is the size of the texts, not a plan to improve. That is the owner's decision of 2026-12-10: those routes are measured and
+reported, the column "Bramka" says "bez bramki" for them and "w bramce" for the rest, and the report's last paragraph names
+them with their medians; they are never in the list of routes above the threshold. The probe checks that exactly these
+three are the unindexed ones, so a route that falls out of the index by a change of the rule shows as a failed run, not as
+a quiet exemption.
+
+**The slowest route in the gate (S-56 implementation review, F1).** A search with a target condition
+(`SEARCH_TARGET_FEED`) checks the words on the posts of the matching targets through `t.post_id IN (SELECT p.id FROM posts
+p WHERE <words>)`, without the trigram index. With many matching targets (`jest` with a kind and a direction: 3 602 posts)
+the custom plan reads the texts of every post: 439.1 ms against the gate's 450 ms, the closest route to it
+(`context/changes/post-content-search/evidence/read-cost-search.md`). A fourth text with the index pattern in that subquery
+was measured on 2026-12-11 and rejected: that route fell only to 399.5 ms (custom plan; the generic one 289 → 178 ms),
+while `market` with a rare `q` rose from 97.6 to 222.9 ms, because for a few hundred posts it is cheaper to read their
+texts than to walk the index over every post with a frequent word. When a change of the corpus or the data makes this route
+red, the next step is a shape chosen with `EXPLAIN` on the probe's database (for example: the texts checked only for the
+posts of the matching targets), not that fourth text.
 
 The evidence of S-52 and S-57 (`context/archive/2026-12-02-investment-posts-by-default/evidence/feed-scope-cost.md`,
 `context/archive/2026-12-07-target-catalog/evidence/targets-cost.md`) came from `FeedScopeCostProbe`; archived and

@@ -46,6 +46,7 @@ import PostPanelBar, { type PostPosition, type StepDirection } from '../componen
 import PostRow from '../components/PostRow.vue'
 import ProportionBar from '../components/ProportionBar.vue'
 import ScopeSwitch from '../components/ScopeSwitch.vue'
+import SearchField from '../components/SearchField.vue'
 import SidePanel from '../components/SidePanel.vue'
 import StanceText from '../components/StanceText.vue'
 import StatusBadge, { type BadgeTone } from '../components/StatusBadge.vue'
@@ -296,8 +297,18 @@ function modelAssessment(targets: Target[], flags: Flag[], claims: Claim[] = [])
 /** The feed filter as applied from the address, every field set: four filters, the range of days counted once. */
 const activeFilter: PostFilter = { q: 'orlen', kind: 'company', direction: 'bullish', from: '2026-10-11', to: '2026-10-12' }
 
-/** The feed filter of the list's markers: a target and a range of days, as in the design's prototype. */
-const twoKeyFilter: PostFilter = { q: 'orlen', from: '2026-10-11', to: '2026-10-12' }
+/**
+ * The feed filter of the list's markers: the words of the search, a target and a range of days, as in the design's
+ * prototype; the search is no key of the panel, so the button says "Filtry: 2".
+ */
+const twoKeyFilter: PostFilter = { search: 'zabka', q: 'orlen', from: '2026-10-11', to: '2026-10-12' }
+
+/** The large search field's samples: empty, with words, and with more words than the API takes and its error. */
+const searchSamples = reactive({
+  empty: '',
+  text: 'żabka promocje',
+  error: 'orlen pko kghm cdr xtb pzu pge lpp dino alior mbank',
+})
 
 /** The open sample of "Filtry" (a click outside or Escape closes it, as in the app). */
 const filterOpen = ref(true)
@@ -1056,9 +1067,27 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
         <label class="check"><input type="checkbox" /> Tylko ostrożne</label>
         <label class="check"><input type="checkbox" disabled /> Wyłączone</label>
       </div>
-      <div class="input-wrap input-lg">
-        <AppIcon name="i-search" />
-        <input type="search" aria-label="Szukaj w postach" placeholder="Szukaj w tytule i treści" />
+      <!-- The large search over the list of posts (SearchField): each sample has its own name. -->
+      <div class="stack">
+        <SearchField
+          v-model="searchSamples.empty"
+          label="Szukaj w postach (puste)"
+          placeholder="Szukaj w tytule i treści"
+          :maxlength="100"
+        />
+        <SearchField
+          v-model="searchSamples.text"
+          label="Szukaj w postach (z tekstem)"
+          placeholder="Szukaj w tytule i treści"
+          :maxlength="100"
+        />
+        <SearchField
+          v-model="searchSamples.error"
+          label="Szukaj w postach (błąd)"
+          placeholder="Szukaj w tytule i treści"
+          :maxlength="100"
+          error="Wpisz najwyżej 10 słów."
+        />
       </div>
     </section>
 
@@ -1255,15 +1284,19 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
 
     <section aria-labelledby="filter-title">
       <h2 id="filter-title">Filtry</h2>
+      <!-- At 375 px the section is taller than the window: the sample whose "Filtry" a hover state takes stands second,
+           so the region's screenshot does not move it from under the pointer (visual/kitchen-sink.spec.ts). -->
       <ul class="samples">
+        <li class="variant">
+          <p class="sample-title">
+            Zamknięte, słowa w polu i dwa filtry: liczba w przycisku bez wyszukiwania, znaczniki nad listą
+          </p>
+          <FeedFilter :filter="twoKeyFilter" />
+          <FilterChips class="sample-chips" :filter="twoKeyFilter" />
+        </li>
         <li class="variant">
           <p class="sample-title">Zamknięte, bez filtrów</p>
           <FeedFilter :filter="{}" />
-        </li>
-        <li class="variant">
-          <p class="sample-title">Zamknięte, dwa filtry: liczba w przycisku i znaczniki nad listą</p>
-          <FeedFilter :filter="twoKeyFilter" />
-          <FilterChips class="sample-chips" :filter="twoKeyFilter" />
         </li>
         <li class="variant filter-sample" :class="{ open: filterOpen }">
           <p class="sample-title">Otwarte, cztery filtry z zakresem dni</p>
@@ -1564,10 +1597,11 @@ h3 {
   margin-top: var(--space-3);
 }
 
-/* An open filter keeps room below its button for the panel, which overlays the page (one column at 375 px: its five
-   fields, "Od" and "Do" included, end about 39rem below the sample's top). */
+/* An open filter keeps room below its buttons for the panel, which overlays the page (one column at 375 px: the search
+   field's row and the buttons' row, then its five fields, "Od" and "Do" included, end about 43rem below the sample's
+   top). */
 .filter-sample.open {
-  min-height: 43rem;
+  min-height: 47rem;
 }
 
 /* A bar like the application's: positioned, so the panel opens below it, aligned to its right edge. */
@@ -1657,20 +1691,6 @@ h3 {
 .input-wrap input {
   width: 100%;
   padding-left: var(--space-7);
-}
-
-/* The large search above a list of posts. */
-.input-lg .app-icon {
-  --icon-size: 1.1875rem;
-
-  left: var(--space-4);
-}
-
-.input-lg input {
-  height: var(--control-height-lg);
-  padding-left: var(--space-8);
-  border-radius: var(--radius-lg);
-  font-size: var(--font-size-lg);
 }
 
 .check {

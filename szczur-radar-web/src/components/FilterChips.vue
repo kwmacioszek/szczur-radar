@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The applied filter over the list, one marker per key (ui-design.md, "Filtry"): each marker is a button that takes
-// its key off ("Usuń filtr: Cel: orlen"; the range of days is its own text, "Usuń filtr: 11.10–12.10.2026", and takes
-// off both its days), and "Wyczyść filtry" at the end of the row takes off all of them. Nothing without a filter. The
+// its key off ("Usuń filtr: Cel: orlen"; the words of the search first, "Usuń filtr: Szukaj: zabka", though "Filtry: N"
+// does not count them; the range of days is its own text, "Usuń filtr: 11.10–12.10.2026", and takes off both its days),
+// and "Wyczyść filtry" at the end of the row takes off all of them. Nothing without a filter. The
 // view changes the address; `focus` lets it put the focus on the marker that took the place of the removed one.
 import { computed } from 'vue'
 import type { PostFilter } from '../api/posts'
@@ -17,10 +18,17 @@ const emit = defineEmits<{
 }>()
 
 /** The marker's text before its value; the range of days has none, its text is the range itself. */
-const NAMES: Record<Exclude<FilterKey, 'date'>, string> = { q: 'Cel', kind: 'Rodzaj', direction: 'Stanowisko' }
+const NAMES: Record<Exclude<FilterKey, 'date'>, string> = {
+  search: 'Szukaj',
+  q: 'Cel',
+  kind: 'Rodzaj',
+  direction: 'Stanowisko',
+}
 
 function text(filter: PostFilter, key: FilterKey): string {
   switch (key) {
+    case 'search':
+      return `${NAMES.search}: ${filter.search ?? ''}`
     case 'q':
       return `${NAMES.q}: ${filter.q ?? ''}`
     case 'kind':

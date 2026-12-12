@@ -3,7 +3,7 @@ project: "Szczur Radar"
 version: 6
 status: draft # draft | active | locked
 created: 2026-09-27
-updated: 2026-12-09
+updated: 2026-12-12
 prd_version: 4
 main_goal: quality
 top_blocker: capacity # 19 pozycji, jeden recenzent i osoba mergująca; fundament UI dotyka wspólnych plików (tokeny, komponenty, router), więc pierwsze fale są sekwencyjne; darmowe runnery GitHuba muszą zmieścić testy w przeglądarce i zrzuty
@@ -130,7 +130,7 @@ Na Wykopie (#gielda) i Reddicie codziennie pojawiają się setki postów o inwes
 | S-53 | reader-quote-highlighting     | użytkownik widzi w panelu posta podświetlone fragmenty, na których oparto ocenę, i przechodzi do poprzedniego i następnego posta | S-51          | FR-009 (doprecyzowanie v4) | done |
 | S-54 | post-list-sorting             | użytkownik ustawia kolejność listy postów w panelu filtrów (data, źródło, pola oceny) | S-51          | FR-008, FR-011b | proposed |
 | S-55 | publication-date-filter       | użytkownik zawęża listę do dnia albo zakresu dat publikacji polami „Od” i „Do” w panelu filtrów | S-51          | FR-035 | done |
-| S-56 | post-content-search           | użytkownik wyszukuje posty po słowach w tytule i treści w polu „Szukaj w postach” nad listą | S-51          | FR-036 | proposed |
+| S-56 | post-content-search           | użytkownik wyszukuje posty po słowach w tytule i treści w polu „Szukaj w postach” nad listą | S-51          | FR-036 | done |
 | S-57 | target-catalog                | użytkownik widzi katalog celów z liczbą postów i udziałem stanowisk i przechodzi do postów wybranego celu | S-52          | FR-037, FR-038, FR-011a (doprecyzowanie v4) | done        |
 | S-58 | target-card-stance-shares     | użytkownik otwiera kartę celu w panelu na ekranie katalogu: proporcje stanowisk autorów i wypowiedzi o tym celu | S-57          | FR-038 | proposed |
 | S-59 | daily-overview                | użytkownik widzi po zalogowaniu przegląd dnia: pięć liczb dnia, trzy najczęściej omawiane cele i tabelę celów dnia | S-55, S-58    | FR-039 | proposed |
@@ -371,7 +371,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Unknowns:**
   - Dopasowanie „zawiera” jak dziś dla celu czy wyszukiwanie pełnotekstowe; polskie znaki bez `unaccent` („zabka” nie znajduje „ŻABKA”, audyt, sekcja 2)? — Owner: team (`/10x-plan`). Block: no.
 - **Risk:** pełne skanowanie treści przy rosnącej bazie (wpis Parked o wydajności filtra feedu); dziś ~10 tys. postów; dzieli panel filtrów z S-54 i S-55.
-- **Status:** proposed
+- **Status:** done
 
 ### S-57: Katalog celów
 
@@ -579,3 +579,4 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **S-60: operator widzi osobno dla każdego źródła udział celów, których anchor równa się kanałowi posta, w oknie 7 dni w podsumowaniu nocy i w części „Jakość ocen” panelu admina, w tym samym wzorze miary co pozostałe, i dostaje sygnał przy przejściu progu tym samym kanałem co pozostałe miary jakości.** — Archived 2026-12-04 → `context/archive/2026-12-02-channel-as-target-quality/`. Lesson: —.
 - **S-55: użytkownik zawęża listę do dnia albo zakresu dat publikacji (kalendarz warszawski) polami „Od” i „Do” w panelu filtrów, także razem z pozostałymi filtrami; wybrany zakres widać jako znacznik nad listą, a lista nie ma ukrytego domyślnego okresu.** — Archived 2026-12-08 → `context/archive/2026-12-07-publication-date-filter/`. Lesson: —.
 - **S-57: użytkownik widzi katalog celów z postów z wybranego okresu jako tabelę: nazwa celu, liczba postów i udział stanowisk (wzrostowe, spadkowe, pozostałe); filtruje go po nazwie, zmienia okres i zakres postów i przechodzi do postów wybranego celu; cele są grupowane po znormalizowanym tekście `anchor`, bez rozpoznawania spółek; w nawigacji pojawia się „Cele”.** — Archived 2026-12-09 → `context/archive/2026-12-07-target-catalog/`. Lesson: —.
+- **S-56: użytkownik wyszukuje posty po słowach w tytule i treści w dużym polu „Szukaj w postach” nad listą; filtr po celu („Spółka lub temat”) zostaje osobnym polem w panelu filtrów, więc jedno pole nie znaczy dwóch rzeczy.** — Archived 2026-12-12 → `context/archive/2026-12-10-post-content-search/`. Lesson: —.

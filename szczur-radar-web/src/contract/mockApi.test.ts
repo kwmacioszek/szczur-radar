@@ -678,6 +678,19 @@ const ROWS: Row[] = [
   { name: 'the feed from a day that is none', method: 'GET', path: '/api/posts?from=2026-13-01', status: 400, detail: 'invalid_request' },
   { name: 'the feed with from after to', method: 'GET', path: '/api/posts?from=2026-10-12&to=2026-10-11', status: 400, detail: 'invalid_request' },
 
+  // the search (FR-036): at most limits.feedSearchMaxWords words and feedQueryMaxLength characters, no NUL, like PostController
+  ...['search=zabka', 'search=', 'search=%20%C2%A0%20', 'search=zabka%20orlen', 'search=zabka&q=orlen',
+    `search=${Array.from({ length: rules.limits.feedSearchMaxWords }, (_, i) => `w${i}`).join('+')}`,
+    `search=${'a'.repeat(rules.limits.feedQueryMaxLength)}`].map((query): Row => ({
+    name: `the feed with ${query.slice(0, 20)} is allowed`, method: 'GET', path: `/api/posts?${query}`, status: 200,
+  })),
+  ...['search=a%00b',
+    `search=${Array.from({ length: rules.limits.feedSearchMaxWords + 1 }, (_, i) => `w${i}`).join('+')}`,
+    `search=${'a'.repeat(rules.limits.feedQueryMaxLength + 1)}`].map((query): Row => ({
+    name: `the feed with ${query.slice(0, 20)} is a bad request`, method: 'GET', path: `/api/posts?${query}`,
+    status: 400, detail: 'invalid_request',
+  })),
+
   // the catalogue's parameters: contract values or nothing (posts/TargetPeriod, TargetOrder and PostScope through
   // ContractValueBinding), q as the feed's
   ...['period=yesterday', 'period=7d', 'period=30d', 'period=', 'order=posts', 'order=name', 'order=', 'scope=all',
@@ -797,6 +810,81 @@ describe('dev/mock-api.js behaves like the API', () => {
     // A hidden post opens by its link.
     const greeting = every.find((item) => item.assessment.output.relevance === 'not_investment_related')!
     expect(await ok(api, 'GET', `/api/posts/${greeting.id}`)).toEqual(greeting)
+  })
+
+  describe('the search of the feed (FR-036)', () => {
+    type SearchPage = {
+      items: { id: string; title: string | null; body: string | null }[]
+      total: number
+      scopeCounts: { investment: number; all: number }
+    }
+    const search = async (api: MockApi, query: string) => (await ok(api, 'GET', `/api/posts?${query}`)) as SearchPage
+
+    it('finds a word with a Polish letter without it, in any case', async () => {
+      const api = await installMock()
+      const found = await search(api, 'search=zabka')
+      expect(found.items.map((item) => item.id)).toEqual([id(4, 150)])
+      expect(found).toMatchObject({ total: 1, scopeCounts: { investment: 1, all: 1 } })
+      expect((await search(api, 'search=ZABKA')).items).toEqual(found.items)
+      expect((await search(api, 'search=%C5%BBabka')).items).toEqual(found.items)
+      // A fragment of a word is found as well, with the letter or without it.
+      expect((await search(api, 'search=%C5%BCabk')).items).toEqual(found.items)
+    })
+
+    it('needs every word, in the title or the body, in any order, and a fragment of a word is enough', async () => {
+      const api = await installMock()
+      // Post 5's title holds "Orlen", its body "Zarząd" (the title and the body joined by a space).
+      const both = await search(api, 'search=orlen+zarzad&scope=all')
+      expect(both.items.length).toBeGreaterThan(0)
+      expect((await search(api, 'search=zarzad+orlen&scope=all')).items).toEqual(both.items)
+      expect((await search(api, 'search=orle+zarz&scope=all')).items).toEqual(both.items)
+      expect((await search(api, 'search=orlen+zabka&scope=all')).total).toBe(0)
+      // White space of §10 between the words, and at the ends, is no word.
+      expect((await search(api, 'search=%C2%A0orlen%C2%A0%0A%20zarzad%20&scope=all')).items).toEqual(both.items)
+    })
+
+    it('keeps both scopes\' counts after the search, which differ with the search alone', async () => {
+      const api = await installMock()
+      // The 10 greetings (not investment related) are the only posts with "dzień dobry".
+      for (const scope of ['investment', 'all']) {
+        expect(await search(api, `search=dzien+dobry&scope=${scope}`)).toMatchObject({
+          total: scope === 'all' ? 10 : 0, scopeCounts: { investment: 0, all: 10 },
+        })
+      }
+      const orlen = await search(api, 'search=orlen&scope=all')
+      expect(orlen.scopeCounts).toEqual({ investment: orlen.total, all: orlen.total })
+      expect(orlen.total).toBe(24)
+    })
+
+    it('is an AND with the other conditions of the feed', async () => {
+      const api = await installMock()
+      // q=orlen&direction=bullish are 24 posts; the word "zarzad" is in every post of that variant, "zabka" in none of them.
+      expect(await search(api, 'search=zarzad&q=orlen&direction=bullish')).toMatchObject({
+        total: 24, scopeCounts: { investment: 24, all: 24 },
+      })
+      expect(await search(api, 'search=zabka&q=orlen')).toMatchObject({
+        items: [], total: 0, scopeCounts: { investment: 0, all: 0 },
+      })
+      // Post 150 was published on 11.10.2026 (Warsaw): the days bound the search too.
+      expect((await search(api, 'search=zabka&from=2026-10-11&to=2026-10-11')).total).toBe(1)
+      expect((await search(api, 'search=zabka&from=2026-10-12')).total).toBe(0)
+    })
+
+    it('takes a blank text for no condition, and ten words but not eleven', async () => {
+      const api = await installMock()
+      const without = await search(api, 'scope=all')
+      expect(await search(api, 'search=&scope=all')).toEqual(without)
+      expect(await search(api, 'search=%20%C2%A0%09&scope=all')).toEqual(without)
+      const words = (count: number) => Array.from({ length: count }, () => 'orlen').join('+')
+      expect((await search(api, `search=${words(rules.limits.feedSearchMaxWords)}&scope=all`)).total).toBe(24)
+    })
+
+    it('is nothing in MODE empty', async () => {
+      const empty = await installMock({ MODE: 'empty' })
+      expect(await search(empty, 'search=zabka&scope=all')).toMatchObject({
+        items: [], total: 0, scopeCounts: { investment: 0, all: 0 },
+      })
+    })
   })
 
   it('the feed\'s filter applies to both counts, and MODE empty counts nothing', async () => {

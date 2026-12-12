@@ -1,6 +1,7 @@
 // Smoke of the list of posts (F-05): the list under /posts in the frames of its days, its filter under the button
-// "Filtry" and in the address with its markers over the list (S-51), its range of days of publication (S-55), the pager
-// and the list's states (the shared loading, empty and error states of S-48).
+// "Filtry" and in the address with its markers over the list (S-51), its range of days of publication (S-55), the search
+// in the title and body in the field "Szukaj w postach" (S-56), the pager and the list's states (the shared loading,
+// empty and error states of S-48).
 import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
@@ -17,6 +18,13 @@ const SUNDAY_POSTS = { investment: 66, all: 85 }
 const SATURDAY_POSTS = 2
 const ORLEN_SUNDAY_POSTS = 13
 
+// dev/mock-api.js (its header): post 150, the only one with "Żabka" (in a sentence at the end of its body, past what the
+// row shows), is of variant 0, whose target is "CDR": the 28 posts of that variant (n % 6 === 0, all in the default
+// scope) are the target filter "cdr", and the search "zabka" leaves post 150 alone. Every Orlen post has "Zarząd" in its
+// body.
+const SEARCH_POST = '00000000-0000-4000-8000-000400000150'
+const CDR_POSTS = 28
+
 /** The form "Filtr postów": its button "Filtry" and, once opened, its panel. */
 function filterForm(main: Locator): Locator {
   return main.getByRole('search', { name: 'Filtr postów', exact: true })
@@ -24,6 +32,11 @@ function filterForm(main: Locator): Locator {
 
 function filterPanel(main: Locator): Locator {
   return filterForm(main).getByRole('group', { name: 'Filtry', exact: true })
+}
+
+/** The large field of the search over the list, in the form "Filtr postów". */
+function searchField(main: Locator): Locator {
+  return filterForm(main).getByRole('searchbox', { name: 'Szukaj w postach', exact: true })
 }
 
 /**
@@ -282,6 +295,105 @@ test('wiersze stoją pod nagłówkiem swojego dnia', async ({ page }) => {
   await expect(main.getByRole('listitem')).toHaveCount(50)
 })
 
+test('słowa wpisane bez polskich znaków znajdują post, trafiają do adresu i stoją jako znacznik', async ({ page }) => {
+  await page.goto('/posts')
+  const main = page.getByRole('main')
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
+  const field = searchField(main)
+  await expect(field).toHaveAttribute('placeholder', 'Szukaj w tytule i treści')
+
+  await field.fill('zabka')
+  await field.press('Enter')
+
+  await expect(page).toHaveURL('/posts?search=zabka')
+  await expect(scopeOption(main, 'Inwestycyjne 1')).toBeVisible()
+  await expect(scopeOption(main, 'Wszystkie 1')).toBeVisible()
+  await expect(postRows(main)).toHaveCount(1)
+  await expect(postRows(main)).toHaveAttribute('href', `/posts/${SEARCH_POST}?search=zabka`)
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Szukaj: zabka'])
+  await expect(filterChips(main).getByRole('button', { name: 'Usuń filtr: Szukaj: zabka', exact: true })).toBeVisible()
+  // The search is no key of the panel: the button has no number.
+  await expect(filterForm(main).getByRole('button', { name: 'Filtry', exact: true })).toBeVisible()
+  // The focus stays in the field, not on "Filtry".
+  await expect(field).toBeFocused()
+
+  // The post holds the word with its Polish letter.
+  await postRows(main).click()
+  await expect(page.getByRole('dialog')).toContainText('Żabka dorzuciła do tego promocje na dwa tygodnie.')
+})
+
+test('przycisk „Szukaj” łączy słowa z filtrem celu', async ({ page }) => {
+  await page.goto('/posts?q=cdr')
+  const main = page.getByRole('main')
+  await expect(scopeOption(main, `Inwestycyjne ${CDR_POSTS}`)).toBeVisible()
+  await expect(postRows(main)).toHaveCount(CDR_POSTS)
+
+  await searchField(main).fill('zabka')
+  const search = filterForm(main).getByRole('button', { name: 'Szukaj', exact: true })
+  await search.click()
+
+  await expect(page).toHaveURL('/posts?search=zabka&q=cdr')
+  await expect(filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true })).toBeVisible()
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Szukaj: zabka', 'Cel: cdr'])
+  // Both conditions narrow both scopes' counts: the target's posts with the word.
+  await expect(scopeOption(main, 'Inwestycyjne 1')).toBeVisible()
+  await expect(scopeOption(main, 'Wszystkie 1')).toBeVisible()
+  await expect(postRows(main)).toHaveCount(1)
+  await expect(search).toBeFocused()
+})
+
+test('ponad 10 słów pokazuje błąd pod polem i nie zmienia adresu', async ({ page }) => {
+  await page.goto('/posts?q=orlen')
+  const main = page.getByRole('main')
+  await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
+  const field = searchField(main)
+  const words = ['orlen', 'pko', 'kghm', 'cdr', 'xtb', 'pzu', 'pge', 'lpp', 'dino', 'alior', 'mbank']
+  await field.fill(words.join(' '))
+  await expect(field).not.toHaveAttribute('aria-invalid')
+
+  await field.press('Enter')
+
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(field).toHaveAccessibleDescription('Wpisz najwyżej 10 słów.')
+  await expect(field).toBeFocused()
+  await expect(page).toHaveURL('/posts?q=orlen')
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
+  await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
+
+  // Another text takes the error off.
+  await field.fill(words.slice(0, 10).join(' '))
+  await expect(field).not.toHaveAttribute('aria-invalid')
+})
+
+test('znacznik wyszukiwania zdejmuje tylko słowa, a „Wyczyść filtry” czyści pole i adres', async ({ page }) => {
+  await page.goto('/posts?search=zarzad&q=orlen')
+  const main = page.getByRole('main')
+  const field = searchField(main)
+  const chips = filterChips(main).getByRole('button', { name: /^Usuń filtr: / })
+  await expect(field).toHaveValue('zarzad')
+  await expect(chips).toHaveText(['Szukaj: zarzad', 'Cel: orlen'])
+  await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
+
+  await filterChips(main).getByRole('button', { name: 'Usuń filtr: Szukaj: zarzad', exact: true }).click()
+
+  await expect(page).toHaveURL('/posts?q=orlen')
+  await expect(field).toHaveValue('')
+  await expect(chips).toHaveText(['Cel: orlen'])
+  await expect(filterChips(main).getByRole('button', { name: 'Usuń filtr: Cel: orlen', exact: true })).toBeFocused()
+
+  await field.fill('zarzad')
+  await field.press('Enter')
+  await expect(page).toHaveURL('/posts?search=zarzad&q=orlen')
+  await expect(chips).toHaveText(['Szukaj: zarzad', 'Cel: orlen'])
+
+  await filterChips(main).getByRole('button', { name: 'Wyczyść filtry', exact: true }).click()
+
+  await expect(page).toHaveURL('/posts')
+  await expect(field).toHaveValue('')
+  await expect(filterChips(main)).toHaveCount(0)
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
+})
+
 test.describe('na najwęższym ekranie', () => {
   test.use({ viewport: { width: 320, height: 640 } })
 
@@ -304,6 +416,32 @@ test.describe('na najwęższym ekranie', () => {
     await page.evaluate(() => document.fonts.ready)
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  })
+
+  test('pole wyszukiwania przy 320 px zajmuje cały wiersz, a przyciski stoją pod nim', async ({ page }) => {
+    await page.goto('/posts?search=zabka')
+    const main = page.getByRole('main')
+    await expect(postRows(main)).toHaveCount(1)
+    await expect(page.getByRole('banner').getByText('Dane:', { exact: true })).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    const form = await filterForm(main).boundingBox()
+    const field = await searchField(main).boundingBox()
+    const search = await filterForm(main).getByRole('button', { name: 'Szukaj', exact: true }).boundingBox()
+    const filters = await filterForm(main).getByRole('button', { name: 'Filtry', exact: true }).boundingBox()
+    for (const box of [form, field, search, filters]) expect(box).not.toBeNull()
+    // The field spans the form's whole width.
+    expect(Math.abs(field!.x - form!.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(field!.width - form!.width)).toBeLessThanOrEqual(1)
+    // Both buttons stand in one row under it, from its start, inside the screen.
+    for (const button of [search!, filters!]) {
+      expect(button.y).toBeGreaterThanOrEqual(field!.y + field!.height)
+      expect(button.x + button.width).toBeLessThanOrEqual(320)
+    }
+    expect(Math.abs(search!.x - form!.x)).toBeLessThanOrEqual(1)
+    expect(filters!.y).toBe(search!.y)
+    expect(filters!.x).toBeGreaterThan(search!.x + search!.width)
   })
 
   test('otwarty panel z datami przy 320 px nie przewija się w poziomie', async ({ page }) => {

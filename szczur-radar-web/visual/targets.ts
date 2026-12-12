@@ -40,7 +40,7 @@ export const POSTS_SHOWN_ROWS = 6
 
 // dev/mock-api.js: of the 165 posts, 24 of variant 5 have the target "Orlen", bullish: 27, less the 3 that are instead
 // not investment related (e2e/feed.spec.ts). All 24 are from 11 and 12 October, so the range of those two days keeps
-// them.
+// them, and every one of them has "Zarząd" in its body, so the search "zarzad" keeps them too.
 const ORLEN_BULLISH_POSTS = 24
 
 // The scope "Wszystkie" on the same page: post 4 (the 5th row) is the prefilter's and post 7 (the 8th) the first not
@@ -239,17 +239,20 @@ export const VIEWS: readonly View[] = [
   },
   {
     name: 'view-posts-filters',
-    risk: 'otwarty panel filtrów z zakresem dat i znacznikami nie zmienia wyglądu i nie łamie dostępności',
-    path: '/posts?q=orlen&from=2026-10-11&to=2026-10-12',
+    risk: 'pole wyszukiwania ze słowami i otwarty panel filtrów z zakresem dat i znacznikami nie zmienia wyglądu i nie łamie dostępności',
+    path: '/posts?search=zarzad&q=orlen&from=2026-10-11&to=2026-10-12',
     modes: { AUTH: 'user' },
-    // The filter in the address (a target and a range of days, as in the design's prototype), its markers over the list,
-    // and the panel opened by a click on "Filtry: 2": the pointer then leaves for the window's corner, so no hover is on
-    // the screenshot (and a click gives no focus ring).
+    // The filter in the address (the words of the search, a target and a range of days, as in the design's prototype),
+    // the words in the search field, the markers over the list, and the panel opened by a click on "Filtry: 2" (the
+    // search is no key of the panel): the pointer then leaves for the window's corner, so no hover is on the screenshot
+    // (and a click gives no focus ring).
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
       await expect(feedScopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeEnabled()
+      await expect(main.getByRole('searchbox', { name: 'Szukaj w postach', exact: true })).toHaveValue('zarzad')
       await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
+        'Szukaj: zarzad',
         'Cel: orlen',
         '11.10–12.10.2026',
       ])
@@ -596,6 +599,17 @@ function scopeOption(region: Locator): Locator {
 }
 
 /**
+ * The button „Szukaj” of the closed filter without a filter (the variant „Zamknięte, bez filtrów” of „Filtry”): every
+ * sample of the section has its own, so the sample is found by its title.
+ */
+function searchButton(region: Locator): Locator {
+  return region
+    .getByRole('listitem')
+    .filter({ hasText: 'Zamknięte, bez filtrów' })
+    .getByRole('button', { name: 'Szukaj', exact: true })
+}
+
+/**
  * The option not chosen in the working group of „Grupa opcji”: the section's groups share their option names, so the
  * group is found by its own name.
  */
@@ -615,7 +629,8 @@ function runRowCell(region: Locator): Locator {
 
 // The catalogue gives each control of a state its own accessible name within its region (no `nth`): the primary and the
 // plain button, the icon-only one, the link, the e-mail and search fields, the theme toggle and (below) the scope
-// switch's option, the option group's option, the bar's link, the admin panel's parts and a cell of a table's row.
+// switch's option, the option group's option, the button „Szukaj” of the filter, the bar's link, the admin panel's parts
+// and a cell of a table's row.
 export const STATES: readonly State[] = [
   {
     name: 'state-przycisk-primary-hover',
@@ -744,6 +759,13 @@ export const STATES: readonly State[] = [
     region: 'Filtry',
     control: (region) => region.getByRole('button', { name: 'Filtry', exact: true }),
     state: 'hover',
+  },
+  {
+    name: 'state-filtry-szukaj-focus',
+    risk: 'pierścień fokusu przycisku „Szukaj” obok dużego pola nie zmienia wyglądu',
+    region: 'Filtry',
+    control: searchButton,
+    state: 'focus',
   },
   {
     name: 'state-filtry-znacznik-focus',

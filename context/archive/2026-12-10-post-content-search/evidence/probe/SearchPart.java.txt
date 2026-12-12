@@ -1,0 +1,272 @@
+	private static final Path CORPUS = Path.of(System.getProperty("search.corpus"));
+
+	private static String[] corpus(String name) {
+		try {
+			return Files.readString(CORPUS.resolve(name), StandardCharsets.UTF_8).split("\\s+");
+		}
+		catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+	}
+
+	private static int[] lengths(String name) {
+		try {
+			return Files.readAllLines(CORPUS.resolve(name), StandardCharsets.UTF_8).stream()
+				.mapToInt(line -> Math.max(1, line.length())).toArray();
+		}
+		catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+	}
+
+	private static final String[] CORPUS_PL = corpus("pl.txt");
+
+	private static final String[] CORPUS_EN = corpus("en.txt");
+
+	private static final String[] CORPUS_EN_TITLES = corpus("en-titles.txt");
+
+	private static final int[] WYKOP_LENGTHS = lengths("pl.txt");
+
+	private static final int[] REDDIT_LENGTHS = lengths("en.txt");
+
+	/** Production's mean Wykop body, 133 characters, over the sample's. */
+	private static final double WYKOP_SCALE = 133.0 / Arrays.stream(WYKOP_LENGTHS).average().orElseThrow();
+
+	private static final int[] TITLE_LENGTHS = lengths("en-titles.txt");
+
+	private static final String PL = "'ąćęłńóśźż', 'acelnoszz'";
+
+	private static String fold(String expression) {
+		return "translate(lower(" + expression + "), " + PL + ")";
+	}
+
+	/** The word slots of one static text: an unused one is the empty string, which every text holds. */
+	private static final int SLOTS = 5;
+
+	private static String strpos(int from) {
+		StringBuilder out = new StringBuilder();
+		for (int i = from; i <= SLOTS; i++) {
+			out.append(i == from ? "" : " AND ").append("strpos(p.search_text, (SELECT ")
+				.append(fold("CAST(:w" + i + " AS text)")).append(")) > 0");
+		}
+		return out.toString();
+	}
+
+	private enum Variant {
+
+		STRPOS("E: kolumna search_text (translate+lower) + strpos, bez indeksu", List.of(
+				"ALTER TABLE posts ADD COLUMN search_text text GENERATED ALWAYS AS"
+						+ " (translate(lower(coalesce(title, '') || ' ' || coalesce(body, '')), 'ąćęłńóśźż', 'acelnoszz')) STORED")),
+
+		TRGM("F: ta sama kolumna + GIN pg_trgm; LIKE dla najdłuższego słowa, reszta i słowa < 3 znaków przez strpos",
+				List.of("CREATE EXTENSION IF NOT EXISTS pg_trgm",
+						"CREATE INDEX ix_posts_search_trgm ON posts USING gin (search_text gin_trgm_ops)"));
+
+		private final String title;
+
+		private final List<String> ddl;
+
+		Variant(String title, List<String> ddl) {
+			this.title = title;
+			this.ddl = ddl;
+		}
+
+		/** The condition on {@code posts p}; with a target condition always the one without the index. */
+		String condition(boolean indexable) {
+			if (this == STRPOS || !indexable) {
+				return strpos(1);
+			}
+			return "p.search_text LIKE " + fold("CAST(:main AS text)") + " ESCAPE '!' AND " + strpos(2);
+		}
+
+	}
+
+	/** One search: its words, longest first. */
+	private record Search(String name, List<String> words, boolean week, int page, String targetQ, TargetKind kind,
+			Direction direction) {
+	}
+
+	private static List<Search> searches(String rareTarget) {
+		String folded = System.getProperty("search.rare", "zabka");
+		return List.of(new Search("rzadkie słowo", List.of(folded), false, 0, null, null, null),
+				new Search("bez trafień", List.of("xiaomiq"), false, 0, null, null, null),
+				new Search("częste słowo (`jest`)", List.of("jest"), false, 0, null, null, null),
+				new Search("średnie słowo (`market`)", List.of("market"), false, 0, null, null, null),
+				new Search("2 znaki (`ai`)", List.of("ai"), false, 0, null, null, null),
+				new Search("2 znaki wszędzie (`na`)", List.of("na"), false, 0, null, null, null),
+				new Search("dwa słowa (`market stock`)", List.of("market", "stock"), false, 0, null, null, null),
+				new Search("3 znaki (`usd`)", List.of("usd"), false, 0, null, null, null),
+				new Search("pięć słów", List.of("market", "stock", "price", "the", "to"), false, 0, null, null, null),
+				new Search("rzadkie słowo i tydzień", List.of(folded), true, 0, null, null, null),
+				new Search("częste słowo, strona 40", List.of("jest"), false, 40, null, null, null),
+				new Search("słowo `market` + rzadki cel", List.of("market"), false, 0, rareTarget, null, null),
+				new Search("słowo `jest` + rodzaj i kierunek", List.of("jest"), false, 0, null, FILTER_KIND,
+						FILTER_DIRECTION));
+	}
+
+	private static String like(String word) {
+		return new PostFilter(word, null, null, null, null).quotePattern();
+	}
+
+	private static Route searchRoute(Variant variant, Search search) {
+		boolean targets = search.targetQ() != null || search.kind() != null;
+		Map<String, Object> values = new LinkedHashMap<>();
+		values.put("stage", PostStage.ASSESSED.value());
+		values.put("main", like(search.words().getFirst()));
+		for (int i = 1; i <= SLOTS; i++) {
+			values.put("w" + i, i <= search.words().size() ? search.words().get(i - 1) : "");
+		}
+		boolean indexable = search.words().getFirst().length() >= 3;
+		values.put("pattern", text(search.targetQ() == null ? null : like(search.targetQ())));
+		values.put("kind", text(search.kind() == null ? null : search.kind().value()));
+		values.put("direction", text(search.direction() == null ? null : search.direction().value()));
+		values.put("publishedFrom", instant(search.week() ? startOf(YESTERDAY.minusDays(6)) : null));
+		values.put("publishedBefore", instant(search.week() ? startOf(YESTERDAY.plusDays(1)) : null));
+		values.put("investmentOnly", true);
+		values.put("size", PAGE_SIZE);
+		values.put("offset", search.page() * PAGE_SIZE);
+		if (Boolean.getBoolean("search.onepass")) {
+			return onePass(variant, search, values, targets, indexable);
+		}
+		String page;
+		String count;
+		if (targets) {
+			String matching = PostRepository.MATCHING_TARGETS + " AND EXISTS (SELECT 1 FROM posts p WHERE p.id = t.post_id AND "
+					+ variant.condition(false) + ")";
+			page = PostRepository.PAGE_START + "SELECT t.post_id AS id, t.published_at" + matching
+					+ " GROUP BY t.post_id, t.published_at ORDER BY t.published_at DESC, t.post_id DESC LIMIT :size OFFSET :offset"
+					+ PostRepository.PAGE_END;
+			count = "SELECT count(DISTINCT t.post_id)" + matching;
+		}
+		else {
+			String where = PostRepository.WITH_FACTS + PostRepository.FEED_PUBLISHED;
+			page = PostRepository.PAGE_START + "SELECT p.id, p.published_at" + where
+					+ " AND (p.investment OR NOT CAST(:investmentOnly AS boolean)) AND " + variant.condition(indexable)
+					+ " ORDER BY p.published_at DESC, p.id DESC LIMIT :size OFFSET :offset" + PostRepository.PAGE_END;
+			count = PostRepository.SCOPE_COUNTS + where + " AND " + variant.condition(indexable);
+		}
+		Bound pageStatement = Bound.of(page, values);
+		Bound countStatement = Bound.of(count, values);
+		return new Route(search.name(), db -> {
+			int rows = rows(db, pageStatement);
+			ScopeCounts counts;
+			if (targets) {
+				long matching = count(db, countStatement);
+				counts = new ScopeCounts(matching, matching);
+			}
+			else {
+				counts = counts(db, countStatement);
+			}
+			return rows + " | " + counts.investment() + " / " + counts.all();
+		});
+	}
+
+	/** One statement for the counts and the page's ids (one scan of the texts), then the page's posts by key. */
+	private static Route onePass(Variant variant, Search search, Map<String, Object> values, boolean targets,
+			boolean indexable) {
+		String matching = targets
+				? "SELECT t.post_id AS id, t.published_at, true AS investment" + PostRepository.MATCHING_TARGETS
+						+ " AND t.post_id IN (SELECT p.id FROM posts p WHERE " + variant.condition(false)
+						+ ") GROUP BY t.post_id, t.published_at"
+				: "SELECT p.id, p.published_at, p.investment" + PostRepository.WITH_FACTS + PostRepository.FEED_PUBLISHED
+						+ " AND " + variant.condition(indexable);
+		String sql = "WITH m AS MATERIALIZED (" + matching + ") SELECT count(*) FILTER (WHERE m.investment), count(*),"
+				+ " (SELECT array_agg(x.id) FROM (SELECT p.id FROM m p WHERE (p.investment OR NOT CAST(:investmentOnly AS boolean))"
+				+ " ORDER BY p.published_at DESC, p.id DESC LIMIT :size OFFSET :offset) x) FROM m";
+		Bound statement = Bound.of(sql, values);
+		return new Route(search.name(), db -> {
+			ScopeCounts counts;
+			java.sql.Array ids;
+			try (PreparedStatement prepared = statement.prepare(db); ResultSet result = prepared.executeQuery()) {
+				result.next();
+				counts = new ScopeCounts(result.getLong(1), result.getLong(2));
+				ids = result.getArray(3);
+			}
+			int rows = 0;
+			if (ids != null) {
+				try (PreparedStatement posts = db.prepareStatement(
+						"SELECT p.* FROM posts p WHERE p.id = ANY (?) ORDER BY p.published_at DESC, p.id DESC")) {
+					posts.setArray(1, ids);
+					try (ResultSet result = posts.executeQuery()) {
+						int columns = result.getMetaData().getColumnCount();
+						while (result.next()) {
+							for (int column = 1; column <= columns; column++) {
+								result.getObject(column);
+							}
+							rows++;
+						}
+					}
+				}
+			}
+			return rows + " | " + counts.investment() + " / " + counts.all();
+		});
+	}
+
+	private static void timed(Connection db, String sql, StringBuilder report) throws SQLException {
+		long start = System.nanoTime();
+		try (Statement statement = db.createStatement()) {
+			statement.execute(sql);
+		}
+		report.append("- `").append(sql.length() > 90 ? sql.substring(0, 90) + "…" : sql).append("`: ")
+			.append(String.format(Locale.ROOT, "%.0f ms", (System.nanoTime() - start) / 1e6)).append('\n');
+	}
+
+	@Test
+	void measure() throws Exception {
+		Path out = Path.of(System.getProperty("cost.out"));
+		StringBuilder report = new StringBuilder();
+		try (PostgreSQLContainer postgres = new PostgreSQLContainer(DockerImageName.parse("postgres:18"))
+			.withCommand("postgres", "-c", "fsync=off", "-c", "autovacuum=off")
+			.withCreateContainerCmdModifier(command -> command.getHostConfig().withNanoCPUs(CPUS * 1_000_000_000L))) {
+			postgres.start();
+			Flyway.configure()
+				.dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+				.load()
+				.migrate();
+			Generator generator = new Generator();
+			Map<PlanMode, Connection> connections = new EnumMap<>(PlanMode.class);
+			try (Connection custom = connect(postgres, PlanMode.CUSTOM)) {
+				generator.fill(custom);
+				long[] facts = facts(custom);
+				report.append("# Wyszukiwanie w treści: pomiar (").append(DAYS).append(" dni, ")
+					.append(DAYS * POSTS_PER_DAY).append(" postów)\n\n");
+				report.append("posty z faktami ").append(facts[0]).append(", wiersze post_targets ").append(facts[1])
+					.append("; znaki tytułu i treści: ")
+					.append(single(custom, "SELECT sum(coalesce(length(title), 0) + length(body)) FROM posts"))
+					.append("\n");
+				for (Variant variant : Variant.values()) {
+					report.append("\n## ").append(variant.title).append("\n\n");
+					for (String ddl : variant.ddl) {
+						timed(custom, ddl, report);
+					}
+					prepareState(custom);
+					report.append("- rozmiar posts z indeksami: ")
+						.append(single(custom, "SELECT pg_size_pretty(pg_total_relation_size('posts'))"))
+						.append(", sterta+TOAST: ").append(single(custom, "SELECT pg_size_pretty(pg_table_size('posts'))"))
+						.append(", indeksy: ").append(single(custom,
+								"SELECT coalesce(string_agg(indexrelid::regclass::text || ' ' || pg_size_pretty(pg_relation_size(indexrelid)), ', '), '-')"
+										+ " FROM pg_index WHERE indrelid = 'posts'::regclass AND indexrelid::regclass::text LIKE '%search%'"))
+						.append('\n');
+					// The write of one night: 480 posts change a column of an index, so every index gets new entries.
+					timed(custom, "UPDATE posts SET technical_failures = technical_failures, stage = stage WHERE published_at >= '2026-12-08'",
+							report);
+					report.append("\n| Wyszukiwanie | strona | liczby (inw. / wsz.) | niestandardowy | ogólny | gorsza mediana |\n"
+							+ "| --- | ---: | ---: | ---: | ---: | ---: |\n");
+					try (Connection c = connect(postgres, PlanMode.CUSTOM);
+							Connection g = connect(postgres, PlanMode.GENERIC)) {
+						connections.put(PlanMode.CUSTOM, c);
+						connections.put(PlanMode.GENERIC, g);
+						for (Search search : searches(generator.rareName())) {
+							Measured m = measure(searchRoute(variant, search), connections);
+							report.append("| ").append(m.name()).append(" | ").append(m.result()).append(" | ")
+								.append(String.format(Locale.ROOT, "%.0f ms", m.custom().median())).append(" | ")
+								.append(String.format(Locale.ROOT, "%.0f ms", m.generic().median())).append(" | **")
+								.append(String.format(Locale.ROOT, "%.0f ms", m.worse())).append("** |\n");
+							Files.writeString(out, report.toString(), StandardCharsets.UTF_8);
+						}
+					}
+				}
+			}
+		}
+		System.out.println(report);
+	}

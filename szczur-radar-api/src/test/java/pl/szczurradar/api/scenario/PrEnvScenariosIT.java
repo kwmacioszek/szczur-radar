@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -258,10 +259,10 @@ class PrEnvScenariosIT {
 	}
 
 	/**
-	 * S-17 step 1, S-20 step 5.2, S-27 steps 5.4–5.5, S-32's and S-55's PR-env steps: an admin's range of one day,
-	 * no source named, ends with every step closed, each source's result, the deploy guard released, the feed
-	 * narrowed by each source's day of publication, Reddit's post in the feed with its raw payload and Wykop's post
-	 * with the model's recorded targets.
+	 * S-17 step 1, S-20 step 5.2, S-27 steps 5.4–5.5, S-32's, S-55's and S-56's PR-env steps: an admin's range of
+	 * one day, no source named, ends with every step closed, each source's result, the deploy guard released, the
+	 * feed narrowed by each source's day of publication, Reddit's post in the feed with its raw payload, Wykop's post
+	 * with the model's recorded targets and found by a word of its text typed without its Polish letter.
 	 */
 	@Test
 	void aRangeOfTwoSourcesRunsFromItsStartToTheFeed() {
@@ -348,6 +349,19 @@ class PrEnvScenariosIT {
 		assertThat(recordedTargets).isNotEmpty();
 		assertThat(assessed.at("/assessment/resultSource").asString()).isEqualTo("model");
 		assertThat(assessed.at("/assessment/output/targets")).isEqualTo(recordedTargets);
+
+		// S-56: a word with a Polish letter of Wykop's entry 2 ("będzie"), typed without it, finds that post; every
+		// post found has the word, ignoring case and Polish letters; a word of no fixture finds nothing in either scope.
+		JsonNode searched = get("/api/posts?scope=all&size=100&search=bedzie");
+		assertThat(searched.get("items")).extracting(item -> item.get("id").asString()).contains(entry.toString());
+		assertThat(searched.get("items")).allSatisfy(item -> assertThat(folded(item)).contains("bedzie"));
+		assertThat(searched.get("total").asInt()).isEqualTo(searched.get("items").size())
+			.isLessThan(all.get("total").asInt());
+		JsonNode nothing = get("/api/posts?scope=all&size=100&search=xyzzyqwerty");
+		assertThat(nothing.get("items")).isEmpty();
+		assertThat(nothing.get("total").asInt()).isZero();
+		assertThat(nothing.at("/scopeCounts/investment").asInt()).isZero();
+		assertThat(nothing.at("/scopeCounts/all").asInt()).isZero();
 
 		// Reddit's removed posts are counted only in the log, and nothing logged an error.
 		assertThat(output.getAll())
@@ -823,6 +837,19 @@ class PrEnvScenariosIT {
 		LocalReddit.configure(List.of("inwestowanie", "stocks"));
 		LocalReddit.page("inwestowanie", "search-posts-inwestowanie.json");
 		LocalReddit.page("stocks", "search-posts-stocks.json");
+	}
+
+	/** A feed item's title and body, lower-cased and with the Polish letters without their marks. */
+	private static String folded(JsonNode item) {
+		String text = (item.get("title").isNull() ? "" : item.get("title").asString()) + " "
+				+ (item.get("body").isNull() ? "" : item.get("body").asString());
+		String folded = text.toLowerCase(Locale.ROOT);
+		String from = "ąćęłńóśźż";
+		String to = "acelnoszz";
+		for (int i = 0; i < from.length(); i++) {
+			folded = folded.replace(from.charAt(i), to.charAt(i));
+		}
+		return folded;
 	}
 
 	/** An instant of a run's page as its Warsaw calendar day. */
