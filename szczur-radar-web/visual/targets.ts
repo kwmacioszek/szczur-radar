@@ -61,6 +61,30 @@ function targetLinks(main: Locator): Locator {
   return main.getByRole('table').getByRole('rowheader').getByRole('link')
 }
 
+// dev/mock-api.js with the stopped clock (FIXED_NOW, 20.10.2026; e2e/overview.spec.ts): yesterday, 19.10, the
+// overview's default day, has no posts and 12.10 as its earlier day with posts; 12.10 has 60 investment posts of 78
+// (Wykop 36, Reddit 24), 11 targets on one page of the table and 131 stances, the most discussed banki, CDR and PKO
+// (13 posts each, all bullish; the name decides).
+const OVERVIEW_DAY = '2026-10-12'
+const OVERVIEW_TARGETS = 11
+
+/** A region of the day's overview by its heading. */
+function overviewRegion(main: Locator, name: string): Locator {
+  return main.getByRole('region', { name, exact: true })
+}
+
+/** The links of the targets' names in the overview's table: each the header of its row. */
+function overviewRowLinks(main: Locator): Locator {
+  return overviewRegion(main, 'Wszystkie cele dnia').getByRole('rowheader').getByRole('link')
+}
+
+/** The overview's own content of 12.10 is there: the day in words, the counts of the switch and the table's rows. */
+async function overviewTableLoaded(main: Locator): Promise<void> {
+  await expect(main.getByRole('heading', { level: 1, name: 'Przegląd dnia', exact: true })).toBeVisible()
+  await expect(main.getByText('poniedziałek, 12 października 2026', { exact: true })).toBeVisible()
+  await expect(overviewRowLinks(main)).toHaveCount(OVERVIEW_TARGETS)
+}
+
 /** The rows of the list of posts: each row is one link in an item of its day's list. */
 export function postRows(main: Locator): Locator {
   return main.getByRole('listitem').getByRole('link')
@@ -177,6 +201,101 @@ export const VIEWS: readonly View[] = [
       await expect(main.getByText('Hasło musi mieć co najmniej 12 znaków.')).toBeVisible()
       await expect(password).toBeFocused()
     },
+  },
+  {
+    name: 'view-overview',
+    risk: 'przegląd dnia z klockami liczb, kartami celów dnia i tabelą nie zmienia wyglądu i nie łamie dostępności',
+    path: `/?day=${OVERVIEW_DAY}`,
+    modes: { AUTH: 'user' },
+    // The first entry takes no focus (OverviewView.vue): nothing is focused on the screenshot.
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await overviewTableLoaded(main)
+      await expect(feedScopeOption(main, 'Inwestycyjne 60')).toHaveAttribute('aria-pressed', 'true')
+      await expect(feedScopeOption(main, 'Wszystkie 78')).toBeVisible()
+      await expect(main.getByRole('definition').first()).toContainText('Wykop 36, Reddit 24')
+      await expect(main.getByRole('definition').nth(1)).toContainText('131 stanowisk autorów')
+      await expect(overviewRegion(main, 'Najczęściej omawiane').getByRole('heading', { level: 3 })).toHaveText([
+        'banki',
+        'CDR',
+        'PKO',
+      ])
+      await expect(main.getByRole('button', { name: 'Następny dzień', exact: true })).toBeEnabled()
+      await expect(main.getByText('Wczytywanie…', { exact: true })).toHaveCount(0)
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-overview-empty',
+    risk: 'pusty dzień przeglądu z „Pokaż ostatni dzień z danymi” nie zmienia wyglądu i nie łamie dostępności',
+    path: '/',
+    modes: { AUTH: 'user' },
+    // The default day, yesterday (19.10), has no posts: the empty state with the way to 12.10, no table, and "Następny
+    // dzień" off on yesterday.
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(main.getByText('poniedziałek, 19 października 2026', { exact: true })).toBeVisible()
+      await expect(main.getByRole('heading', { level: 2, name: 'Brak postów z tego dnia', exact: true })).toBeVisible()
+      await expect(main.getByRole('button', { name: 'Pokaż ostatni dzień z danymi', exact: true })).toBeVisible()
+      await expect(main.getByRole('button', { name: 'Następny dzień', exact: true })).toBeDisabled()
+      await expect(feedScopeOption(main, 'Inwestycyjne 0')).toBeEnabled()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-overview-loading',
+    risk: 'szkielet ładowania przeglądu dnia nie zmienia wyglądu i nie łamie dostępności',
+    path: `/?day=${OVERVIEW_DAY}`,
+    modes: { AUTH: 'user', OVERVIEW: 'loading' },
+    // Only the overview's answer hangs in this mode: the tiles and the cards of the day are skeletons, the table has its
+    // rows.
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await overviewTableLoaded(main)
+      await expect(main.getByRole('term')).toHaveText(['Posty', 'Cele ze stanowiskiem', 'Wzrostowe', 'Spadkowe', 'Pozostałe'])
+      await expect(overviewRegion(main, 'Najczęściej omawiane')).toHaveAttribute('aria-busy', 'true')
+      // The switch has no counts until the overview is there.
+      await expect(feedScopeOption(main, 'Inwestycyjne')).toBeDisabled()
+      await expect(feedScopeOption(main, 'Wszystkie')).toBeDisabled()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-overview-error',
+    risk: 'błąd przeglądu dnia z ponowieniem przy działającej tabeli nie zmienia wyglądu i nie łamie dostępności',
+    path: `/?day=${OVERVIEW_DAY}`,
+    modes: { AUTH: 'user', OVERVIEW: 'error' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await overviewTableLoaded(main)
+      await expect(
+        main.getByRole('alert').getByRole('heading', { level: 2, name: 'Nie udało się wczytać przeglądu dnia', exact: true }),
+      ).toBeVisible()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-overview-target',
+    risk: 'karta celu dnia nad przeglądem nie zmienia wyglądu i nie łamie dostępności',
+    path: `/day/banki?day=${OVERVIEW_DAY}`,
+    modes: { AUTH: 'user' },
+    // The card of the day's most discussed target (e2e/overview.spec.ts): the panel over the overview with the row
+    // selected. The table under it is loaded too, so the bar has the target's place in it ("1 z 11", "Poprzedni cel"
+    // off) and the day, and the panel has the focus on its name.
+    ready: async (page) => {
+      const dialog = page.getByRole('dialog', { name: 'banki', exact: true })
+      await expect(dialog.getByRole('heading', { level: 2, name: 'banki', exact: true })).toBeFocused()
+      await expect(dialog.getByRole('img', { name: 'Stanowiska wobec banki: 13 wzrostowych, 0 spadkowych, 0 pozostałych', exact: true }))
+        .toBeVisible()
+      await expect(dialog.getByText(`Cel 1 z ${OVERVIEW_TARGETS}`, { exact: true })).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Poprzedni cel', exact: true })).toBeDisabled()
+      await expect(dialog.getByText('Pokazano 13 z 13 z tego dnia', { exact: true })).toBeVisible()
+      const main = page.getByRole('main')
+      await expect(overviewRowLinks(main)).toHaveCount(OVERVIEW_TARGETS)
+      await expect(overviewRowLinks(main).filter({ hasText: 'banki' })).toHaveAttribute('aria-current', 'true')
+      await freshnessLoaded(page)
+    },
+    viewportOnly: true,
   },
   {
     name: 'view-posts',

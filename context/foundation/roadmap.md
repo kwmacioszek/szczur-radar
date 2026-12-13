@@ -3,7 +3,7 @@ project: "Szczur Radar"
 version: 6
 status: draft # draft | active | locked
 created: 2026-09-27
-updated: 2026-12-12
+updated: 2026-12-13
 prd_version: 4
 main_goal: quality
 top_blocker: capacity # 19 pozycji, jeden recenzent i osoba mergująca; fundament UI dotyka wspólnych plików (tokeny, komponenty, router), więc pierwsze fale są sekwencyjne; darmowe runnery GitHuba muszą zmieścić testy w przeglądarce i zrzuty
@@ -133,7 +133,7 @@ Na Wykopie (#gielda) i Reddicie codziennie pojawiają się setki postów o inwes
 | S-56 | post-content-search           | użytkownik wyszukuje posty po słowach w tytule i treści w polu „Szukaj w postach” nad listą | S-51          | FR-036 | done |
 | S-57 | target-catalog                | użytkownik widzi katalog celów z liczbą postów i udziałem stanowisk i przechodzi do postów wybranego celu | S-52          | FR-037, FR-038, FR-011a (doprecyzowanie v4) | done        |
 | S-58 | target-card-stance-shares     | użytkownik otwiera kartę celu w panelu na ekranie katalogu: proporcje stanowisk autorów i wypowiedzi o tym celu | S-57          | FR-038 | done |
-| S-59 | daily-overview                | użytkownik widzi po zalogowaniu przegląd dnia: pięć liczb dnia, trzy najczęściej omawiane cele i tabelę celów dnia | S-55, S-58    | FR-039 | proposed |
+| S-59 | daily-overview                | użytkownik widzi po zalogowaniu przegląd dnia: pięć liczb dnia, trzy najczęściej omawiane cele i tabelę celów dnia | S-55, S-58    | FR-039 | in-progress |
 | S-60 | channel-as-target-quality     | operator widzi udział celów równych kanałowi posta per źródło (noc i część „Jakość ocen”) i dostaje sygnał po przekroczeniu progu | S-50          | FR-033 (doprecyzowanie v4) | done |
 
 ## Streams
@@ -411,7 +411,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** zamyka M-5, bo składa się z filtra dnia (S-55) i proporcji (S-58); klocki udziału stanowisk to migawka jednego dnia, nie trend (prośba właściciela z 2026-11-20, doprecyzowanie FR-039 w PRD z 2026-11-21); zmiana ekranu startowego przepina testy wejścia do aplikacji; „Warto przeczytać” i „Wątek dnia” z makiety nie wchodzą, więc nie wolno przemycić oceny wartości (`prd.md:311`). Od `target-projection` (2026-12-09) liczby dnia, jego cele i ich stanowiska czytają fakty najnowszej oceny `ok` (`posts.investment`, `post_targets` z kopią `published_at`), jak lista i katalog, a nie JSON ocen. Miarą trasy przeglądu jest doprecyzowanie PRD pod NFR o czasie odpowiedzi (ok. 1 s czasu serwera na rozgrzanym API, także przy ok. 200 tys. ocenionych postów, mierzone sondą `ReadCostProbe`), nie własny próg. Odczyt `post_targets` to dziś jedno przejście całej tabeli (bez indeksu na `published_at`), więc rośnie z historią także dla krótkiego okresu; gdy sonda pokaże wzrost czasów, pierwszym krokiem jest indeks (BRIN albo btree) na `post_targets (published_at)` (przegląd implementacji `target-projection`, F3).
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-60: Miara „kanał jako cel”
 
