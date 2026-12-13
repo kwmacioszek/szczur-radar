@@ -640,21 +640,21 @@ Wdrożenie zmienia też ekran startowy. Zakładki na `/?q=…` prowadzą odtąd 
 
 #### Automated
 
-- [x] 2.1 Testy API: `OverviewApiIT`, `TargetsApiIT`, `TargetCardApiIT`, `TargetTallyTest`, `ContractRoutesIT`, `ContractVariantsTest`, `AuthorizationCompletenessIT`
-- [x] 2.2 Pełna bramka: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 2.3 Mutacje: `cd szczur-radar-api && ./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally`
-- [x] 2.4 Kształty SPA: `cd szczur-radar-web && npm test -- src/contract && npm run build`
-- [x] 2.5 Koszt: `ReadCostProbe` z progiem 450 ms zielony dla trzech tras dnia, raport w `evidence/read-cost-overview.md` (z migracją indeksu i drugim pomiarem, jeśli pierwszy był czerwony)
-- [x] 2.6 Celowe złamanie: kolejność kart po nazwie zamiast po postach czerwieni `TargetTallyTest` i `OverviewApiIT`; cofnięte
+- [x] 2.1 Testy API: `OverviewApiIT`, `TargetsApiIT`, `TargetCardApiIT`, `TargetTallyTest`, `ContractRoutesIT`, `ContractVariantsTest`, `AuthorizationCompletenessIT` — 4184907f
+- [x] 2.2 Pełna bramka: `cd szczur-radar-api && ./mvnw -B verify` — 4184907f
+- [x] 2.3 Mutacje: `cd szczur-radar-api && ./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally` — 4184907f
+- [x] 2.4 Kształty SPA: `cd szczur-radar-web && npm test -- src/contract && npm run build` — 4184907f
+- [x] 2.5 Koszt: `ReadCostProbe` z progiem 450 ms zielony dla trzech tras dnia, raport w `evidence/read-cost-overview.md` (z migracją indeksu i drugim pomiarem, jeśli pierwszy był czerwony) — 4184907f
+- [x] 2.6 Celowe złamanie: kolejność kart po nazwie zamiast po postach czerwieni `TargetTallyTest` i `OverviewApiIT`; cofnięte — 4184907f
 
 ### Phase 3: Dane i komponenty przeglądu (SPA)
 
 #### Automated
 
-- [ ] 3.1 Testy SPA: `cd szczur-radar-web && npm test` (m.in. `mockApi.test.ts`, `shapes.test.ts`, `rules.test.ts`, `overviewQuery.test.ts`, `labels.test.ts`, `FigureTile.test.ts`, `DayTargetCard.test.ts`, `TargetPanel.test.ts`, `styleContract.test.ts`)
-- [ ] 3.2 Typy i build: `npm run build`
-- [ ] 3.3 Zgodność z projektem: `node tools/design-check/design-check.mjs app` zielony
-- [ ] 3.4 Celowe złamanie: atrapa z `top` posortowanym po nazwie czerwieni niezmiennik przeglądu w `mockApi.test.ts`; cofnięte
+- [x] 3.1 Testy SPA: `cd szczur-radar-web && npm test` (m.in. `mockApi.test.ts`, `shapes.test.ts`, `rules.test.ts`, `overviewQuery.test.ts`, `labels.test.ts`, `FigureTile.test.ts`, `DayTargetCard.test.ts`, `TargetPanel.test.ts`, `styleContract.test.ts`)
+- [x] 3.2 Typy i build: `npm run build`
+- [x] 3.3 Zgodność z projektem: `node tools/design-check/design-check.mjs app` zielony
+- [x] 3.4 Celowe złamanie: atrapa z `top` posortowanym po nazwie czerwieni niezmiennik przeglądu w `mockApi.test.ts`; cofnięte
 
 ### Phase 4: Przegląd jako ekran startowy (SPA)
 

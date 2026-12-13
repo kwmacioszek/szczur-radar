@@ -4,6 +4,8 @@
 // the scope of its posts, then its newest statements — each post's source and channel, its day and hour, every
 // different stance of its author on the target and its title leading to the post — and „Pokazano N z M” with the way to
 // all its posts. Both links keep the target as the list's filter (`q`), the card's days (`from`, `to`) and its scope.
+// A card of one day (over the day's overview, S-59: `period` `null`) says its empty state and „Pokazano N z M” in the
+// words of the day („z tego dnia”).
 // That filter matches targets that contain the key (as the catalogue's link did in S-57), not the key itself, so the
 // list may show more posts than the card counted (`pkn orlen` under `orlen`).
 // Its data come from props, so the catalogue (/kitchen-sink) draws it from a sample; TargetPanel fills it from the API.
@@ -39,6 +41,16 @@ defineSlots<{ default?(): unknown }>()
 const id = useId()
 const titleId = computed(() => props.headingId ?? `${id}-title`)
 const statementsId = `${id}-statements`
+
+/** The days of the card in words: „ostatnich 7 dni” for a period, „tego dnia” for one day. */
+const since = computed(() => (props.card?.period ? PERIOD_SINCE[props.card.period] : 'tego dnia'))
+
+/** „Pokazano 3 z 61”, of one day „Pokazano 3 z 12 z tego dnia”. */
+const shownCount = computed(() => {
+  if (!props.card) return ''
+  const { statements, posts, period } = props.card
+  return `Pokazano ${formatCount(statements.length)} z ${formatCount(posts)}${period ? '' : ' z tego dnia'}`
+})
 
 /** The list of the target's posts: its key as the filter by target ("contains"), the card's days and its scope. */
 const listQuery = computed(() => {
@@ -81,8 +93,12 @@ function postOf(statement: TargetStatement) {
         <h3 :id="statementsId" class="statements-title">Wypowiedzi</h3>
         <span class="statements-meta">od najnowszych</span>
       </div>
-      <EmptyState v-if="card.statements.length === 0" icon="i-inbox" title="Brak wypowiedzi o tym celu w tym okresie">
-        Żaden oceniony post z {{ card.period ? PERIOD_SINCE[card.period] : 'tego dnia' }} nie wskazuje tego celu.
+      <EmptyState
+        v-if="card.statements.length === 0"
+        icon="i-inbox"
+        :title="card.period ? 'Brak wypowiedzi o tym celu w tym okresie' : 'Brak wypowiedzi o tym celu z tego dnia'"
+      >
+        Żaden oceniony post z {{ since }} nie wskazuje tego celu.
       </EmptyState>
       <template v-else>
         <ul class="said">
@@ -104,7 +120,7 @@ function postOf(statement: TargetStatement) {
           </li>
         </ul>
         <div class="statements-foot">
-          <span>Pokazano {{ formatCount(card.statements.length) }} z {{ formatCount(card.posts) }}</span>
+          <span>{{ shownCount }}</span>
           <RouterLink :to="{ name: 'posts', query: listQuery }">Wszystkie posty o {{ card.name }}</RouterLink>
         </div>
       </template>

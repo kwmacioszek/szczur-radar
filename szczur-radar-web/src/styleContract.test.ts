@@ -7,9 +7,11 @@ import appIcon from './components/AppIcon.vue?raw'
 import appShell from './components/AppShell.vue?raw'
 import authLayout from './components/AuthLayout.vue?raw'
 import dataTable from './components/DataTable.vue?raw'
+import dayTargetCard from './components/DayTargetCard.vue?raw'
 import emptyState from './components/EmptyState.vue?raw'
 import errorState from './components/ErrorState.vue?raw'
 import feedFilter from './components/FeedFilter.vue?raw'
+import figureTile from './components/FigureTile.vue?raw'
 import filterChips from './components/FilterChips.vue?raw'
 import formField from './components/FormField.vue?raw'
 import iconSprite from './components/IconSprite.vue?raw'
@@ -195,6 +197,8 @@ const CLEANED: Record<string, string> = {
   'src/views/TargetPanel.vue': targetPanel,
   'src/components/TargetPanelBar.vue': targetPanelBar,
   'src/components/TargetCardContent.vue': targetCardContent,
+  'src/components/FigureTile.vue': figureTile,
+  'src/components/DayTargetCard.vue': dayTargetCard,
 }
 
 /** The hardcoded-value scan of /10x-ui: colour literals, arbitrary values and palette classes. */

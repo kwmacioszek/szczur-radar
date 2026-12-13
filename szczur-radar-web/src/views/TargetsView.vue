@@ -63,11 +63,11 @@ const PERIOD_OPTIONS: readonly GroupOption<TargetPeriod>[] = TARGET_PERIODS.map(
 /** The catalogue in the address; unknown values are the defaults. */
 const query = computed(() => targetsFromQuery(route.query))
 
-/** The catalogue always asks for a period, so its answer always names one (`null` only for a day, S-59). */
-type PeriodPage = TargetPage & { period: TargetPeriod }
-
-/** The page on screen: what was asked for, with its answer. */
-const shown = ref<{ query: TargetsQuery; result: PeriodPage } | null>(null)
+/**
+ * The page on screen: what was asked for, with its answer. The catalogue always asks for a period, which the answer
+ * echoes; its words come from the query (`period` of an answer is `null` only for a day, S-59).
+ */
+const shown = ref<{ query: TargetsQuery; result: TargetPage } | null>(null)
 
 /**
  * How a load replaces what is on screen:
@@ -118,8 +118,8 @@ const scopeCounts = computed<ScopeCounts | null>(() =>
 /** „11 celów w postach z ostatnich 30 dni”, from the answer on screen while it counts the address's period and name. */
 const subtitle = computed(() => {
   if (failed.value || !shownCountsCurrent.value || !shown.value) return undefined
-  const { total, period } = shown.value.result
-  return `${formatCount(total)} ${plural(total, 'cel', 'cele', 'celów')} w postach z ${PERIOD_SINCE[period]}`
+  const { total } = shown.value.result
+  return `${formatCount(total)} ${plural(total, 'cel', 'cele', 'celów')} w postach z ${PERIOD_SINCE[shown.value.query.period]}`
 })
 
 /** The period's days as the design writes a range: „13.10–19.10.2026”, or one day „19.10.2026”. */
@@ -131,8 +131,8 @@ function periodDays(from: string, to: string): string {
 
 const caption = computed(() => {
   if (!shown.value) return 'Cele z liczbą postów i udziałem stanowisk'
-  const { period, from, to } = shown.value.result
-  return `Cele z liczbą postów i udziałem stanowisk, ${PERIOD_NAME[period]} (${periodDays(from, to)})`
+  const { from, to } = shown.value.result
+  return `Cele z liczbą postów i udziałem stanowisk, ${PERIOD_NAME[shown.value.query.period]} (${periodDays(from, to)})`
 })
 
 /** The rows with their pager are on screen, so a page change can leave them there. */
@@ -252,9 +252,9 @@ async function load(target: TargetsQuery, kind: LoadKind, after: After): Promise
   // A retry keeps its error until the answer; any other load replaces it.
   if (kind !== 'retry') failed.value = false
   try {
-    const result = await fetchTargets(target.period, target.scope, target.q ?? '', target.order, target.page)
+    const result = await fetchTargets({ period: target.period }, target.scope, target.q ?? '', target.order, target.page)
     if (id !== latestLoad) return
-    shown.value = { query: target, result: { ...result, period: result.period ?? target.period } }
+    shown.value = { query: target, result }
     failed.value = false
     loading.value = null
     // The card's new rows first, so the target the step comes to is one of them.
@@ -471,8 +471,8 @@ watch(
         icon="i-inbox"
         title="Brak celów w tym okresie"
       >
-        Żaden oceniony post z {{ PERIOD_SINCE[shown.result.period] }} nie wskazuje celu.
-        <template v-if="shown.result.period !== LONGEST_PERIOD" #action>
+        Żaden oceniony post z {{ PERIOD_SINCE[shown.query.period] }} nie wskazuje celu.
+        <template v-if="shown.query.period !== LONGEST_PERIOD" #action>
           <AppButton @click="showLongest">Pokaż {{ label('targetPeriod', LONGEST_PERIOD) }}</AppButton>
         </template>
       </EmptyState>

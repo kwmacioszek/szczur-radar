@@ -53,18 +53,29 @@ export interface TargetPage extends Page<TargetItem> {
 }
 
 /**
- * The catalogue of `period` in `scope`, its targets whose key contains `q` (normalized as a key; blank is no
- * condition), in `order`; `page` from 0. Period, scope and order are always sent, `q` only when not empty.
+ * The days a catalogue or a card counts: a period ending yesterday, or one Warsaw day `YYYY-MM-DD` (the day's overview,
+ * S-59), never both (the API answers a 400).
+ */
+export type TargetRange = { period: TargetPeriod } | { day: string }
+
+/** The range's one key of the query: `period` or `day`. */
+function rangeQuery(range: TargetRange): Record<string, string> {
+  return 'period' in range ? { period: range.period } : { day: range.day }
+}
+
+/**
+ * The catalogue of `range` in `scope`, its targets whose key contains `q` (normalized as a key; blank is no
+ * condition), in `order`; `page` from 0. The range, scope and order are always sent, `q` only when not empty.
  */
 export function fetchTargets(
-  period: TargetPeriod,
+  range: TargetRange,
   scope: PostScope,
   q: string,
   order: TargetOrder,
   page: number,
   size = TARGETS_PAGE_SIZE,
 ): Promise<TargetPage> {
-  const params = new URLSearchParams({ period, scope })
+  const params = new URLSearchParams({ ...rangeQuery(range), scope })
   if (q) params.set('q', q)
   params.set('order', order)
   params.set('page', String(page))
@@ -74,10 +85,10 @@ export function fetchTargets(
 
 /**
  * The card of the target `key` (a key of the catalogue: the `key` of a `TargetItem`; the API normalizes it again) in
- * `period` and `scope`. The key goes in the query, encoded: it may hold `/`, `#` or a space (`usd/pln`).
+ * `range` and `scope`. The key goes in the query, encoded: it may hold `/`, `#` or a space (`usd/pln`).
  */
-export function fetchTargetCard(key: string, period: TargetPeriod, scope: PostScope): Promise<TargetCard> {
-  const params = new URLSearchParams({ key, period, scope })
+export function fetchTargetCard(key: string, range: TargetRange, scope: PostScope): Promise<TargetCard> {
+  const params = new URLSearchParams({ key, ...rangeQuery(range), scope })
   return apiFetch<TargetCard>(`/api/targets/card?${params}`)
 }
 

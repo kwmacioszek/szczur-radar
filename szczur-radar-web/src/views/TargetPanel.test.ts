@@ -1,10 +1,11 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type RouterHistory, createMemoryHistory } from 'vue-router'
+import { type LocationQuery, type Router, type RouterHistory, createMemoryHistory, createRouter } from 'vue-router'
 import { fetchMe } from '../api/auth'
 import { ApiError } from '../api/client'
 import { type TargetCard, type TargetItem, type TargetStatement, fetchTargetCard } from '../api/targets'
 import { resetSession } from '../auth/session'
+import { first } from '../feedFilter'
 import { createAppRouter } from '../router'
 import TargetPanel from './TargetPanel.vue'
 
@@ -70,14 +71,32 @@ function historyWithBack(back: string | null): RouterHistory {
   })
 }
 
-/** The panel on `path` with the rows `items`, in the document (it moves itself to the body), with #app to make inert. */
-async function mountPanel(path: string, { items = [] as TargetItem[], history = createMemoryHistory() } = {}) {
+type CardRouteProps = Pick<InstanceType<typeof TargetPanel>['$props'], 'listRoute' | 'cardRoute' | 'rangeFromQuery'>
+
+/** The props the route of the address gives the card (router/index.ts), as RouterView passes them to it. */
+function cardRouteProps(router: Router): CardRouteProps {
+  const props = router.currentRoute.value.matched.at(-1)?.props.default
+  if (typeof props !== 'object' || props === null) throw new Error("the card's route gives it no props")
+  return props as CardRouteProps
+}
+
+/**
+ * The panel on `path` with the rows `items`, in the document (it moves itself to the body), with #app to make inert;
+ * the app's routes by default, with the props of the address's route.
+ */
+async function mountPanel(
+  path: string,
+  { items = [] as TargetItem[], history = createMemoryHistory(), router = createAppRouter(history) } = {},
+) {
   const app = document.createElement('div')
   app.id = 'app'
   document.body.append(app)
-  const router = createAppRouter(history)
   await router.push(path)
-  const wrapper = mount(TargetPanel, { props: { items }, global: { plugins: [router] }, attachTo: app })
+  const wrapper = mount(TargetPanel, {
+    props: { ...cardRouteProps(router), items },
+    global: { plugins: [router] },
+    attachTo: app,
+  })
   await flushPromises()
   return { wrapper, router }
 }
@@ -131,7 +150,7 @@ describe('TargetPanel', () => {
   it("reads the card of the address's key in the catalogue's period and scope, named and focused by its name", async () => {
     vi.mocked(fetchTargetCard).mockResolvedValue(card('orlen', { period: '30d', scope: 'all' }))
     await mountPanel('/targets/orlen?period=30d&scope=all&order=name&page=1')
-    expect(fetchTargetCard).toHaveBeenCalledExactlyOnceWith('orlen', '30d', 'all')
+    expect(fetchTargetCard).toHaveBeenCalledExactlyOnceWith('orlen', { period: '30d' }, 'all')
     expect(dialogName()).toBe('Orlen')
     expect(dialog().getAttribute('aria-modal')).toBe('true')
     expect(document.activeElement).toBe(dialog().querySelector('h2'))
@@ -142,7 +161,7 @@ describe('TargetPanel', () => {
   it('reads the card of a key with a slash, which the router keeps in one parameter', async () => {
     vi.mocked(fetchTargetCard).mockResolvedValue(card('usd/pln'))
     await mountPanel('/targets/usd%2Fpln')
-    expect(fetchTargetCard).toHaveBeenCalledExactlyOnceWith('usd/pln', '7d', 'investment')
+    expect(fetchTargetCard).toHaveBeenCalledExactlyOnceWith('usd/pln', { period: '7d' }, 'investment')
   })
 
   it("is named by the row's name while the card loads, busy, with the row's kind in its bar", async () => {
@@ -334,7 +353,7 @@ describe('TargetPanel', () => {
       // In place of the card's entry, so "back" still closes the card.
       expect(replace).toHaveBeenCalledTimes(1)
       expect(push).not.toHaveBeenCalled()
-      expect(fetchTargetCard).toHaveBeenLastCalledWith('orlen', '30d', 'all')
+      expect(fetchTargetCard).toHaveBeenLastCalledWith('orlen', { period: '30d' }, 'all')
       // The card stays, busy; the switch marks the scope asked for and keeps the focus.
       expect(content().getAttribute('aria-busy')).toBe('true')
       expect(dialog().querySelector('[role="img"]')).not.toBeNull()
@@ -370,7 +389,7 @@ describe('TargetPanel', () => {
 
     expect(router.currentRoute.value.fullPath).toBe('/targets/orlen?period=30d&page=1')
     expect(fetchTargetCard).toHaveBeenCalledTimes(1)
-    expect(fetchTargetCard).toHaveBeenCalledWith('#ORLEN', '30d', 'investment')
+    expect(fetchTargetCard).toHaveBeenCalledWith('#ORLEN', { period: '30d' }, 'investment')
     expect(dialogName()).toBe('Orlen')
     expect(dialog().querySelector('[role="img"]')).not.toBeNull()
   })
@@ -423,7 +442,7 @@ describe('TargetPanel', () => {
       await router.replace('/targets/pge')
       await flushPromises()
 
-      expect(fetchTargetCard).toHaveBeenLastCalledWith('pge', '7d', 'investment')
+      expect(fetchTargetCard).toHaveBeenLastCalledWith('pge', { period: '7d' }, 'investment')
       expect(dialogName()).toBe('PGE')
       expect(document.activeElement).toBe(button('Następny cel'))
       expect(status().textContent).toBe('Cel 8 z 11: PGE')
@@ -535,6 +554,98 @@ describe('TargetPanel', () => {
       const { wrapper } = await mountPanel('/targets/usd%2Fpln')
       wrapper.unmount()
       expect(wrapper.emitted('closed')).toEqual([['usd/pln']])
+    })
+  })
+  describe('over a list of one day', () => {
+    const YESTERDAY = '2026-10-19'
+    /** A list of the targets of one day with the card as its child, as the day's overview has: no route of the catalogue. */
+    function dayRouter(): Router {
+      const List = { template: '<div />' }
+      return createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          // The card's links lead to the list of posts and a post over it, as in the app.
+          { path: '/posts', name: 'posts', component: List, children: [{ path: ':id', name: 'post', component: List }] },
+          {
+            path: '/',
+            name: 'day-list',
+            component: List,
+            children: [
+              {
+                path: 'day/:name',
+                name: 'day-card',
+                component: TargetPanel,
+                props: {
+                  listRoute: 'day-list',
+                  cardRoute: 'day-card',
+                  rangeFromQuery: (query: LocationQuery) => ({ day: first(query.day) ?? YESTERDAY }),
+                },
+              },
+            ],
+          },
+        ],
+      })
+    }
+
+    function dayCard(key: string, overrides: Partial<TargetCard> = {}): TargetCard {
+      return card(key, { period: null, from: '2026-10-12', to: '2026-10-12', posts: 12, ...overrides })
+    }
+
+    it("reads the card of the list's day and says the day in its bar", async () => {
+      vi.mocked(fetchTargetCard).mockResolvedValue(dayCard('orlen'))
+      await mountPanel('/day/orlen?day=2026-10-12&scope=all&page=1', { router: dayRouter() })
+      expect(fetchTargetCard).toHaveBeenCalledExactlyOnceWith('orlen', { day: '2026-10-12' }, 'all')
+      expect(dialog().querySelector('.meta')?.textContent).toContain('12.10.2026')
+      expect(dialogName()).toBe('Orlen')
+    })
+
+    it('says the day in its bar before the card is there', async () => {
+      vi.mocked(fetchTargetCard).mockReturnValue(new Promise(() => {}))
+      await mountPanel('/day/orlen', { router: dayRouter() })
+      expect(fetchTargetCard).toHaveBeenCalledExactlyOnceWith('orlen', { day: YESTERDAY }, 'investment')
+      expect(dialog().querySelector('.meta')?.textContent).toContain('19.10.2026')
+    })
+
+    it("says „Pokazano N z M” in the day's words, its links with the card's day", async () => {
+      vi.mocked(fetchTargetCard).mockResolvedValue(dayCard('orlen'))
+      await mountPanel('/day/orlen?day=2026-10-12', { router: dayRouter() })
+      expect(dialog().textContent).toContain('Pokazano 1 z 12 z tego dnia')
+      expect(link('Wszystkie posty o Orlen').getAttribute('href')).toBe('/posts?q=orlen&from=2026-10-12&to=2026-10-12')
+      expect(link('Post p1 o Orlenie').getAttribute('href')).toBe('/posts/p1?q=orlen&from=2026-10-12&to=2026-10-12')
+    })
+
+    it("says its empty state in the day's words", async () => {
+      vi.mocked(fetchTargetCard).mockResolvedValue(dayCard('pge', { posts: 0, statements: [] }))
+      await mountPanel('/day/pge?day=2026-10-12', { router: dayRouter() })
+      expect(dialog().textContent).toContain('Brak wypowiedzi o tym celu z tego dnia')
+      expect(dialog().textContent).toContain('Żaden oceniony post z tego dnia nie wskazuje tego celu.')
+    })
+
+    it('reads the card again for another day, and writes another scope into its own route', async () => {
+      vi.mocked(fetchTargetCard).mockResolvedValue(dayCard('orlen'))
+      const { router } = await mountPanel('/day/orlen?day=2026-10-12', { router: dayRouter() })
+      await router.replace('/day/orlen?day=2026-10-11')
+      await flushPromises()
+      expect(fetchTargetCard).toHaveBeenLastCalledWith('orlen', { day: '2026-10-11' }, 'investment')
+
+      const all = [...dialog().querySelectorAll('[aria-label="Zakres postów o celu"] button')].find((option) =>
+        option.textContent?.startsWith('Wszystkie'),
+      ) as HTMLButtonElement
+      all.click()
+      await flushPromises()
+      expect(router.currentRoute.value.name).toBe('day-card')
+      expect(router.currentRoute.value.fullPath).toBe('/day/orlen?day=2026-10-11&scope=all')
+    })
+
+    it('closes to its own list, with the list\'s keys', async () => {
+      vi.mocked(fetchTargetCard).mockResolvedValue(dayCard('orlen'))
+      const { wrapper, router } = await mountPanel('/day/orlen?day=2026-10-12&page=1', { router: dayRouter() })
+      button('Zamknij cel').click()
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/?day=2026-10-12&page=1')
+      // The list's view unmounts the card as the address leaves it; then the card says which target it showed.
+      wrapper.unmount()
+      expect(wrapper.emitted('closed')).toEqual([['orlen']])
     })
   })
 })

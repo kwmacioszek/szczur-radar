@@ -8,6 +8,7 @@ import { reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Freshness } from '../api/freshness'
 import type { AdminNotification } from '../api/notifications'
+import type { DayTarget } from '../api/overview'
 import type {
   AssessmentOutput,
   Claim,
@@ -23,16 +24,18 @@ import type {
   Target,
   TargetKind,
 } from '../api/posts'
-import type { TargetCard, TargetPeriod, TargetStatement } from '../api/targets'
+import type { TargetCard, TargetPeriod, TargetRange, TargetStatement } from '../api/targets'
 import AdminPartsNav, { type AdminPart } from '../components/AdminPartsNav.vue'
 import AppBar, { type NavItem } from '../components/AppBar.vue'
 import AppBrand from '../components/AppBrand.vue'
 import AppButton from '../components/AppButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DataTable from '../components/DataTable.vue'
+import DayTargetCard from '../components/DayTargetCard.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
 import FeedFilter from '../components/FeedFilter.vue'
+import FigureTile, { type FigureTone } from '../components/FigureTile.vue'
 import FilterChips from '../components/FilterChips.vue'
 import FormField from '../components/FormField.vue'
 import { ICON_NAMES } from '../components/iconNames'
@@ -774,10 +777,7 @@ function statementOf(
 }
 
 /** A target's card of the last 7 days, as the API answers it (/api/targets/card). */
-/** A card of a period, as the card over the catalogue shows it (a card of one day has none, S-59). */
-type PeriodTargetCard = TargetCard & { period: TargetPeriod }
-
-function targetCard(overrides: Partial<PeriodTargetCard>): PeriodTargetCard {
+function targetCard(overrides: Partial<TargetCard>): TargetCard {
   return {
     key: 'orlen',
     name: 'Orlen',
@@ -797,7 +797,7 @@ function targetCard(overrides: Partial<PeriodTargetCard>): PeriodTargetCard {
 }
 
 /** The card of a target in the frame of its panel, with the bar's variants (TargetPanel puts them in a dialog). */
-const targetPanelSamples: { id: string; title: string; card: PeriodTargetCard; position: PanelPosition | null }[] = [
+const targetPanelSamples: { id: string; title: string; card: TargetCard; position: PanelPosition | null }[] = [
   {
     id: 'statements',
     title: 'Wypowiedzi od najnowszych, jedna ostrożna; pasek: środek katalogu',
@@ -851,7 +851,33 @@ const targetPanelSamples: { id: string; title: string; card: PeriodTargetCard; p
     }),
     position: null,
   },
+  {
+    id: 'day',
+    title: 'Cel jednego dnia, nad przeglądem dnia: dzień w pasku, „Pokazano N z M z tego dnia”; pasek: środek tabeli dnia',
+    card: targetCard({
+      period: null,
+      from: '2026-10-12',
+      to: '2026-10-12',
+      posts: 12,
+      bullish: 7,
+      bearish: 3,
+      other: 2,
+      scopeCounts: { investment: 12, all: 12 },
+      statements: [
+        statementOf('k6', '2026-10-12T07:41:00Z', 'Orlen ogłasza buyback za 4 mld zł', [
+          { direction: 'bullish', hedged: false },
+        ]),
+        statementOf('k7', '2026-10-12T06:02:00Z', null, [{ direction: 'bearish', hedged: true }]),
+      ],
+    }),
+    position: { number: 2, total: 9, hasPrevious: true, hasNext: true },
+  },
 ]
+
+/** The days a card's bar says: its period, or its one day. */
+function cardRange(card: TargetCard): TargetRange {
+  return card.period ? { period: card.period } : { day: card.from }
+}
 
 /** The admin panel's parts: the first is current and has the count of failed posts, the second none (0 hides it). */
 function adminParts(current: string, failed: number): AdminPart[] {
@@ -1018,6 +1044,89 @@ const proportionSamples: {
   { title: 'Duży, jedna strona: 0, 7, 0', target: 'XTB', bullish: 0, bearish: 7, other: 0, size: 'lg' },
   { title: 'Duży, bez stanowisk: 0, 0, 0', target: 'pkn orlen', bullish: 0, bearish: 0, other: 0, size: 'lg' },
 ]
+
+/** One number of a day, as the day's overview gives FigureTile its props. */
+interface FigureSample {
+  label: string
+  value?: number | string | null
+  sub?: string
+  tone?: FigureTone
+  loading?: boolean
+}
+
+/** The five numbers of the day's overview: a day with data, and a day loading or without stances. */
+const figureSamples: { title: string; figures: FigureSample[] }[] = [
+  {
+    title: 'Dzień z danymi',
+    figures: [
+      { label: 'Posty', value: 128, sub: 'Wykop 96, Reddit 32' },
+      { label: 'Cele ze stanowiskiem', value: 41, sub: '164 stanowiska autorów' },
+      { label: 'Wzrostowe', value: '45%', sub: '74 stanowiska', tone: 'bullish' },
+      { label: 'Spadkowe', value: '23%', sub: '38 stanowisk', tone: 'bearish' },
+      { label: 'Pozostałe', value: '32%', sub: '52 stanowiska', tone: 'other' },
+    ],
+  },
+  {
+    title: 'Ładowanie i dzień bez stanowisk',
+    figures: [
+      { label: 'Posty', loading: true },
+      { label: 'Cele ze stanowiskiem', loading: true },
+      { label: 'Wzrostowe', value: null, sub: 'brak stanowisk', tone: 'bullish' },
+      { label: 'Spadkowe', value: null, sub: 'brak stanowisk', tone: 'bearish' },
+      { label: 'Pozostałe', value: null, sub: 'brak stanowisk', tone: 'other' },
+    ],
+  },
+]
+
+/** The most discussed targets of a day: one with its newest posts, and one whose one post takes no stance. */
+const dayTargetSamples: DayTarget[] = [
+  {
+    key: 'orlen',
+    name: 'Orlen',
+    kind: 'company',
+    posts: 20,
+    bullish: 12,
+    bearish: 3,
+    other: 5,
+    statements: [
+      statementOf('d1', '2026-10-12T07:41:00Z', 'Orlen ogłasza buyback za 4 mld zł', [
+        { direction: 'bullish', hedged: false },
+      ]),
+      statementOf('d2', '2026-10-12T06:02:00Z', 'Buyback zamiast dywidendy to dla mnie sygnał, że zarząd nie ma pomysłu', [
+        { direction: 'bearish', hedged: true },
+      ]),
+      statementOf(
+        'd3',
+        '2026-10-12T05:44:00Z',
+        'Polish refiners after the windfall tax debate',
+        [
+          { direction: 'mixed', hedged: false },
+          { direction: 'bullish', hedged: true },
+        ],
+        { source: 'reddit', channel: 'ValueInvesting' },
+      ),
+    ],
+  },
+  {
+    key: 'stopy procentowe',
+    name: 'stopy procentowe',
+    kind: 'macro_topic',
+    posts: 1,
+    bullish: 0,
+    bearish: 0,
+    other: 1,
+    statements: [statementOf('d4', '2026-10-12T05:30:00Z', null, [{ direction: 'not_expressed', hedged: false }])],
+  },
+]
+
+/** A day's post leads to the list of the target's posts of that day, the post over it. */
+function dayPostTo(key: string) {
+  return (statement: TargetStatement) => ({
+    name: 'post',
+    params: { id: statement.postId },
+    query: { q: key, from: '2026-10-12', to: '2026-10-12' },
+  })
+}
 </script>
 
 <template>
@@ -1448,7 +1557,7 @@ const proportionSamples: {
           <p class="sample-title">Karta celu: {{ sample.title }}</p>
           <SidePanel inline :labelledby="`panel-target-${sample.id}`">
             <template #bar>
-              <TargetPanelBar :kind="sample.card.kind" :period="sample.card.period" :position="sample.position" />
+              <TargetPanelBar :kind="sample.card.kind" :range="cardRange(sample.card)" :position="sample.position" />
             </template>
             <TargetCardContent :name="sample.card.name" :card="sample.card" :heading-id="`panel-target-${sample.id}`" />
           </SidePanel>
@@ -1633,6 +1742,39 @@ const proportionSamples: {
           />
         </li>
       </ul>
+    </section>
+
+    <section aria-labelledby="figure-title">
+      <h2 id="figure-title">Klocek liczby</h2>
+      <p>
+        Jedna liczba dnia z podpisem i wyjaśnieniem, element listy opisowej; udziały mają kolor stanowiska. Bez stanowisk
+        kreska i „brak stanowisk”.
+      </p>
+      <ul class="samples">
+        <li v-for="sample in figureSamples" :key="sample.title" class="variant">
+          <p class="sample-title">{{ sample.title }}</p>
+          <dl class="figures">
+            <FigureTile v-for="figure in sample.figures" :key="figure.label" v-bind="figure" />
+          </dl>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="day-target-title">
+      <h2 id="day-target-title">Karta celu dnia</h2>
+      <p>
+        Najczęściej omawiany cel dnia: nazwa prowadzi do karty celu, pod paskiem proporcji najnowsze posty ze stanowiskami
+        autora; cały wpis prowadzi do posta.
+      </p>
+      <div class="day-targets">
+        <DayTargetCard
+          v-for="target in dayTargetSamples"
+          :key="target.key"
+          :target="target"
+          :to="{ name: 'target', params: { name: target.key } }"
+          :post-to="dayPostTo(target.key)"
+        />
+      </div>
     </section>
   </main>
 </template>
@@ -1874,5 +2016,35 @@ h3 {
   align-items: center;
   gap: var(--space-2);
   color: var(--text-h);
+}
+
+/* The numbers of a day side by side, as the day's overview lays them out: five in a row, below 900 px two, the first
+   alone in its row. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* The cards of a day's targets: three side by side, below 900 px one under another. */
+.day-targets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 899px) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .figures > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .day-targets {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

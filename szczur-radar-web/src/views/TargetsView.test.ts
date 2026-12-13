@@ -118,9 +118,13 @@ function group(wrapper: VueWrapper, name: string) {
   return wrapper.get(`[role="group"][aria-label="${name}"]`)
 }
 
-/** The arguments of the last request: period, scope, name, order, page. */
+/** The arguments of the last request: period, scope, name, order, page; the catalogue always asks for a period. */
 function lastRequest() {
-  return vi.mocked(fetchTargets).mock.lastCall?.slice(0, 5)
+  const call = vi.mocked(fetchTargets).mock.lastCall
+  if (!call) return undefined
+  const [range, scope, q, order, page] = call
+  expect(range).toHaveProperty('period')
+  return ['period' in range ? range.period : range.day, scope, q, order, page]
 }
 
 function heading(wrapper: VueWrapper) {

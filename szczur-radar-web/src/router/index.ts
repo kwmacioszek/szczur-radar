@@ -24,6 +24,7 @@ import AdminFailedPostsView from '../views/admin/AdminFailedPostsView.vue'
 import AdminPanelView from '../views/admin/AdminPanelView.vue'
 import AdminQualityView from '../views/admin/AdminQualityView.vue'
 import AdminRunsView from '../views/admin/AdminRunsView.vue'
+import { targetsRange } from '../targetsQuery'
 import { scrollBehavior } from './scroll'
 
 export { safeRedirect } from './redirect'
@@ -73,13 +74,22 @@ export const routes: RouteRecordRaw[] = [
       // The catalogue of targets (S-57): a table, in the wide column. A target's card (S-58) opens in a panel over it,
       // which stays mounted under it: its route is the catalogue's child, which TargetsView renders with the rows of its
       // page (views/TargetPanel.vue); its column is the catalogue's. The name is the target's key, encoded by the router
-      // (`usd/pln` is `/targets/usd%2Fpln`).
+      // (`usd/pln` is `/targets/usd%2Fpln`). The card's props say which list it stands over: the catalogue, its own
+      // route, and the catalogue's period in the address.
       {
         path: 'targets',
         name: 'targets',
         component: TargetsView,
         meta: { section: 'targets', column: 'wide' },
-        children: [{ path: ':name', name: 'target', component: TargetPanel, meta: { section: 'targets' } }],
+        children: [
+          {
+            path: ':name',
+            name: 'target',
+            component: TargetPanel,
+            meta: { section: 'targets' },
+            props: { listRoute: 'targets', cardRoute: 'target', rangeFromQuery: targetsRange },
+          },
+        ],
       },
       // The admin panel: one layout (its heading and the bar of its parts) around the part of each address; the
       // children inherit its meta. A run's page is not a part: it has its own heading.

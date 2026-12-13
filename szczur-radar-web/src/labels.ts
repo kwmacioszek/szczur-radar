@@ -1,6 +1,7 @@
 // Polish labels for the API's closed value sets; an unknown value shows as is.
 import type { PostItem } from './api/posts'
 import type { TargetPeriod } from './api/targets'
+import { dayMonthYear, instantOfDay, weekday } from './days'
 
 export const labels: Record<string, Record<string, string>> = {
   relevance: {
@@ -177,6 +178,20 @@ function dayParts(day: string): { short: string; full: string; year: string } {
   const [year = '', month = '', dayOfMonth = ''] = day.split('-')
   const short = `${Number(dayOfMonth)}.${month}`
   return { short, full: `${short}.${year}`, year }
+}
+
+/** A day `yyyy-MM-dd` of the Warsaw calendar as `formatDate` writes it, from its text: `20.10.2026`, `1.10.2026`. */
+export function formatDay(day: string): string {
+  return dayParts(day).full
+}
+
+/**
+ * The subtitle of the day's overview: the day `yyyy-MM-dd` of the Warsaw calendar with its day of the week and its date in
+ * words, e.g. `wtorek, 20 października 2026` (ui-design.md, "Daty, godziny i liczby").
+ */
+export function formatWeekdayDate(day: string): string {
+  const instant = instantOfDay(day)
+  return `${weekday.format(instant)}, ${dayMonthYear.format(instant)}`
 }
 
 /**

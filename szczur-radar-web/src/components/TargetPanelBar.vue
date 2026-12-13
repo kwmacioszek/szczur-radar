@@ -1,15 +1,16 @@
 <script setup lang="ts">
-// The bar of a target's card (SidePanel's `bar` slot; prototype target.html): „Cel”, the target's kind and the
-// catalogue's period, then the target's place in the catalogue ("7 z 11") with the buttons to the previous and the
-// next target of the catalogue and the one that closes the panel. Without a kind (a card no post of the period names,
+// The bar of a target's card (SidePanel's `bar` slot; prototype target.html): „Cel”, the target's kind and the days the
+// card counts — the catalogue's period („ostatnie 7 dni”), or over the day's overview its day („12.10.2026”, S-59) —,
+// then the target's place in the list ("7 z 11") with the buttons to the previous and the next target of the list and
+// the one that closes the panel. Without a kind (a card no post of the period names,
 // or a target off the catalogue's page still loading) the kind is left out; without a place in the catalogue (a target
 // off the page on screen) it has no count and both steps are off. While a step loads the neighbouring page of the
 // catalogue, both steps are off and the pressed one is busy; a step that failed says so under them. The steps are
 // PanelSteps, as in a post's panel's bar (PostPanelBar).
 import { useTemplateRef } from 'vue'
 import type { TargetKind } from '../api/posts'
-import type { TargetPeriod } from '../api/targets'
-import { PERIOD_NAME, label } from '../labels'
+import type { TargetRange } from '../api/targets'
+import { PERIOD_NAME, formatDay, label } from '../labels'
 import type { PanelPosition, StepDirection } from '../panelSteps'
 import PanelSteps from './PanelSteps.vue'
 
@@ -17,8 +18,8 @@ withDefaults(
   defineProps<{
     /** The target's kind; null when none is known. */
     kind: TargetKind | null
-    /** The catalogue's period, which the card counts. */
-    period: TargetPeriod
+    /** The days the card counts: the catalogue's period, or the overview's day. */
+    range: TargetRange
     /** Null when the target is not on the page of the catalogue on screen. */
     position?: PanelPosition | null
     /** The step whose page of the catalogue is loading. */
@@ -44,7 +45,7 @@ defineExpose({ focusStep })
   <p class="meta">
     <span class="what">Cel</span>
     <span v-if="kind">{{ label('targetKind', kind) }}</span>
-    <span>{{ PERIOD_NAME[period] }}</span>
+    <span>{{ 'period' in range ? PERIOD_NAME[range.period] : formatDay(range.day) }}</span>
   </p>
   <PanelSteps
     ref="steps"

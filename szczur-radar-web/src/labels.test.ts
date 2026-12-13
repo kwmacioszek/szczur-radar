@@ -3,9 +3,11 @@ import {
   formatCount,
   formatDate,
   formatDateTime,
+  formatDay,
   formatDuration,
   formatRelative,
   formatTime,
+  formatWeekdayDate,
   label,
   originalUrl,
   plural,
@@ -158,6 +160,28 @@ describe('publicationRangeLabel', () => {
     // Midnight in UTC is still the day before in some zones; the text never moves to it.
     expect(publicationRangeLabel('2026-10-01', '2026-10-01')).toBe('1.10.2026')
     expect(publicationRangeLabel('2026-10-01', '2026-10-01')).toBe(formatDate('2026-09-30T22:00:00Z'))
+  })
+})
+
+describe('formatDay', () => {
+  it('writes a day as formatDate does, from its text', () => {
+    expect(formatDay('2026-10-20')).toBe('20.10.2026')
+    expect(formatDay('2026-10-01')).toBe('1.10.2026')
+    expect(formatDay('2026-10-01')).toBe(formatDate('2026-09-30T22:00:00Z'))
+  })
+})
+
+describe('formatWeekdayDate', () => {
+  it('writes the subtitle of the day\'s overview: the day of the week and the date in words', () => {
+    // ui-design.md, "Daty, godziny i liczby": „wtorek, 20 października 2026”.
+    expect(formatWeekdayDate('2026-10-20')).toBe('wtorek, 20 października 2026')
+    expect(formatWeekdayDate('2027-01-01')).toBe('piątek, 1 stycznia 2027')
+  })
+
+  it('keeps the day on the days of the clock changes in Warsaw', () => {
+    // 25.10.2026 has 25 hours (CEST to CET), 29.03.2026 has 23 (CET to CEST).
+    expect(formatWeekdayDate('2026-10-25')).toBe('niedziela, 25 października 2026')
+    expect(formatWeekdayDate('2026-03-29')).toBe('niedziela, 29 marca 2026')
   })
 })
 
