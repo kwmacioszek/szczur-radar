@@ -673,10 +673,10 @@ Wdrożenie zmienia też ekran startowy. Zakładki na `/?q=…` prowadzą odtąd 
 - [x] 5.2 Projekt: `node tools/design-check/design-check.mjs pages context/foundation/ui-design/prototypes/screens/overview.html`, `inventory context/foundation/ui-design/screens.json`, `doc --stage 4` i `app` zielone — 35045790
 - [x] 5.3 Pełne bramki: `cd szczur-radar-api && ./mvnw -B verify`, `cd szczur-radar-web && npm test && npm run build && npm run e2e` — 35045790
 - [x] 5.4 Dokumenty: `grep -n "until S-59\|S-59 is to\|is to reuse it for one day" REPOSITORY_GUIDELINES.md` nic nie zwraca; `deploy-plan.md` ma sekcję S-59 z linią Status w formie „delivered by PR #N; …” — 35045790
-- [x] 5.5 CI na PR zielone: `gh pr checks <PR> --watch` bez czerwonego joba (w tym `mutation`, `web-e2e`, `railway-config`)
-- [x] 5.6 PR env: start API bez ERROR (`railway logs` usługi `szczur-radar-api` w środowisku PR)
-- [x] 5.7 PR env, agent z jednorazowym kontem admina: `playwright-cli` przechodzi logowanie → przegląd → zmianę dnia → kartę celu → post z karty celu dnia; zrzuty 1280/375 w obu motywach w opisie PR obok `overview-*.png`
-- [ ] 5.8 Opis PR wymienia zmienione grupy wzorców F-06 i powód, wynik pomiaru kosztu i to, czy weszła migracja
+- [x] 5.5 CI na PR zielone: `gh pr checks <PR> --watch` bez czerwonego joba (w tym `mutation`, `web-e2e`, `railway-config`) — 40f7c45d
+- [x] 5.6 PR env: start API bez ERROR (`railway logs` usługi `szczur-radar-api` w środowisku PR) — 40f7c45d
+- [x] 5.7 PR env, agent z jednorazowym kontem admina: `playwright-cli` przechodzi logowanie → przegląd → zmianę dnia → kartę celu → post z karty celu dnia; zrzuty 1280/375 w obu motywach w opisie PR obok `overview-*.png` — 40f7c45d
+- [x] 5.8 Opis PR wymienia zmienione grupy wzorców F-06 i powód, wynik pomiaru kosztu i to, czy weszła migracja — 40f7c45d
 
 #### Manual
 
