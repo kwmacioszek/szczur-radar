@@ -5,6 +5,8 @@
 // overview of yesterday has the address `/`.
 import type { LocationQuery } from 'vue-router'
 import type { PostScope } from './api/posts'
+import type { TargetRange } from './api/targets'
+import { warsawYesterday } from './days'
 import { first, isDay, pageFromQuery, scopeFromQuery, scopeToQuery } from './feedFilter'
 
 /** What the overview shows: every key of its address, read. */
@@ -36,4 +38,12 @@ export function overviewToQuery(state: OverviewQuery, yesterday: string): Record
   Object.assign(query, scopeToQuery(state.scope))
   if (state.page > 0) query.page = String(state.page)
   return query
+}
+
+/**
+ * The day the overview in the address shows at `now`, as the days a target's card over it counts (the props of the route
+ * `overview-target`, views/TargetPanel.vue).
+ */
+export function overviewRange(query: LocationQuery, now: Date = new Date()): TargetRange {
+  return { day: overviewFromQuery(query, warsawYesterday(now)).day }
 }

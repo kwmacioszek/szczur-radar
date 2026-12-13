@@ -637,6 +637,20 @@ describe('TargetPanel', () => {
       expect(router.currentRoute.value.fullPath).toBe('/day/orlen?day=2026-10-11&scope=all')
     })
 
+    it("over the app's day overview (`overview-target`): reads the day of the address and closes to the overview", async () => {
+      vi.mocked(fetchTargetCard).mockResolvedValue(dayCard('orlen'))
+      const { wrapper, router } = await mountPanel('/day/orlen?day=2026-10-12&scope=all&page=1')
+      expect(fetchTargetCard).toHaveBeenCalledExactlyOnceWith('orlen', { day: '2026-10-12' }, 'all')
+      expect(dialog().querySelector('.meta')?.textContent).toContain('12.10.2026')
+
+      button('Zamknij cel').click()
+      await flushPromises()
+      expect(router.currentRoute.value.name).toBe('overview')
+      expect(router.currentRoute.value.fullPath).toBe('/?day=2026-10-12&scope=all&page=1')
+      wrapper.unmount()
+      expect(wrapper.emitted('closed')).toEqual([['orlen']])
+    })
+
     it('closes to its own list, with the list\'s keys', async () => {
       vi.mocked(fetchTargetCard).mockResolvedValue(dayCard('orlen'))
       const { wrapper, router } = await mountPanel('/day/orlen?day=2026-10-12&page=1', { router: dayRouter() })

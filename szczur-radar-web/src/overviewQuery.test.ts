@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_PAGE } from './api/posts'
-import { type OverviewQuery, overviewFromQuery, overviewToQuery } from './overviewQuery'
+import { type OverviewQuery, overviewFromQuery, overviewRange, overviewToQuery } from './overviewQuery'
 
 /** Yesterday at the tests' moment (FIXED_NOW, 20.10.2026). */
 const YESTERDAY = '2026-10-19'
@@ -66,5 +66,20 @@ describe('the day\'s overview in the address', () => {
     for (const state of [DEFAULTS, { day: '2026-10-12', scope: 'all', page: 1 }, { ...DEFAULTS, page: 4 }] as const) {
       expect(overviewFromQuery(overviewToQuery(state, YESTERDAY), YESTERDAY)).toEqual(state)
     }
+  })
+})
+
+describe("the days of a target's card over the overview", () => {
+  const NOW = new Date('2026-10-20T08:00:00Z')
+
+  it('is the day in the address', () => {
+    expect(overviewRange({ day: '2026-10-12', scope: 'all', page: '1' }, NOW)).toEqual({ day: '2026-10-12' })
+  })
+
+  it('is yesterday in Warsaw without a day, or with one the overview does not show', () => {
+    expect(overviewRange({}, NOW)).toEqual({ day: YESTERDAY })
+    expect(overviewRange({ day: '2026-10-20' }, NOW)).toEqual({ day: YESTERDAY })
+    // 23:30 UTC on 19.10 is already 20.10 in Warsaw.
+    expect(overviewRange({}, new Date('2026-10-19T23:30:00Z'))).toEqual({ day: YESTERDAY })
   })
 })

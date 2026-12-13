@@ -129,6 +129,14 @@ describe('DayTargetCard', () => {
     expect(card.find('ul').exists()).toBe(false)
   })
 
+  it('says `open` for a click on its name, not on a post', async () => {
+    const card = await mountCard(dayTarget())
+    await card.get('li a').trigger('click')
+    expect(card.emitted('open')).toBeUndefined()
+    await card.get('h3 a').trigger('click')
+    expect(card.emitted('open')).toEqual([[]])
+  })
+
   it("puts the focus on the name's link", async () => {
     const card = await mountCard(dayTarget())
     card.vm.focus()

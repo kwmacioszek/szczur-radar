@@ -8,6 +8,7 @@ import appShell from './components/AppShell.vue?raw'
 import authLayout from './components/AuthLayout.vue?raw'
 import dataTable from './components/DataTable.vue?raw'
 import dayTargetCard from './components/DayTargetCard.vue?raw'
+import overviewView from './views/OverviewView.vue?raw'
 import emptyState from './components/EmptyState.vue?raw'
 import errorState from './components/ErrorState.vue?raw'
 import feedFilter from './components/FeedFilter.vue?raw'
@@ -199,6 +200,7 @@ const CLEANED: Record<string, string> = {
   'src/components/TargetCardContent.vue': targetCardContent,
   'src/components/FigureTile.vue': figureTile,
   'src/components/DayTargetCard.vue': dayTargetCard,
+  'src/views/OverviewView.vue': overviewView,
 }
 
 /** The hardcoded-value scan of /10x-ui: colour literals, arbitrary values and palette classes. */

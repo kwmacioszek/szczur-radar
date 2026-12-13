@@ -74,11 +74,11 @@ describe('LoginView', () => {
 
   it('logs in and returns to the requested page', async () => {
     vi.mocked(login).mockResolvedValue({ id: '1', email: 'admin@example.com', role: 'admin' })
-    const { wrapper, router } = await mountLogin('/login?redirect=/?tab=2')
+    const { wrapper, router } = await mountLogin('/login?redirect=/posts?page=2')
     await submit(wrapper)
     expect(login).toHaveBeenCalledWith('admin@example.com', 'correct horse battery')
     expect(currentUser.value?.email).toBe('admin@example.com')
-    expect(router.currentRoute.value.fullPath).toBe('/posts?tab=2')
+    expect(router.currentRoute.value.fullPath).toBe('/posts?page=2')
   })
 
   it('fills in the e-mail and confirms the password after an activation', async () => {
@@ -105,11 +105,12 @@ describe('LoginView', () => {
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
-  it('ignores an off-site redirect after login', async () => {
+  it("ignores an off-site redirect after login: the day's overview, the start screen", async () => {
     vi.mocked(login).mockResolvedValue({ id: '1', email: 'admin@example.com', role: 'admin' })
     const { wrapper, router } = await mountLogin('/login?redirect=//evil.com')
     await submit(wrapper)
-    expect(router.currentRoute.value.fullPath).toBe('/posts')
+    expect(router.currentRoute.value.fullPath).toBe('/')
+    expect(router.currentRoute.value.name).toBe('overview')
   })
 
   it('shows the brand and the theme switch of a public screen', async () => {

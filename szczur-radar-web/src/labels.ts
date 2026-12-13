@@ -219,6 +219,18 @@ export function formatCount(value: number): string {
   return count.format(value)
 }
 
+/**
+ * A share of `count` in `total` as the design writes a share of the stances: a whole percent, `45%` (ui-design.md, "Daty,
+ * godziny i liczby"). Each share is rounded on its own (`Math.round`), so three shares of one whole may add up to 99% or
+ * 101% (1, 1 and 1 of 3 are 33% each); a share above 0 that would round to 0 is `<1%`, so a stance that is there never
+ * reads as none; none, or nothing to share, is `0%`.
+ */
+export function formatShare(count: number, total: number): string {
+  if (count <= 0 || total <= 0) return '0%'
+  const percent = Math.round((count * 100) / total)
+  return percent === 0 ? '<1%' : `${percent}%`
+}
+
 const pluralRules = new Intl.PluralRules('pl-PL')
 
 /** The Polish form for `count`: `one` (1), `few` (2–4, 22–24, …) or `many` (0, 5–21, …). */

@@ -4,7 +4,8 @@
 // it in the large bar with its numbers, and its newest posts — each the post's hour, its title and every different
 // stance of its author on the target, the whole entry one link to the post (`postTo`). Its data come from props, so the
 // catalogue (/kitchen-sink) draws it from a sample; the day's overview fills it from /api/overview and lays three side
-// by side. `focus()` puts the focus on the name's link, where it goes back when the card it opened closes.
+// by side. A click on the name says `open` (the overview remembers where a card was opened from), and `focus()` puts the
+// focus on the name's link, where it goes back when the card it opened closes.
 import { type ComponentPublicInstance, useTemplateRef } from 'vue'
 import { type RouteLocationRaw, RouterLink } from 'vue-router'
 import type { DayTarget } from '../api/overview'
@@ -20,6 +21,10 @@ defineProps<{
   to: RouteLocationRaw
   /** Where a post's entry leads. */
   postTo: (statement: TargetStatement) => RouteLocationRaw
+}>()
+const emit = defineEmits<{
+  /** The name's link was clicked: it opens the target's card. */
+  open: []
 }>()
 
 const nameLink = useTemplateRef<ComponentPublicInstance>('name-link')
@@ -37,7 +42,7 @@ defineExpose({ focus })
   <article class="day-target">
     <div class="head">
       <h3 class="name">
-        <RouterLink ref="name-link" :to="to">{{ target.name }}</RouterLink>
+        <RouterLink ref="name-link" :to="to" @click="emit('open')">{{ target.name }}</RouterLink>
       </h3>
       <span class="count">{{ formatCount(target.posts) }} {{ plural(target.posts, 'post', 'posty', 'postów') }}</span>
     </div>

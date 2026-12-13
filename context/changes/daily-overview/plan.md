@@ -651,19 +651,19 @@ Wdrożenie zmienia też ekran startowy. Zakładki na `/?q=…` prowadzą odtąd 
 
 #### Automated
 
-- [x] 3.1 Testy SPA: `cd szczur-radar-web && npm test` (m.in. `mockApi.test.ts`, `shapes.test.ts`, `rules.test.ts`, `overviewQuery.test.ts`, `labels.test.ts`, `FigureTile.test.ts`, `DayTargetCard.test.ts`, `TargetPanel.test.ts`, `styleContract.test.ts`)
-- [x] 3.2 Typy i build: `npm run build`
-- [x] 3.3 Zgodność z projektem: `node tools/design-check/design-check.mjs app` zielony
-- [x] 3.4 Celowe złamanie: atrapa z `top` posortowanym po nazwie czerwieni niezmiennik przeglądu w `mockApi.test.ts`; cofnięte
+- [x] 3.1 Testy SPA: `cd szczur-radar-web && npm test` (m.in. `mockApi.test.ts`, `shapes.test.ts`, `rules.test.ts`, `overviewQuery.test.ts`, `labels.test.ts`, `FigureTile.test.ts`, `DayTargetCard.test.ts`, `TargetPanel.test.ts`, `styleContract.test.ts`) — 66bda553
+- [x] 3.2 Typy i build: `npm run build` — 66bda553
+- [x] 3.3 Zgodność z projektem: `node tools/design-check/design-check.mjs app` zielony — 66bda553
+- [x] 3.4 Celowe złamanie: atrapa z `top` posortowanym po nazwie czerwieni niezmiennik przeglądu w `mockApi.test.ts`; cofnięte — 66bda553
 
 ### Phase 4: Przegląd jako ekran startowy (SPA)
 
 #### Automated
 
-- [ ] 4.1 Testy SPA: `cd szczur-radar-web && npm test` (router, `screens`, `scroll`, `AppShell`, `AppBar`, `NotificationBell`, `notificationsStore`, `LoginView`, `OverviewView`, `TargetPanel`)
-- [ ] 4.2 Typy i build: `npm run build`
-- [ ] 4.3 E2E: `npm run e2e` (w tym `overview.spec.ts` i przepięte `auth`, `admin`, `shell`, `theme`, `session-guard`, `feed`, `targets`, `target`)
-- [ ] 4.4 Celowe złamanie: usunięcie `overview-target` z `withinOneScreen` czerwieni przypadki karty dnia w `NotificationBell.test.ts` i `AppShell.test.ts`; cofnięte
+- [x] 4.1 Testy SPA: `cd szczur-radar-web && npm test` (router, `screens`, `scroll`, `AppShell`, `AppBar`, `NotificationBell`, `notificationsStore`, `LoginView`, `OverviewView`, `TargetPanel`)
+- [x] 4.2 Typy i build: `npm run build`
+- [x] 4.3 E2E: `npm run e2e` (w tym `overview.spec.ts` i przepięte `auth`, `admin`, `shell`, `theme`, `session-guard`, `feed`, `targets`, `target`)
+- [x] 4.4 Celowe złamanie: usunięcie `overview-target` z `withinOneScreen` czerwieni przypadki karty dnia w `NotificationBell.test.ts` i `AppShell.test.ts`; cofnięte
 
 ### Phase 5: Wzorce, dokumenty i weryfikacja
 

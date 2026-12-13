@@ -16,6 +16,7 @@ import AppShell from '../components/AppShell.vue'
 import ActivateView from '../views/ActivateView.vue'
 import FeedView from '../views/FeedView.vue'
 import LoginView from '../views/LoginView.vue'
+import OverviewView from '../views/OverviewView.vue'
 import PostPanel from '../views/PostPanel.vue'
 import RunDetailView from '../views/RunDetailView.vue'
 import TargetPanel from '../views/TargetPanel.vue'
@@ -24,13 +25,14 @@ import AdminFailedPostsView from '../views/admin/AdminFailedPostsView.vue'
 import AdminPanelView from '../views/admin/AdminPanelView.vue'
 import AdminQualityView from '../views/admin/AdminQualityView.vue'
 import AdminRunsView from '../views/admin/AdminRunsView.vue'
+import { overviewRange } from '../overviewQuery'
 import { targetsRange } from '../targetsQuery'
 import { scrollBehavior } from './scroll'
 
 export { safeRedirect } from './redirect'
 
 /** The item of the main navigation a page belongs to (components/AppShell.vue marks it with aria-current). */
-export type AppSection = 'posts' | 'targets' | 'admin'
+export type AppSection = 'overview' | 'posts' | 'targets' | 'admin'
 
 /** The width of a shell page's column: the shell sets it (components/AppShell.vue), a view has no container of its own. */
 export type PageColumn = 'narrow' | 'wide'
@@ -39,7 +41,7 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** Reachable without a session. */
     public?: boolean
-    /** Only for the admin role; others go to the list of posts (the API answers 403 anyway). */
+    /** Only for the admin role; others go to the day's overview (the API answers 403 anyway). */
     admin?: boolean
     /** The navigation item of the shell's pages; the other routes have none. */
     section?: AppSection
@@ -58,9 +60,25 @@ export const routes: RouteRecordRaw[] = [
     path: '/',
     component: AppShell,
     children: [
-      // The day's overview comes here with S-59; until then the old address of the list leads to it, its filter and
-      // page kept.
-      { path: '', redirect: (to) => ({ name: 'posts', query: to.query }) },
+      // The day's overview, the start screen, in the wide column. A target's card of the day opens in a panel over it,
+      // which stays mounted under it: its route is the overview's child, which OverviewView renders with the rows of the
+      // page of its table (views/TargetPanel.vue), the overview's day, scope and page kept in the address. The old
+      // address of the list (`/?q=…`) is no redirect any more: its keys are none of the overview's, which ignores them.
+      {
+        path: '',
+        name: 'overview',
+        component: OverviewView,
+        meta: { section: 'overview', column: 'wide' },
+        children: [
+          {
+            path: 'day/:name',
+            name: 'overview-target',
+            component: TargetPanel,
+            meta: { section: 'overview' },
+            props: { listRoute: 'overview', cardRoute: 'overview-target', rangeFromQuery: overviewRange },
+          },
+        ],
+      },
       // The compact list spans the shell's whole column (ui-design.md, "Szeroki i wąski ekran"): no `column`. A post
       // opens in a panel over the list, which stays mounted under it: its route is the list's child, which FeedView
       // renders with the rows of its page (views/PostPanel.vue).

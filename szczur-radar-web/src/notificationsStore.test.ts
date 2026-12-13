@@ -167,6 +167,7 @@ describe('notificationsStore', () => {
     ['/admin', true],
     ['/admin/runs/r1', true],
     ['/', false],
+    ['/day/orlen', false],
     ['/posts/p1', false],
     ['/administration', false],
   ])('treats %s as an admin page: %s', (path, admin) => {

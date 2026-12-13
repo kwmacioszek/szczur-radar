@@ -197,8 +197,9 @@
  * 2026-10-12). A day that is none or an unknown scope is 400 invalid_request.
  * Only paths starting with /api/ are mocked — a '**\/api/**' glob would also catch Vite's /src/api/*.ts modules.
  * failureClass values are the API's FailureClass (agents/assessor/validation/FailureClass.java), lower case.
- * The app bar of the shell shows "Posty" and "Cele" (/targets, the catalogue of targets) to every account; with AUTH
- * 'admin' also "Panel admina" and the notification bell, on every logged-in view.
+ * The app bar of the shell shows "Przegląd" (/, the day's overview, the start screen), "Posty" and "Cele" (/targets, the
+ * catalogue of targets) to every account; with AUTH 'admin' also "Panel admina" and the notification bell, on every
+ * logged-in view.
  * /kitchen-sink needs no mock: dev only, no session, fixed data.
  *
  *   cd szczur-radar-web && npx vite --port 5173 --strictPort &

@@ -371,11 +371,11 @@ test.describe('części panelu', () => {
   test.describe('zwykły użytkownik', () => {
     test.use({ modes: { AUTH: 'user' } })
 
-    test('część panelu bez roli admina odbija na listę postów', async ({ page }) => {
+    test('część panelu bez roli admina odbija na przegląd dnia', async ({ page }) => {
       await page.goto('/admin/posts')
 
-      await expect(page).toHaveURL('/posts')
-      await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Posty' })).toBeVisible()
+      await expect(page).toHaveURL('/')
+      await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Przegląd dnia' })).toBeVisible()
       await expect(region(page, 'Nieudane posty')).toHaveCount(0)
     })
   })

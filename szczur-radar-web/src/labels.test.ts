@@ -6,6 +6,7 @@ import {
   formatDay,
   formatDuration,
   formatRelative,
+  formatShare,
   formatTime,
   formatWeekdayDate,
   label,
@@ -182,6 +183,31 @@ describe('formatWeekdayDate', () => {
     // 25.10.2026 has 25 hours (CEST to CET), 29.03.2026 has 23 (CET to CEST).
     expect(formatWeekdayDate('2026-10-25')).toBe('niedziela, 25 października 2026')
     expect(formatWeekdayDate('2026-03-29')).toBe('niedziela, 29 marca 2026')
+  })
+})
+
+describe('formatShare', () => {
+  it('writes a whole percent, each share rounded on its own', () => {
+    expect(formatShare(74, 164)).toBe('45%')
+    expect(formatShare(38, 164)).toBe('23%')
+    expect(formatShare(52, 164)).toBe('32%')
+    expect(formatShare(1, 2)).toBe('50%')
+    expect(formatShare(5, 5)).toBe('100%')
+  })
+
+  it('lets three shares of one whole add up to 99%: 1, 1 and 1 of 3 are 33% each', () => {
+    expect([1, 1, 1].map((count) => formatShare(count, 3))).toEqual(['33%', '33%', '33%'])
+  })
+
+  it('writes a share above 0 that would round to 0 as "<1%", never as none', () => {
+    expect(formatShare(1, 1000)).toBe('<1%')
+    expect(formatShare(1, 201)).toBe('<1%')
+    expect(formatShare(1, 200)).toBe('1%')
+  })
+
+  it('writes none, or nothing to share, as "0%"', () => {
+    expect(formatShare(0, 164)).toBe('0%')
+    expect(formatShare(0, 0)).toBe('0%')
   })
 })
 
