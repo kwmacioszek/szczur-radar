@@ -114,7 +114,10 @@
  * 'investment', which leaves out the 27 posts the prefilter decided (n % 6 === 4) and the 10 the model found not
  * investment related (n % 16 === 7: "Dzień dobry, kawa i wykresy na dziś…", no targets or claims); 'all' is every
  * post; any other value is 400 invalid_request. total counts the scope's posts after the filter, scopeCounts
- * { investment, all } both scopes' after the same filter (128 and 165 without one). /api/posts/<feed post N> (N from
+ * { investment, all } both scopes' after the same filter (128 and 165 without one). The order (FR-008, posts/PostOrder):
+ * no order (or an empty one) is 'newest', the newest first; 'oldest' is the same posts the other way round, the oldest
+ * first (no two posts have the same publishedAt); the counts are the same in both, the answer echoes it, any other
+ * value (OLDEST too) is 400 invalid_request. E.g. /posts?order=oldest (the first day 10.10.2026). /api/posts/<feed post N> (N from
  * 0 to 164, either scope, e.g. post 5 =
  * 00000000-0000-4000-8000-000400000005) is the feed's post N, a malformed id is 400 invalid_request, any other id
  * 404 {"detail":"post_not_found"}; its /raw is indented JSON text shaped like a Wykop entry, and for a Reddit post
@@ -575,6 +578,7 @@ async (page, modes = {}) => {
   const KINDS = ['company', 'asset', 'sector', 'macro_topic', 'other', 'unknown']
   const DIRECTIONS = ['bullish', 'bearish', 'neutral', 'mixed', 'not_expressed', 'unclear']
   const SCOPES = ['investment', 'all']
+  const POST_ORDERS = ['newest', 'oldest']
   // The folding of the search, as in the API's search_fold (V18): lower case, then the Polish letters without their marks
   // (lower and upper case alike, for a database whose lower() leaves the capitals); a copy of searchFold of
   // src/contract/rules.json, which the guard keeps equal. At most 10 words (limits.feedSearchMaxWords).
@@ -1004,7 +1008,7 @@ async (page, modes = {}) => {
       const direction = url.searchParams.get('direction') || null
       // Like the API: no scope (or an empty one) is the default.
       const scope = url.searchParams.get('scope') || 'investment'
-      // Like the API: no order (or an empty one) is the default; the answer echoes it.
+      // Like the API: no order (or an empty one) is the default, any other value a contract value; the answer echoes it.
       const order = url.searchParams.get('order') || 'newest'
       // Like the API: an empty day is no bound; a day is yyyy-MM-dd of a year 0001–9999, and from comes before to.
       const from = url.searchParams.get('from') || null
@@ -1012,6 +1016,7 @@ async (page, modes = {}) => {
       const feedDay = (v) => isDay(v) && !v.startsWith('0000')
       if ((kind !== null && !KINDS.includes(kind)) || (direction !== null && !DIRECTIONS.includes(direction))
         || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0'))) || !SCOPES.includes(scope)
+        || !POST_ORDERS.includes(order)
         || (rawSearch !== null && (rawSearch.length > 100 || rawSearch.includes('\0')
           || searchWords(rawSearch).length > MAX_SEARCH_WORDS))
         || (from !== null && !feedDay(from)) || (to !== null && !feedDay(to)) || (from !== null && to !== null && from > to)) {
@@ -1038,7 +1043,10 @@ async (page, modes = {}) => {
       const investment = filtered.filter((item) => item.assessment.resultSource !== 'prefilter'
         && item.assessment.output.relevance !== 'not_investment_related')
       const scoped = scope === 'all' ? filtered : investment
-      const items = scoped.slice(pageNumber * size, (pageNumber + 1) * size)
+      // Like posts/PostRepository: the posts are built newest first, each at its own time, so the oldest first is the
+      // same posts reversed (published_at ASC, id ASC), after the filters and before the page is cut.
+      const ordered = order === 'oldest' ? [...scoped].reverse() : scoped
+      const items = ordered.slice(pageNumber * size, (pageNumber + 1) * size)
       return json(route, {
         items, page: pageNumber, size, total: scoped.length, scope, order,
         scopeCounts: { investment: investment.length, all: filtered.length },

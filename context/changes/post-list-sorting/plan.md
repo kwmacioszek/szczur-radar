@@ -520,20 +520,20 @@ Dokumenty fundamentu mówią, co S-54 dał, a co jest odłożone. Agent sprawdza
 
 #### Automated
 
-- [x] 1.1 Backend przechodzi w całości, w tym `PostRepositoryIT`, `PostsApiIT`, `PostRepositoryQueriesTest`, `PrEnvScenariosIT`, `ContractRoutesIT`, `ContractVariantsTest` i `SpaRulesTest`: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 1.2 Testy mutacyjne rdzenia przechodzą bez nowych wpisów w `AcceptedMutants`: `cd szczur-radar-api && ./mvnw -B -Pmutation test`
-- [x] 1.3 Testy jednostkowe SPA przechodzą, w tym `rules.test.ts`, `shapes.test.ts`, `responseTypes.test.ts` i `mockApi.test.ts`: `cd szczur-radar-web && npm test`
-- [x] 1.4 Typy i build SPA przechodzą: `cd szczur-radar-web && npm run build`
-- [x] 1.5 Testy „od najstarszych” są czerwone na swoim złamaniu: tekst „od najstarszych” z `DESC` w jednej kolumnie, a osobno z `DESC` w końcowym `ORDER BY` (`evidence/breaks.md`)
-- [x] 1.6 Sonda kosztu jest zielona z bramką 450 ms i ma trasy „od najstarszych”: `cd szczur-radar-api && ./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450`; raport w `evidence/read-cost-order.md`
+- [x] 1.1 Backend przechodzi w całości, w tym `PostRepositoryIT`, `PostsApiIT`, `PostRepositoryQueriesTest`, `PrEnvScenariosIT`, `ContractRoutesIT`, `ContractVariantsTest` i `SpaRulesTest`: `cd szczur-radar-api && ./mvnw -B verify` — 39cdbde9
+- [x] 1.2 Testy mutacyjne rdzenia przechodzą bez nowych wpisów w `AcceptedMutants`: `cd szczur-radar-api && ./mvnw -B -Pmutation test` — 39cdbde9
+- [x] 1.3 Testy jednostkowe SPA przechodzą, w tym `rules.test.ts`, `shapes.test.ts`, `responseTypes.test.ts` i `mockApi.test.ts`: `cd szczur-radar-web && npm test` — 39cdbde9
+- [x] 1.4 Typy i build SPA przechodzą: `cd szczur-radar-web && npm run build` — 39cdbde9
+- [x] 1.5 Testy „od najstarszych” są czerwone na swoim złamaniu: tekst „od najstarszych” z `DESC` w jednej kolumnie, a osobno z `DESC` w końcowym `ORDER BY` (`evidence/breaks.md`) — 39cdbde9
+- [x] 1.6 Sonda kosztu jest zielona z bramką 450 ms i ma trasy „od najstarszych”: `cd szczur-radar-api && ./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450`; raport w `evidence/read-cost-order.md` — 39cdbde9
 
 ### Phase 2: Model SPA i atrapa
 
 #### Automated
 
-- [ ] 2.1 Testy jednostkowe SPA przechodzą, w tym `feedFilter.test.ts`, `FeedView.test.ts` i `mockApi.test.ts`: `cd szczur-radar-web && npm test`
-- [ ] 2.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [ ] 2.3 Istniejące E2E przechodzą bez zmian: `cd szczur-radar-web && npm run e2e`
+- [x] 2.1 Testy jednostkowe SPA przechodzą, w tym `feedFilter.test.ts`, `FeedView.test.ts` i `mockApi.test.ts`: `cd szczur-radar-web && npm test`
+- [x] 2.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
+- [x] 2.3 Istniejące E2E przechodzą bez zmian: `cd szczur-radar-web && npm run e2e`
 
 ### Phase 3: Panel, znacznik i ekran
 

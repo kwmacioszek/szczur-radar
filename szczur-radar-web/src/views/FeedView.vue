@@ -68,8 +68,9 @@ let latestLoad = 0
 /** The page in the address (`?page=`, from 0), so a refresh keeps it. */
 const page = computed(() => pageFromQuery(route.query))
 /**
- * The filter in the address (`?search=&q=&kind=&direction=&from=&to=`); unknown values, more words of the search than
- * the API takes and a reversed range are dropped.
+ * The filter in the address (`?search=&q=&kind=&direction=&from=&to=&order=`); unknown values, more words of the search
+ * than the API takes and a reversed range are dropped. Its order is part of it, so another order is another list: it
+ * loads from the first page, and a step of the panel never crosses into a list in another order (`sameList`).
  */
 const filter = computed(() => filterFromQuery(route.query))
 /** The scope in the address (`?scope=all`); no key is the default, the investment posts. */

@@ -338,3 +338,53 @@ describe('words of the search in the address (FR-036)', () => {
     })
   })
 })
+
+describe('order of the list in the address (S-54)', () => {
+  it('reads only oldest as another order: newest, an empty and an unknown one are no key', () => {
+    expect(filterFromQuery({ order: 'oldest' })).toEqual({ order: 'oldest' })
+    expect(filterFromQuery({ order: 'oldest', q: 'cdr' })).toEqual({ q: 'cdr', order: 'oldest' })
+    for (const order of ['newest', '', 'zzz', 'OLDEST', 'Oldest', null]) {
+      expect(filterFromQuery({ order }), String(order)).toEqual({})
+    }
+    expect(filterFromQuery({ order: ['oldest', 'newest'] })).toEqual({ order: 'oldest' })
+  })
+
+  it('writes order=oldest, and nothing for the default order', () => {
+    expect(filterToQuery({ order: 'oldest' })).toEqual({ order: 'oldest' })
+    expect(filterToQuery({ q: 'cdr', order: 'oldest' })).toEqual({ q: 'cdr', order: 'oldest' })
+    expect(filterToQuery({ q: 'cdr' })).toEqual({ q: 'cdr' })
+    const filter = { search: 'orlen', q: 'cdr', from: '2026-10-11', order: 'oldest' } as const
+    expect(filterFromQuery(filterToQuery(filter))).toEqual(filter)
+  })
+
+  it('narrows nothing: a list only in another order is no filter, for its empty state, its count and its error', () => {
+    expect(isFilterActive({ order: 'oldest' })).toBe(false)
+    expect(isFilterActive({ q: 'cdr', order: 'oldest' })).toBe(true)
+  })
+
+  it('is the last marker, but no key of "Filtry: N"', () => {
+    expect(activeFilterKeys({ order: 'oldest' })).toEqual(['order'])
+    expect(activeFilterKeys({ order: 'oldest', to: '2026-10-12', search: 'orlen', q: 'cdr' })).toEqual([
+      'search',
+      'q',
+      'date',
+      'order',
+    ])
+    expect(panelFilterKeys({ order: 'oldest' })).toEqual([])
+    expect(panelFilterKeys({ order: 'oldest', q: 'cdr', kind: 'asset' })).toEqual(['q', 'kind'])
+  })
+
+  it('tells lists apart by their order', () => {
+    expect(sameFilter({ order: 'oldest' }, {})).toBe(false)
+    expect(sameFilter({}, { order: 'oldest' })).toBe(false)
+    expect(sameFilter({ q: 'cdr', order: 'oldest' }, { q: 'cdr' })).toBe(false)
+    expect(sameFilter({ q: 'cdr', order: 'oldest' }, { order: 'oldest', q: 'cdr' })).toBe(true)
+  })
+
+  it('gives the default order back when its key goes, and keeps it when another key goes', () => {
+    expect(withoutFilterKey({ q: 'cdr', order: 'oldest' }, 'order')).toEqual({ q: 'cdr' })
+    expect(withoutFilterKey({ order: 'oldest' }, 'order')).toEqual({})
+    expect(withoutFilterKey({ q: 'cdr', order: 'oldest' }, 'q')).toEqual({ order: 'oldest' })
+    expect(withoutFilterKey({ from: '2026-10-11', order: 'oldest' }, 'date')).toEqual({ order: 'oldest' })
+  })
+})

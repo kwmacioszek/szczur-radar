@@ -23,6 +23,7 @@ const NAMES: Record<Exclude<FilterKey, 'date'>, string> = {
   q: 'Cel',
   kind: 'Rodzaj',
   direction: 'Stanowisko',
+  order: 'Kolejność',
 }
 
 function text(filter: PostFilter, key: FilterKey): string {
@@ -37,6 +38,8 @@ function text(filter: PostFilter, key: FilterKey): string {
       return `${NAMES.direction}: ${label('direction', filter.direction ?? '')}`
     case 'date':
       return publicationRangeLabel(filter.from, filter.to)
+    case 'order':
+      return `${NAMES.order}: ${label('postOrder', filter.order ?? '')}`
   }
 }
 

@@ -1210,6 +1210,83 @@ describe('FeedView', () => {
       })
     })
 
+    describe('order of the list (S-54)', () => {
+      it('loads the list again from the first page when the order changes in the address, as a new filter', async () => {
+        vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 120))
+        const { wrapper, router } = await mountFeed('/posts?q=orlen')
+
+        await router.push('/posts?q=orlen&order=oldest')
+        await flushPromises()
+        expect(fetchPosts).toHaveBeenCalledTimes(2)
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'orlen', order: 'oldest' }, 'investment')
+
+        // From a later page to the first one in the default order: a new list (a skeleton), not a page change.
+        await router.push('/posts?q=orlen&order=oldest&page=2')
+        await flushPromises()
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts).mockReturnValueOnce(next.promise)
+        vi.mocked(window.scrollTo).mockClear()
+        await router.push('/posts?q=orlen')
+        await flushPromises()
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'orlen' }, 'investment')
+        expect(wrapper.find('.posts').attributes('aria-busy')).toBe('true')
+        expect(wrapper.find('ol > li').exists()).toBe(false)
+        next.resolve(answer([post('1')], 120))
+        await flushPromises()
+        expect(window.scrollTo).not.toHaveBeenCalled()
+      })
+
+      it('drops an unknown order from the address instead of sending it', async () => {
+        vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 120))
+        await mountFeed('/posts?order=zzz')
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+      })
+
+      it('is no filter for the result line and the empty states', async () => {
+        vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1')], 120))
+        const listed = await mountFeed('/posts?order=oldest')
+        expect(listed.wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
+        listed.wrapper.unmount()
+
+        vi.mocked(fetchPosts).mockResolvedValueOnce(scoped([], { investment: 0, all: 0 }))
+        const empty = await mountFeed('/posts?order=oldest')
+        expect(empty.wrapper.find('.posts .state h2').text()).toBe('Brak ocenionych postów')
+      })
+
+      it('steps across the page’s edge in the same order, counting the place from the oldest post', async () => {
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts)
+          .mockResolvedValueOnce({ ...answer([post('1'), post('2')], 120), order: 'oldest' })
+          .mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountFeed('/posts/2?order=oldest', document.body)
+        const panel = wrapper.find('.panel-stub')
+        expect(panel.attributes('data-position')).toBe('2 z 120, true, true')
+
+        wrapper.findComponent({ name: 'PostPanel' }).vm.$emit('step', 'next')
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/posts/2?order=oldest&page=1')
+        expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { order: 'oldest' }, 'investment')
+
+        next.resolve({ ...answer([post('51'), post('52')], 120, 1), order: 'oldest' })
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/posts/51?order=oldest&page=1')
+        expect(wrapper.find('.panel-stub').attributes('data-position')).toBe('51 z 120, true, true')
+        expect(fetchPosts).toHaveBeenCalledTimes(2)
+      })
+
+      it('gives the panel no place while the list in another order loads', async () => {
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountFeed('/posts/2')
+        expect(wrapper.find('.panel-stub').attributes('data-position')).toBe('2 z 120, true, true')
+
+        await router.push('/posts/2?order=oldest')
+        await flushPromises()
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { order: 'oldest' }, 'investment')
+        expect(wrapper.find('.panel-stub').attributes('data-position')).toBe('')
+      })
+    })
+
     it('does not reload when the address changes outside the page and the filter', async () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 120))
       const { router } = await mountFeed('/posts?q=xtb')
