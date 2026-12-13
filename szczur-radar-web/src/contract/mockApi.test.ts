@@ -64,6 +64,8 @@ const contract: Record<string, unknown> = Object.fromEntries(
 const NOT_COVERED: Record<string, string> = {
   'targets-page-day.json': 'the catalogue of one day (S-59): the mock answers `day` from phase 3 of daily-overview',
   'target-card-day.json': 'the card of one day (S-59): the mock answers `day` from phase 3 of daily-overview',
+  'overview.json': 'the overview of one day (S-59): the mock answers /api/overview from phase 3 of daily-overview',
+  'overview-empty.json': 'the overview of one day (S-59): the mock answers /api/overview from phase 3 of daily-overview',
 }
 
 const RUN_ENUMS: Record<string, ValueSet> = {

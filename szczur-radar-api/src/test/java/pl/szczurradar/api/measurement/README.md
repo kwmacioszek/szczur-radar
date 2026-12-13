@@ -224,7 +224,11 @@ stream into `TargetTally.card` — the most frequent name in 30 days, the rare o
 `TargetCatalog.hedgedAt`). Since S-59 (`daily-overview`) the catalogue and the card of the most frequent name are also
 measured for one day (`day`, `from` = `to`: "Katalog, jeden dzień", "Karta celu, jeden dzień, częsty cel"), the table
 of the day's overview and a card over it: yesterday, the overview's default day — every day of the probe has 480
-posts, and yesterday is among the newest days changed after `VACUUM ANALYZE`. The report (markdown: the Postgres
+posts, and yesterday is among the newest days changed after `VACUUM ANALYZE`. The day's overview of the same day
+("Przegląd dnia", `GET /api/overview`) is `TargetCatalog.day` without HTTP and JSON, in one `REPEATABLE READ`
+transaction and in its order: one pass of `TARGET_STANCES` into `TargetTally.day`, `PERIOD_COUNTS` and
+`SOURCE_COUNTS`, then `CARD_POSTS` and `LATEST_WITH_STATUS` once for the posts of its three cards, and `LATEST_BEFORE`
+only for a day without posts (never yesterday of the probe). The report (markdown: the Postgres
 version, the CPU limit, the rows, the window's shape, then the median and the maximum of each route in both modes,
 next to its worse median before the reads changed and after they changed to the facts — `read-cost-after.md` of
 target-projection, "—" for the card's routes, measured first in S-58, and for the routes of one day, first in

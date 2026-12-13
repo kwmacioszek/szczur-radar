@@ -145,7 +145,9 @@ import pl.szczurradar.api.user.SystemAccount;
  *       {@code TargetCatalog.page} without HTTP and JSON: the targets streamed into a {@link TargetTally}, its first
  *       page and the counts of the period; one of a card is {@code TargetCatalog.card} without HTTP and JSON: the same
  *       stream into {@link TargetTally#card}, then the shown posts and their latest {@code ok} assessments by their
- *       ids. Each route runs on a connection with
+ *       ids; the day's overview (S-59) is {@code TargetCatalog.day} without HTTP and JSON: one pass into
+ *       {@link TargetTally#day}, the counts of the day and of its sources, then the posts of its cards and their latest
+ *       {@code ok} assessments. Each route runs on a connection with
  *       {@code plan_cache_mode = force_custom_plan} and on one with {@code force_generic_plan} (the plan the pool's
  *       connections reach), {@value #WARM_UP} warm-up runs and {@value #RUNS} measured ones in each; the time is the
  *       client's, from sending the first statement to reading the last row. A route knows whether it is the unindexed
@@ -292,6 +294,9 @@ class ReadCostProbe {
 	/** The route of a target's card of the most frequent name (rank 1) in one day (S-59). */
 	private static final String DAY_CARD = "Karta celu, jeden dzień, częsty cel";
 
+	/** The route of the day's overview (S-59, {@code GET /api/overview}) of {@link #DAY}. */
+	private static final String DAY_OVERVIEW = "Przegląd dnia";
+
 	/**
 	 * The day of the routes of one day: yesterday, the overview's default day, among the newest days changed after
 	 * {@code VACUUM ANALYZE} (the worst state of the visibility map); every day has as many posts.
@@ -323,7 +328,8 @@ class ReadCostProbe {
 			Map.entry("Katalog, 30 dni", OptionalDouble.of(278.0)), Map.entry("Katalog, 7 dni", OptionalDouble.of(57.2)),
 			Map.entry("Katalog, 30 dni, szerokie `q`, kolejność po nazwie", OptionalDouble.of(197.2)),
 			Map.entry(FREQUENT_CARD, OptionalDouble.empty()), Map.entry(RARE_CARD, OptionalDouble.empty()),
-			Map.entry(DAY_CATALOGUE, OptionalDouble.empty()), Map.entry(DAY_CARD, OptionalDouble.empty()));
+			Map.entry(DAY_CATALOGUE, OptionalDouble.empty()), Map.entry(DAY_CARD, OptionalDouble.empty()),
+			Map.entry(DAY_OVERVIEW, OptionalDouble.empty()));
 
 	/**
 	 * The worse median of each route after the reads changed to the facts (target-projection, commit
@@ -446,6 +452,7 @@ class ReadCostProbe {
 		// The routes of one day (S-59): the table of the day's overview and a card over it.
 		routes.add(catalogue(DAY_CATALOGUE, DAY, DAY, null, TargetOrder.POSTS));
 		routes.add(card(DAY_CARD, DAY, DAY, AnchorText.normalize(frequent)));
+		routes.add(overview(DAY_OVERVIEW, DAY));
 		// The searches of the feed (S-56, FR-036): the routes of the report "before" do not have them.
 		routes.add(search(quoted(RARE_SEARCH) + ", rzadkie słowo", searching(RARE_SEARCH), PostScope.INVESTMENT, 0));
 		routes.add(search(quoted(NO_HIT_SEARCH) + ", bez trafień", searching(NO_HIT_SEARCH), PostScope.INVESTMENT, 0));
@@ -716,29 +723,110 @@ class ReadCostProbe {
 				return new Card(rows[0], 0, 0, 0);
 			}
 			List<TargetTally.PostTargets> newest = found.get().newest();
-			List<Object> ids = newest.stream().map(TargetTally.PostTargets::postId).collect(Collectors.toList());
-			rows(db, Bound.of(PostRepository.CARD_POSTS, Map.of("ids", ids)));
-			Map<UUID, AssessmentOutputV2> outputs = new HashMap<>();
-			try (PreparedStatement statement = Bound
-				.of(AssessmentRepository.LATEST_WITH_STATUS,
-						Map.of("postIds", ids, "status", AssessmentResult.Status.OK.value()))
-				.prepare(db); ResultSet result = statement.executeQuery()) {
-				int columns = result.getMetaData().getColumnCount();
-				while (result.next()) {
-					for (int column = 1; column <= columns; column++) {
-						result.getObject(column);
-					}
-					outputs.put(result.getObject("post_id", UUID.class),
-							ContractJson.MAPPER.readValue(result.getString("output"), AssessmentOutputV2.class));
-				}
-			}
-			long hedged = newest.stream()
-				.flatMap(post -> TargetTally.stances(post.targets(), TargetCatalog.hedgedAt(outputs.get(post.postId())))
-					.stream())
-				.filter(TargetTally.StanceFact::hedged)
-				.count();
+			long hedged = hedged(db, newest);
 			db.commit();
 			return new Card(rows[0], found.get().row().posts(), newest.size(), hedged);
+		}
+		finally {
+			db.setAutoCommit(true);
+			db.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+		}
+	}
+
+	/**
+	 * The reads of the statements of {@code newest}, as {@code TargetCatalog} sends them: the shown posts
+	 * ({@link PostRepository#CARD_POSTS}) and their latest {@code ok} assessments
+	 * ({@link AssessmentRepository#LATEST_WITH_STATUS}, every column read, as Hibernate reads the entity), each once
+	 * for all their ids, none for no ids; the hedged stances they show ({@link TargetCatalog#hedgedAt}).
+	 */
+	private static long hedged(Connection db, List<TargetTally.PostTargets> newest) throws SQLException {
+		List<Object> ids = newest.stream().map(TargetTally.PostTargets::postId).distinct().collect(Collectors.toList());
+		if (ids.isEmpty()) {
+			return 0;
+		}
+		rows(db, Bound.of(PostRepository.CARD_POSTS, Map.of("ids", ids)));
+		Map<UUID, AssessmentOutputV2> outputs = new HashMap<>();
+		try (PreparedStatement statement = Bound
+			.of(AssessmentRepository.LATEST_WITH_STATUS,
+					Map.of("postIds", ids, "status", AssessmentResult.Status.OK.value()))
+			.prepare(db); ResultSet result = statement.executeQuery()) {
+			int columns = result.getMetaData().getColumnCount();
+			while (result.next()) {
+				for (int column = 1; column <= columns; column++) {
+					result.getObject(column);
+				}
+				outputs.put(result.getObject("post_id", UUID.class),
+						ContractJson.MAPPER.readValue(result.getString("output"), AssessmentOutputV2.class));
+			}
+		}
+		return newest.stream()
+			.flatMap(post -> TargetTally.stances(post.targets(), TargetCatalog.hedgedAt(outputs.get(post.postId())))
+				.stream())
+			.filter(TargetTally.StanceFact::hedged)
+			.count();
+	}
+
+	/** A route of the day's overview: {@code TargetCatalog.day} of {@code day}, the investment scope. */
+	private static Route overview(String name, LocalDate day) {
+		return new Route(name, db -> {
+			Overview found = overview(db, day);
+			return found.rows() + " wierszy celów, " + found.totals().targets() + " celów, "
+					+ found.totals().stances() + " stanowisk, " + found.cards() + " kart, " + found.statements()
+					+ " wypowiedzi, " + found.hedged() + " ostrożnych stanowisk; Inwestycyjne "
+					+ found.counts().investment() + ", Wszystkie " + found.counts().all() + ", " + found.sources()
+					+ " źródeł; wcześniejszy dzień " + (found.earlierDay() == null ? "—" : found.earlierDay());
+		});
+	}
+
+	/**
+	 * What one request of the day's overview found: the rows streamed, the day's totals, the cards with their
+	 * statements and hedged stances, the counts of the scopes, the sources with posts and the earlier day.
+	 */
+	private record Overview(long rows, TargetTally.Totals totals, int cards, int statements, long hedged,
+			ScopeCounts counts, int sources, LocalDate earlierDay) {
+	}
+
+	/**
+	 * {@code TargetCatalog.day} without Spring: one transaction in {@code REPEATABLE READ} sending its statements in
+	 * its order — the targets streamed (the repository's fetch size) into {@link TargetTally#day}, the counts of the
+	 * day ({@link PostRepository#PERIOD_COUNTS}) and of its sources ({@link PostRepository#SOURCE_COUNTS}), the cards'
+	 * posts and their latest {@code ok} assessments once for every card ({@link #hedged}), and only for a day
+	 * without a post of either scope its earlier day ({@link PostRepository#LATEST_BEFORE}).
+	 */
+	private static Overview overview(Connection db, LocalDate day) throws SQLException {
+		Instant from = startOf(day);
+		Instant until = startOf(day.plusDays(1));
+		db.setAutoCommit(false);
+		db.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+		try {
+			long[] rows = { 0 };
+			TargetTally.Day tally;
+			try (PreparedStatement statement = targetStances(from, until).prepare(db)) {
+				statement.setFetchSize(PostRepository.TARGET_STANCES_FETCH_SIZE);
+				try (ResultSet result = statement.executeQuery()) {
+					tally = TargetTally.day(stances(result).peek(any -> rows[0]++), TargetCatalog.TOP_TARGETS,
+							TargetCatalog.TOP_STATEMENTS);
+				}
+			}
+			ScopeCounts counts = counts(db, periodCounts(from, until));
+			int sources = rows(db, Bound.of(PostRepository.SOURCE_COUNTS, periodValues(from, until)));
+			List<TargetTally.PostTargets> shown = tally.top().stream().flatMap(card -> card.newest().stream()).toList();
+			long hedged = hedged(db, shown);
+			LocalDate earlierDay = null;
+			if (counts.all() == 0) {
+				Map<String, Object> values = new LinkedHashMap<>();
+				values.put("stage", PostStage.ASSESSED.value());
+				values.put("before", from);
+				try (PreparedStatement statement = Bound.of(PostRepository.LATEST_BEFORE, values).prepare(db);
+						ResultSet result = statement.executeQuery()) {
+					if (result.next()) {
+						earlierDay = LocalDate.ofInstant(result.getObject(1, OffsetDateTime.class).toInstant(), ZONE);
+					}
+				}
+			}
+			db.commit();
+			return new Overview(rows[0], tally.totals(), tally.top().size(), shown.size(), hedged, counts, sources,
+					earlierDay);
 		}
 		finally {
 			db.setAutoCommit(true);

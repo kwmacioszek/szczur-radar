@@ -9,6 +9,7 @@ import type { ActivationLookup } from '../api/activation'
 import type { User } from '../api/auth'
 import type { Freshness } from '../api/freshness'
 import type { NotificationList } from '../api/notifications'
+import type { DayOverview } from '../api/overview'
 import type { MissingDays, Run, SourceState } from '../api/pipeline'
 import type { FailedPost, Page, PostItem, PostPage, RestoreResult } from '../api/posts'
 import type { QualityWindow } from '../api/quality'
@@ -1226,6 +1227,121 @@ export const sampleTargetCardDay: TargetCard = {
   ],
 }
 
+/**
+ * The overview of one day (S-59), 16 October in the investment scope: XTB in a Wykop entry and a Reddit post, both
+ * bullish; CDR bearish in the entry; Orlen in the Reddit post bullish hedged and bearish, so one other stance shown as
+ * two. A post found not investment related and a prefiltered one count only in all. The day has posts, so no earlier
+ * day.
+ */
+export const sampleOverview: DayOverview = {
+  day: '2026-10-16',
+  scope: 'investment',
+  scopeCounts: { investment: 2, all: 4 },
+  sources: [
+    { source: 'wykop', posts: 1 },
+    { source: 'reddit', posts: 1 },
+  ],
+  targets: 3,
+  stances: 4,
+  bullish: 2,
+  bearish: 1,
+  other: 1,
+  top: [
+    {
+      key: 'xtb',
+      name: 'XTB',
+      kind: 'company',
+      posts: 2,
+      bullish: 2,
+      bearish: 0,
+      other: 0,
+      statements: [
+        {
+          postId: '<uuid>',
+          source: 'wykop',
+          channel: 'gielda',
+          itemType: 'post',
+          publishedAt: '<instant>',
+          title: null,
+          author: 'uzytkownik1',
+          stances: [{ direction: 'bullish', hedged: false }],
+        },
+        {
+          postId: '<uuid>',
+          source: 'reddit',
+          channel: 'stocks',
+          itemType: 'post',
+          publishedAt: '<instant>',
+          title: 'Orlen po wynikach',
+          author: 'uzytkownik1',
+          stances: [{ direction: 'bullish', hedged: false }],
+        },
+      ],
+    },
+    {
+      key: 'cdr',
+      name: 'CDR',
+      kind: 'company',
+      posts: 1,
+      bullish: 0,
+      bearish: 1,
+      other: 0,
+      statements: [
+        {
+          postId: '<uuid>',
+          source: 'wykop',
+          channel: 'gielda',
+          itemType: 'post',
+          publishedAt: '<instant>',
+          title: null,
+          author: 'uzytkownik1',
+          stances: [{ direction: 'bearish', hedged: false }],
+        },
+      ],
+    },
+    {
+      key: 'orlen',
+      name: 'Orlen',
+      kind: 'company',
+      posts: 1,
+      bullish: 0,
+      bearish: 0,
+      other: 1,
+      statements: [
+        {
+          postId: '<uuid>',
+          source: 'reddit',
+          channel: 'stocks',
+          itemType: 'post',
+          publishedAt: '<instant>',
+          title: 'Orlen po wynikach',
+          author: 'uzytkownik1',
+          stances: [
+            { direction: 'bullish', hedged: true },
+            { direction: 'bearish', hedged: false },
+          ],
+        },
+      ],
+    },
+  ],
+  earlierDay: null,
+}
+
+/** The overview of a day without posts (S-59), 18 October: zeros, and the latest earlier day with a post. */
+export const sampleOverviewEmpty: DayOverview = {
+  day: '2026-10-18',
+  scope: 'investment',
+  scopeCounts: { investment: 0, all: 0 },
+  sources: [],
+  targets: 0,
+  stances: 0,
+  bullish: 0,
+  bearish: 0,
+  other: 0,
+  top: [],
+  earlierDay: '2026-10-16',
+}
+
 /** Every contract file (its name next to this one) with its sample; shapes.test.ts requires one for each file. */
 export const SAMPLES: Record<string, unknown> = {
   'run.json': sampleRun,
@@ -1251,4 +1367,6 @@ export const SAMPLES: Record<string, unknown> = {
   'target-card-empty.json': sampleTargetCardEmpty,
   'targets-page-day.json': sampleTargetsPageDay,
   'target-card-day.json': sampleTargetCardDay,
+  'overview.json': sampleOverview,
+  'overview-empty.json': sampleOverviewEmpty,
 }

@@ -1,10 +1,8 @@
 package pl.szczurradar.api.posts.api;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -18,14 +16,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import pl.szczurradar.api.agents.assessor.contract.Direction;
-import pl.szczurradar.api.agents.assessor.contract.ItemType;
 import pl.szczurradar.api.agents.assessor.contract.TargetKind;
 import pl.szczurradar.api.config.ApiError;
 import pl.szczurradar.api.config.ErrorCode;
 import pl.szczurradar.api.config.PageLimits;
 import pl.szczurradar.api.pipeline.PipelineRunService;
-import pl.szczurradar.api.posts.CardPost;
 import pl.szczurradar.api.posts.PostFilter;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.ScopeCounts;
@@ -36,7 +31,6 @@ import pl.szczurradar.api.posts.TargetOrder;
 import pl.szczurradar.api.posts.TargetPeriod;
 import pl.szczurradar.api.posts.TargetRow;
 import pl.szczurradar.api.posts.TargetTally;
-import pl.szczurradar.api.sources.Source;
 import pl.szczurradar.api.text.AnchorText;
 
 /**
@@ -228,31 +222,6 @@ class TargetController {
 	record TargetCard(String key, String name, @Nullable TargetKind kind, @Nullable TargetPeriod period,
 			LocalDate from, LocalDate to, PostScope scope, ScopeCounts scopeCounts, long posts, long bullish,
 			long bearish, long other, List<TargetStatement> statements) {
-	}
-
-	/**
-	 * A post naming the card's target, as the card shows it.
-	 *
-	 * @param channel the source's channel in the source's own spelling, without a prefix
-	 * @param title {@code null} for a post without one (a Wykop entry)
-	 * @param author {@code null} when the source gave none
-	 * @param stances the author's different stances on the target, in the order of the assessment's targets
-	 */
-	record TargetStatement(UUID postId, Source source, String channel, ItemType itemType, Instant publishedAt,
-			@Nullable String title, @Nullable String author, List<StatementStance> stances) {
-
-		static TargetStatement of(TargetCatalogCard.Statement statement) {
-			CardPost post = statement.post();
-			return new TargetStatement(post.id(), post.source(), post.channel(), post.itemType(), post.publishedAt(),
-					post.title(), post.author(),
-					statement.stances().stream().map(stance -> new StatementStance(stance.direction(), stance.hedged()))
-						.toList());
-		}
-
-	}
-
-	/** An author's stance on the card's target: the direction, and whether it is hedged ("(ostrożnie)"). */
-	record StatementStance(Direction direction, boolean hedged) {
 	}
 
 	/**

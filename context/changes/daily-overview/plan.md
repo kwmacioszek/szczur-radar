@@ -631,21 +631,21 @@ Wdrożenie zmienia też ekran startowy. Zakładki na `/?q=…` prowadzą odtąd 
 
 #### Automated
 
-- [x] 1.1 Testy API i kontraktu: `TargetsApiIT`, `TargetCardApiIT`, `PostsApiIT`, `ContractRoutesIT`, `ContractVariantsTest`, `SpaRulesTest`, `AuthorizationCompletenessIT`
-- [x] 1.2 Pełna bramka API: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 1.3 Kształty SPA: `cd szczur-radar-web && npm test -- src/contract && npm run build`
-- [x] 1.4 Celowe złamanie: `from = day.minusDays(1)` w trasie dnia czerwieni `TargetsApiIT`; cofnięte
+- [x] 1.1 Testy API i kontraktu: `TargetsApiIT`, `TargetCardApiIT`, `PostsApiIT`, `ContractRoutesIT`, `ContractVariantsTest`, `SpaRulesTest`, `AuthorizationCompletenessIT` — eb41638e
+- [x] 1.2 Pełna bramka API: `cd szczur-radar-api && ./mvnw -B verify` — eb41638e
+- [x] 1.3 Kształty SPA: `cd szczur-radar-web && npm test -- src/contract && npm run build` — eb41638e
+- [x] 1.4 Celowe złamanie: `from = day.minusDays(1)` w trasie dnia czerwieni `TargetsApiIT`; cofnięte — eb41638e
 
 ### Phase 2: Trasa przeglądu dnia (API)
 
 #### Automated
 
-- [ ] 2.1 Testy API: `OverviewApiIT`, `TargetsApiIT`, `TargetCardApiIT`, `TargetTallyTest`, `ContractRoutesIT`, `ContractVariantsTest`, `AuthorizationCompletenessIT`
-- [ ] 2.2 Pełna bramka: `cd szczur-radar-api && ./mvnw -B verify`
-- [ ] 2.3 Mutacje: `cd szczur-radar-api && ./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally`
-- [ ] 2.4 Kształty SPA: `cd szczur-radar-web && npm test -- src/contract && npm run build`
-- [ ] 2.5 Koszt: `ReadCostProbe` z progiem 450 ms zielony dla trzech tras dnia, raport w `evidence/read-cost-overview.md` (z migracją indeksu i drugim pomiarem, jeśli pierwszy był czerwony)
-- [ ] 2.6 Celowe złamanie: kolejność kart po nazwie zamiast po postach czerwieni `TargetTallyTest` i `OverviewApiIT`; cofnięte
+- [x] 2.1 Testy API: `OverviewApiIT`, `TargetsApiIT`, `TargetCardApiIT`, `TargetTallyTest`, `ContractRoutesIT`, `ContractVariantsTest`, `AuthorizationCompletenessIT`
+- [x] 2.2 Pełna bramka: `cd szczur-radar-api && ./mvnw -B verify`
+- [x] 2.3 Mutacje: `cd szczur-radar-api && ./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally`
+- [x] 2.4 Kształty SPA: `cd szczur-radar-web && npm test -- src/contract && npm run build`
+- [x] 2.5 Koszt: `ReadCostProbe` z progiem 450 ms zielony dla trzech tras dnia, raport w `evidence/read-cost-overview.md` (z migracją indeksu i drugim pomiarem, jeśli pierwszy był czerwony)
+- [x] 2.6 Celowe złamanie: kolejność kart po nazwie zamiast po postach czerwieni `TargetTallyTest` i `OverviewApiIT`; cofnięte
 
 ### Phase 3: Dane i komponenty przeglądu (SPA)
 
