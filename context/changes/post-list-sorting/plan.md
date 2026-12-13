@@ -555,7 +555,7 @@ Dokumenty fundamentu mówią, co S-54 dał, a co jest odłożone. Agent sprawdza
 - [x] 4.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker` — 13df5ff4
 - [x] 4.3 `roadmap.svg` jest aktualne: `python3 tools/render_roadmap_svg.py && git diff --exit-code docs/visuals/roadmap.svg` po commicie wygenerowanego pliku — 13df5ff4
 - [x] 4.4 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke`: `gh pr checks` — 13df5ff4
-- [x] 4.5 W PR env porządek działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`)
+- [x] 4.5 W PR env porządek działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`) — f6357d70
 
 #### Manual
 
