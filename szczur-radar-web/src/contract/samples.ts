@@ -1165,6 +1165,67 @@ export const sampleTargetCardEmpty: TargetCard = {
   statements: [],
 }
 
+/**
+ * A page of the catalogue of one day (S-59), 15 October in the investment scope: XTB bullish and mixed, CDR bearish;
+ * no period, the day both first and last; a post outside the investment scope counted only in all.
+ */
+export const sampleTargetsPageDay: TargetPage = {
+  items: [
+    { key: 'xtb', name: 'XTB', kind: 'company', posts: 2, bullish: 1, bearish: 0, other: 1 },
+    { key: 'cdr', name: 'CDR', kind: 'company', posts: 1, bullish: 0, bearish: 1, other: 0 },
+  ],
+  page: 0,
+  size: 50,
+  total: 2,
+  period: null,
+  from: '2026-10-15',
+  to: '2026-10-15',
+  order: 'posts',
+  scope: 'investment',
+  scopeCounts: { investment: 2, all: 3 },
+}
+
+/**
+ * The card of Orlen for one day (S-59), 16 October in the investment scope: a Reddit post bullish hedged and a Wykop
+ * entry bearish; no period, the day both first and last.
+ */
+export const sampleTargetCardDay: TargetCard = {
+  key: 'orlen',
+  name: 'Orlen',
+  kind: 'company',
+  period: null,
+  from: '2026-10-16',
+  to: '2026-10-16',
+  scope: 'investment',
+  scopeCounts: { investment: 2, all: 2 },
+  posts: 2,
+  bullish: 1,
+  bearish: 1,
+  other: 0,
+  statements: [
+    {
+      postId: '<uuid>',
+      source: 'reddit',
+      channel: 'stocks',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: 'Orlen po wynikach',
+      author: 'uzytkownik1',
+      stances: [{ direction: 'bullish', hedged: true }],
+    },
+    {
+      postId: '<uuid>',
+      source: 'wykop',
+      channel: 'gielda',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: null,
+      author: 'uzytkownik1',
+      stances: [{ direction: 'bearish', hedged: false }],
+    },
+  ],
+}
+
 /** Every contract file (its name next to this one) with its sample; shapes.test.ts requires one for each file. */
 export const SAMPLES: Record<string, unknown> = {
   'run.json': sampleRun,
@@ -1188,4 +1249,6 @@ export const SAMPLES: Record<string, unknown> = {
   'targets-page.json': sampleTargetsPage,
   'target-card.json': sampleTargetCard,
   'target-card-empty.json': sampleTargetCardEmpty,
+  'targets-page-day.json': sampleTargetsPageDay,
+  'target-card-day.json': sampleTargetCardDay,
 }

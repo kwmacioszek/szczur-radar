@@ -221,10 +221,14 @@ generic plan), 3 warm-up runs and 10 measured ones each. A feed route is its pag
 counts); a card route is `TargetCatalog.card` without HTTP and JSON, in one `REPEATABLE READ` transaction (the same
 stream into `TargetTally.card` — the most frequent name in 30 days, the rare one in 7 —, then `CARD_POSTS` and
 `LATEST_WITH_STATUS` for the 20 newest posts, the assessments' output read for "(ostrożnie)" by
-`TargetCatalog.hedgedAt`). The report (markdown: the Postgres version, the CPU limit, the rows, the window's shape,
-then the median and the maximum of each route in both modes, next to its worse median before the reads changed and
-after they changed to the facts — `read-cost-after.md` of target-projection, "—" for the card's routes, measured
-first in S-58) goes to the standard
+`TargetCatalog.hedgedAt`). Since S-59 (`daily-overview`) the catalogue and the card of the most frequent name are also
+measured for one day (`day`, `from` = `to`: "Katalog, jeden dzień", "Karta celu, jeden dzień, częsty cel"), the table
+of the day's overview and a card over it: yesterday, the overview's default day — every day of the probe has 480
+posts, and yesterday is among the newest days changed after `VACUUM ANALYZE`. The report (markdown: the Postgres
+version, the CPU limit, the rows, the window's shape, then the median and the maximum of each route in both modes,
+next to its worse median before the reads changed and after they changed to the facts — `read-cost-after.md` of
+target-projection, "—" for the card's routes, measured first in S-58, and for the routes of one day, first in
+S-59) goes to the standard
 output and, with `-Dcost.out=<path>`, to that file; `-Dcost.threshold=<ms>` fails the run for every route whose worse
 median is above it, and names them. The threshold has no default: it is the measure (about 1 s of server time a route
 on production) divided by the factor production/probe, which the report before the change measured on the two

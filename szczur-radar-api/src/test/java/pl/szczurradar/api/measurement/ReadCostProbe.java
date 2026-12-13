@@ -107,10 +107,11 @@ import pl.szczurradar.api.user.SystemAccount;
 
 /**
  * The cost of the reads of the feed ({@code GET /api/posts}), the catalogue of targets ({@code GET /api/targets}) and
- * a target's card ({@code GET /api/targets/card}, S-58) on data shaped as production's at about 200 000 posts (target-projection, plan phase 1 §1), and the gate of the
- * measure (phase 3): {@code -Dcost.threshold=<ms>} fails every route whose worse median is above it. The threshold is
- * the measure — about 1 s of server time a route on production — divided by the factor production/probe measured
- * before the reads changed ({@code context/changes/target-projection/evidence/read-cost-before.md}: 2.21, so 450 ms
+ * a target's card ({@code GET /api/targets/card}, S-58; both also of one {@code day}, S-59) on data shaped as
+ * production's at about 200 000 posts (target-projection, plan phase 1 §1), and the gate of the measure (phase 3):
+ * {@code -Dcost.threshold=<ms>} fails every route whose worse median is above it. The threshold is the measure —
+ * about 1 s of server time a route on production — divided by the factor production/probe measured before the reads
+ * changed ({@code context/changes/target-projection/evidence/read-cost-before.md}: 2.21, so 450 ms
  * by the owner's decision of 2026-12-09); the probe has no default. Since S-56 (post-content-search, plan phase 2) the
  * texts of the posts are real ones and the feed's search routes are measured too; the routes of a search that has no
  * word the trigram index can find ({@code ai}, {@code na}, {@code s&p}) are reported but outside the gate (the
@@ -283,6 +284,21 @@ class ReadCostProbe {
 	private static final String RARE_CARD = "Karta celu, 7 dni, rzadki cel";
 
 	/**
+	 * The route of the catalogue of one day (S-59, the table of the day's overview). Every day of the probe has
+	 * {@value #POSTS_PER_DAY} posts, so the day is {@link #DAY}.
+	 */
+	private static final String DAY_CATALOGUE = "Katalog, jeden dzień";
+
+	/** The route of a target's card of the most frequent name (rank 1) in one day (S-59). */
+	private static final String DAY_CARD = "Karta celu, jeden dzień, częsty cel";
+
+	/**
+	 * The day of the routes of one day: yesterday, the overview's default day, among the newest days changed after
+	 * {@code VACUUM ANALYZE} (the worst state of the visibility map); every day has as many posts.
+	 */
+	private static final LocalDate DAY = YESTERDAY;
+
+	/**
 	 * The migration whose backfill writes the facts of the assessments ({@code posts.investment},
 	 * {@code post_targets}).
 	 */
@@ -292,7 +308,7 @@ class ReadCostProbe {
 	 * The worse median of each route before the reads changed (the feed and the catalogue on the latest {@code ok}
 	 * assessment's JSON, commit {@code 1d5a48e}), copied from the report "before",
 	 * {@code context/changes/target-projection/evidence/read-cost-before.md} (2026-12-09); the routes keep their names,
-	 * and a route measured only later (a target's card, S-58) has none.
+	 * and a route measured only later (a target's card, S-58; the routes of one day, S-59) has none.
 	 */
 	private static final Map<String, OptionalDouble> BEFORE_MS = Map.ofEntries(
 			Map.entry("Lista, Inwestycyjne, bez filtra", OptionalDouble.of(892.5)),
@@ -306,7 +322,8 @@ class ReadCostProbe {
 			Map.entry("Lista, daleka strona z rzadkim `q` (strona 40)", OptionalDouble.of(1710.8)),
 			Map.entry("Katalog, 30 dni", OptionalDouble.of(278.0)), Map.entry("Katalog, 7 dni", OptionalDouble.of(57.2)),
 			Map.entry("Katalog, 30 dni, szerokie `q`, kolejność po nazwie", OptionalDouble.of(197.2)),
-			Map.entry(FREQUENT_CARD, OptionalDouble.empty()), Map.entry(RARE_CARD, OptionalDouble.empty()));
+			Map.entry(FREQUENT_CARD, OptionalDouble.empty()), Map.entry(RARE_CARD, OptionalDouble.empty()),
+			Map.entry(DAY_CATALOGUE, OptionalDouble.empty()), Map.entry(DAY_CARD, OptionalDouble.empty()));
 
 	/**
 	 * The worse median of each route after the reads changed to the facts (target-projection, commit
@@ -417,12 +434,18 @@ class ReadCostProbe {
 				FAR_PAGE));
 		routes.add(feed("Lista, daleka strona z rzadkim `q` (strona " + FAR_FILTERED_PAGE + ")", rareQ,
 				PostScope.INVESTMENT, FAR_FILTERED_PAGE));
-		routes.add(catalogue("Katalog, 30 dni", TargetPeriod.LAST_30_DAYS, null, TargetOrder.POSTS));
-		routes.add(catalogue("Katalog, 7 dni", TargetPeriod.LAST_7_DAYS, null, TargetOrder.POSTS));
-		routes.add(catalogue("Katalog, 30 dni, szerokie `q`, kolejność po nazwie", TargetPeriod.LAST_30_DAYS, WIDE_Q,
-				TargetOrder.NAME));
-		routes.add(card(FREQUENT_CARD, TargetPeriod.LAST_30_DAYS, AnchorText.normalize(frequent)));
-		routes.add(card(RARE_CARD, TargetPeriod.LAST_7_DAYS, AnchorText.normalize(rare)));
+		routes.add(catalogue("Katalog, 30 dni", TargetPeriod.LAST_30_DAYS.from(YESTERDAY), YESTERDAY, null,
+				TargetOrder.POSTS));
+		routes.add(catalogue("Katalog, 7 dni", TargetPeriod.LAST_7_DAYS.from(YESTERDAY), YESTERDAY, null,
+				TargetOrder.POSTS));
+		routes.add(catalogue("Katalog, 30 dni, szerokie `q`, kolejność po nazwie",
+				TargetPeriod.LAST_30_DAYS.from(YESTERDAY), YESTERDAY, WIDE_Q, TargetOrder.NAME));
+		routes.add(card(FREQUENT_CARD, TargetPeriod.LAST_30_DAYS.from(YESTERDAY), YESTERDAY,
+				AnchorText.normalize(frequent)));
+		routes.add(card(RARE_CARD, TargetPeriod.LAST_7_DAYS.from(YESTERDAY), YESTERDAY, AnchorText.normalize(rare)));
+		// The routes of one day (S-59): the table of the day's overview and a card over it.
+		routes.add(catalogue(DAY_CATALOGUE, DAY, DAY, null, TargetOrder.POSTS));
+		routes.add(card(DAY_CARD, DAY, DAY, AnchorText.normalize(frequent)));
 		// The searches of the feed (S-56, FR-036): the routes of the report "before" do not have them.
 		routes.add(search(quoted(RARE_SEARCH) + ", rzadkie słowo", searching(RARE_SEARCH), PostScope.INVESTMENT, 0));
 		routes.add(search(quoted(NO_HIT_SEARCH) + ", bez trafień", searching(NO_HIT_SEARCH), PostScope.INVESTMENT, 0));
@@ -585,10 +608,13 @@ class ReadCostProbe {
 		});
 	}
 
-	/** A route of the catalogue: {@code TargetCatalog.page} of {@code period} in the investment scope, page 0. */
-	private static Route catalogue(String name, TargetPeriod period, String q, TargetOrder order) {
+	/**
+	 * A route of the catalogue: {@code TargetCatalog.page} of the Warsaw days {@code [from, to]} in the investment scope,
+	 * page 0.
+	 */
+	private static Route catalogue(String name, LocalDate from, LocalDate to, String q, TargetOrder order) {
 		return new Route(name, db -> {
-			Catalogue found = catalogue(db, period, q, order);
+			Catalogue found = catalogue(db, from, to, q, order);
 			return found.rows() + " wierszy celów, " + found.keys() + " celów, " + found.page() + " na stronie;"
 					+ " Inwestycyjne " + found.counts().investment() + ", Wszystkie " + found.counts().all();
 		});
@@ -600,13 +626,13 @@ class ReadCostProbe {
 
 	/**
 	 * {@code TargetCatalog.page} without Spring: one transaction, the targets streamed (the repository's fetch size)
-	 * into a {@link TargetTally}, its page, and the counts of the period — or, with a name's condition, the posts
-	 * with a matching target in both scopes.
+	 * into a {@link TargetTally}, its page, and the counts of the Warsaw days {@code [first, last]} — or, with a
+	 * name's condition, the posts with a matching target in both scopes.
 	 */
-	private static Catalogue catalogue(Connection db, TargetPeriod period, String q, TargetOrder order)
+	private static Catalogue catalogue(Connection db, LocalDate first, LocalDate last, String q, TargetOrder order)
 			throws SQLException {
-		Instant from = startOf(period.from(YESTERDAY));
-		Instant until = startOf(YESTERDAY.plusDays(1));
+		Instant from = startOf(first);
+		Instant until = startOf(last.plusDays(1));
 		db.setAutoCommit(false);
 		try {
 			TargetTally tally = new TargetTally();
@@ -646,11 +672,12 @@ class ReadCostProbe {
 	}
 
 	/**
-	 * A route of a target's card: {@code TargetCatalog.card} of {@code key} in {@code period}, the investment scope.
+	 * A route of a target's card: {@code TargetCatalog.card} of {@code key} in the Warsaw days {@code [from, to]}, the
+	 * investment scope.
 	 */
-	private static Route card(String name, TargetPeriod period, String key) {
+	private static Route card(String name, LocalDate from, LocalDate to, String key) {
 		return new Route(name, db -> {
-			Card found = card(db, period, key);
+			Card found = card(db, from, to, key);
 			return found.rows() + " wierszy celów, " + found.posts() + " postów celu, " + found.statements()
 					+ " wypowiedzi, " + found.hedged() + " ostrożnych stanowisk";
 		});
@@ -669,9 +696,9 @@ class ReadCostProbe {
 	 * and their latest {@code ok} assessments ({@link AssessmentRepository#LATEST_WITH_STATUS}, every column read, as
 	 * Hibernate reads the entity), whose outputs say which stances are hedged ({@link TargetCatalog#hedgedAt}).
 	 */
-	private static Card card(Connection db, TargetPeriod period, String key) throws SQLException {
-		Instant from = startOf(period.from(YESTERDAY));
-		Instant until = startOf(YESTERDAY.plusDays(1));
+	private static Card card(Connection db, LocalDate first, LocalDate last, String key) throws SQLException {
+		Instant from = startOf(first);
+		Instant until = startOf(last.plusDays(1));
 		db.setAutoCommit(false);
 		db.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
 		try {
@@ -1430,7 +1457,7 @@ class ReadCostProbe {
 	}
 
 	private static Window window(Connection db, TargetPeriod period) throws SQLException {
-		Catalogue found = catalogue(db, period, null, TargetOrder.POSTS);
+		Catalogue found = catalogue(db, period.from(YESTERDAY), YESTERDAY, null, TargetOrder.POSTS);
 		return new Window(found.counts(), found.rows(), found.keys());
 	}
 

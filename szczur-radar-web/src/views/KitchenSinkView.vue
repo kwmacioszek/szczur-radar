@@ -774,7 +774,10 @@ function statementOf(
 }
 
 /** A target's card of the last 7 days, as the API answers it (/api/targets/card). */
-function targetCard(overrides: Partial<TargetCard>): TargetCard {
+/** A card of a period, as the card over the catalogue shows it (a card of one day has none, S-59). */
+type PeriodTargetCard = TargetCard & { period: TargetPeriod }
+
+function targetCard(overrides: Partial<PeriodTargetCard>): PeriodTargetCard {
   return {
     key: 'orlen',
     name: 'Orlen',
@@ -794,7 +797,7 @@ function targetCard(overrides: Partial<TargetCard>): TargetCard {
 }
 
 /** The card of a target in the frame of its panel, with the bar's variants (TargetPanel puts them in a dialog). */
-const targetPanelSamples: { id: string; title: string; card: TargetCard; position: PanelPosition | null }[] = [
+const targetPanelSamples: { id: string; title: string; card: PeriodTargetCard; position: PanelPosition | null }[] = [
   {
     id: 'statements',
     title: 'Wypowiedzi od najnowszych, jedna ostrożna; pasek: środek katalogu',

@@ -103,9 +103,10 @@ final class ContractRegistry {
 				new Shape("assessment-quality-few-attempts.json", QUALITY),
 				new Shape("assessment-quality-language-unavailable.json", QUALITY),
 				new Shape("assessment-quality-channel-unavailable.json", QUALITY)));
-		shapes.put("GET /api/targets", List.of(new Shape("targets-page.json", TARGET_PAGE)));
+		shapes.put("GET /api/targets", List.of(new Shape("targets-page.json", TARGET_PAGE),
+				new Shape("targets-page-day.json", TARGET_PAGE)));
 		shapes.put("GET /api/targets/card", List.of(new Shape("target-card.json", TARGET_CARD),
-				new Shape("target-card-empty.json", TARGET_CARD)));
+				new Shape("target-card-empty.json", TARGET_CARD), new Shape("target-card-day.json", TARGET_CARD)));
 		return Map.copyOf(shapes);
 	}
 

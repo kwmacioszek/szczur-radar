@@ -82,7 +82,7 @@ function postOf(statement: TargetStatement) {
         <span class="statements-meta">od najnowszych</span>
       </div>
       <EmptyState v-if="card.statements.length === 0" icon="i-inbox" title="Brak wypowiedzi o tym celu w tym okresie">
-        Żaden oceniony post z {{ PERIOD_SINCE[card.period] }} nie wskazuje tego celu.
+        Żaden oceniony post z {{ card.period ? PERIOD_SINCE[card.period] : 'tego dnia' }} nie wskazuje tego celu.
       </EmptyState>
       <template v-else>
         <ul class="said">

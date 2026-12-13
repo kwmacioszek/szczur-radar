@@ -58,7 +58,8 @@ import pl.szczurradar.api.user.UserRepository;
  * 2026 in Warsaw (CEST, UTC+2), so yesterday is 19 October, {@code 7d} 13–19 October and {@code 30d} 20 September
  * – 19 October. The period's edges are Warsaw midnights, only the latest {@code ok} assessment of an assessed post
  * counts, the scope changes the counts and not the rows, and the name, the orders, the pages and the refusals are
- * the route's. The exact answer is compared with the shared contract file. Each test rolls back; the session rule
+ * the route's. One {@code day} instead of a period (S-59) is one Warsaw day, also when the clock changes. The exact
+ * answers are compared with the shared contract files. Each test rolls back; the session rule
  * of every route is {@code AuthorizationCompletenessIT}'s.
  */
 @SpringBootTest(properties = MigrateCommand.ENABLE_FLYWAY)
@@ -129,6 +130,90 @@ class TargetsApiIT {
 
 		assertThat(result).hasStatusOk();
 		ContractFiles.assertMatches(body(result), "targets-page.json");
+	}
+
+	/**
+	 * One day (S-59): XTB in two posts of 15 October (bullish, and mixed), CDR in one bearish; a post found not
+	 * investment related counts only in the scope {@code all}; the posts of the days around it are not counted. The
+	 * answer has no period, and its first and last day are the day.
+	 */
+	@Test
+	void theCatalogueOfADayMatchesTheSharedContract() {
+		assessed("2026-10-15T08:00:00Z", target("t1", TargetKind.COMPANY, "XTB", Direction.BULLISH,
+				Assertiveness.UNHEDGED), target("t2", TargetKind.COMPANY, "CDR", Direction.BEARISH, Assertiveness.UNHEDGED));
+		assessed("2026-10-15T12:00:00Z", target("t1", TargetKind.COMPANY, "XTB", Direction.MIXED, null));
+		notInvestment("2026-10-15T09:00:00Z");
+		named("2026-10-14T08:00:00Z", "XTB");
+		named("2026-10-16T08:00:00Z", "CDR");
+
+		MvcTestResult result = mvc.get().uri(TARGETS + "?day=2026-10-15").with(asUser()).exchange();
+
+		assertThat(result).hasStatusOk();
+		ContractFiles.assertMatches(body(result), "targets-page-day.json");
+	}
+
+	/**
+	 * A day is one Warsaw day, midnight to midnight: 23:30 of the day before and 00:30 of the next one are out, 00:30
+	 * and 23:30 of the day in — on an ordinary day, on the 23 hours of 29 March 2026 (CET to CEST) and on the 25 hours
+	 * of 25 October 2026 (CEST to CET), a day to come that the route takes like any other. Yesterday as a day is the
+	 * period {@code yesterday} but for the period's name, and a day without posts gives zeros.
+	 */
+	@Test
+	void aDayIsOneWarsawDayAlsoWhenTheClockChanges() {
+		named("2026-10-14T21:30:00Z", "przed");
+		named("2026-10-14T22:30:00Z", "poczatek");
+		named("2026-10-15T21:30:00Z", "koniec");
+		named("2026-10-15T22:30:00Z", "po");
+		named("2026-03-28T22:30:00Z", "marzec-przed");
+		named("2026-03-28T23:30:00Z", "marzec-poczatek");
+		named("2026-03-29T21:30:00Z", "marzec-koniec");
+		named("2026-03-29T22:30:00Z", "marzec-po");
+		named("2026-10-24T21:30:00Z", "pazdziernik-przed");
+		named("2026-10-24T22:30:00Z", "pazdziernik-poczatek");
+		named("2026-10-25T22:30:00Z", "pazdziernik-koniec");
+		named("2026-10-25T23:30:00Z", "pazdziernik-po");
+		named("2026-10-19T08:00:00Z", "wczoraj");
+
+		JsonNode ordinary = get("day=2026-10-15");
+		JsonNode spring = get("day=2026-03-29");
+		JsonNode autumn = get("day=2026-10-25");
+
+		assertThat(keys(ordinary)).containsExactlyInAnyOrder("poczatek", "koniec");
+		assertThat(keys(spring)).containsExactlyInAnyOrder("marzec-poczatek", "marzec-koniec");
+		assertThat(keys(autumn)).containsExactlyInAnyOrder("pazdziernik-poczatek", "pazdziernik-koniec");
+		assertThat(List.of(ordinary, spring, autumn)).extracting(page -> page.get("period").isNull() + ":"
+				+ page.get("from").asString() + ".." + page.get("to").asString() + ":" + page.at("/scopeCounts/all").asInt())
+			.containsExactly("true:2026-10-15..2026-10-15:2", "true:2026-03-29..2026-03-29:2",
+					"true:2026-10-25..2026-10-25:2");
+		JsonNode yesterday = get("period=yesterday");
+		JsonNode day = get("day=2026-10-19");
+		for (String field : List.of("items", "total", "from", "to", "scopeCounts")) {
+			assertThat(day.get(field)).as(field).isEqualTo(yesterday.get(field));
+		}
+		JsonNode empty = get("day=2026-11-30&scope=all");
+		assertThat(empty.get("items")).isEmpty();
+		assertThat(empty.get("total").asInt()).isZero();
+		assertThat(empty.get("scopeCounts")).isEqualTo(counts(0, 0));
+	}
+
+	/** A day's catalogue takes the period's name, scope, order and pages. */
+	@Test
+	void aDayTakesTheNameTheScopeTheOrderAndThePages() {
+		assessed("2026-10-15T08:00:00Z", target("t1", "Orlen", Direction.BULLISH, Assertiveness.UNHEDGED),
+				target("t2", "PKN Orlen", Direction.BEARISH, Assertiveness.UNHEDGED));
+		assessed("2026-10-15T09:00:00Z", target("t1", "Orlen", Direction.BEARISH, Assertiveness.UNHEDGED),
+				target("t2", "Dino", Direction.BULLISH, Assertiveness.UNHEDGED));
+		notInvestment("2026-10-15T10:00:00Z");
+		named("2026-10-16T08:00:00Z", "Orlen");
+
+		assertThat(rows(get("day=2026-10-15"))).containsExactly("orlen:Orlen:company:2:1:1:0",
+				"dino:Dino:company:1:1:0:0", "pkn orlen:PKN Orlen:company:1:0:1:0");
+		assertThat(names(get("day=2026-10-15&order=name&size=2&page=1"))).containsExactly("PKN Orlen");
+		JsonNode named = get("day=2026-10-15&q=orlen&scope=all");
+		assertThat(names(named)).containsExactly("Orlen", "PKN Orlen");
+		assertThat(named.get("scope").asString()).isEqualTo("all");
+		assertThat(named.get("scopeCounts")).isEqualTo(counts(2, 2));
+		assertThat(get("day=2026-10-15").get("scopeCounts")).isEqualTo(counts(2, 3));
 	}
 
 	/**
@@ -293,6 +378,24 @@ class TargetsApiIT {
 		assertThat(mvc.get().uri(UriComponentsBuilder.fromPath(TARGETS).queryParam("q", "a\u0000b").build().encode()
 			.toUri()).with(asUser())).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().isStrictlyEqualTo(INVALID_REQUEST);
 		assertThat(mvc.get().uri(TARGETS + "?q=" + "x".repeat(100)).with(asUser())).hasStatusOk();
+	}
+
+	/**
+	 * A day is exactly {@code yyyy-MM-dd} with a year 1–9999, as the feed's {@code from} and {@code to}, and never
+	 * together with a period; the widest days the rule allows reach the database without an error.
+	 */
+	@Test
+	void badDaysAndADayWithAPeriodAreAnInvalidRequest() {
+		for (String query : List.of("day=2026-13-01", "day=15.10.2026", "day=%2B10000-01-01", "day=0000-12-31",
+				"day=2026-10-15Z", "day=2026-10-15%2B02:00", "day=2026-2-01", "day=2026-02-29", "day=yesterday",
+				"day=2026-10-15&period=7d", "period=yesterday&day=2026-10-19")) {
+			assertThat(mvc.get().uri(URI.create(TARGETS + "?" + query)).with(asUser())).as(query)
+				.hasStatus(HttpStatus.BAD_REQUEST)
+				.bodyJson()
+				.isStrictlyEqualTo(INVALID_REQUEST);
+		}
+		assertThat(get("day=0001-01-01").get("from").asString()).isEqualTo("0001-01-01");
+		assertThat(get("day=9999-12-31").get("to").asString()).isEqualTo("9999-12-31");
 	}
 
 	@Test

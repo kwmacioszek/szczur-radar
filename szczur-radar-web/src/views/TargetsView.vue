@@ -63,8 +63,11 @@ const PERIOD_OPTIONS: readonly GroupOption<TargetPeriod>[] = TARGET_PERIODS.map(
 /** The catalogue in the address; unknown values are the defaults. */
 const query = computed(() => targetsFromQuery(route.query))
 
+/** The catalogue always asks for a period, so its answer always names one (`null` only for a day, S-59). */
+type PeriodPage = TargetPage & { period: TargetPeriod }
+
 /** The page on screen: what was asked for, with its answer. */
-const shown = ref<{ query: TargetsQuery; result: TargetPage } | null>(null)
+const shown = ref<{ query: TargetsQuery; result: PeriodPage } | null>(null)
 
 /**
  * How a load replaces what is on screen:
@@ -251,7 +254,7 @@ async function load(target: TargetsQuery, kind: LoadKind, after: After): Promise
   try {
     const result = await fetchTargets(target.period, target.scope, target.q ?? '', target.order, target.page)
     if (id !== latestLoad) return
-    shown.value = { query: target, result }
+    shown.value = { query: target, result: { ...result, period: result.period ?? target.period } }
     failed.value = false
     loading.value = null
     // The card's new rows first, so the target the step comes to is one of them.
