@@ -109,7 +109,7 @@
  * Reddit's, channel stocks). POST /api/admin/posts/restore {postIds} answers like posts/api/DeadPostController.java: each named post that is
  * still dead becomes stored with no attempts and leaves the list, {restored: N}; 1–100 post UUIDs or 400 invalid_request.
  * A restored post stays restored until the mock is installed again; MODE 'loading' and 'error' apply first.
- * /api/posts answers like posts/api/PostController.java: page, size, total, scope and scopeCounts; a page past the end
+ * /api/posts answers like posts/api/PostController.java: page, size, total, scope, order and scopeCounts; a page past the end
  * (e.g. /posts?page=9) is 200 with items [] and the real counts. The scope (FR-007): no scope (or an empty one) is
  * 'investment', which leaves out the 27 posts the prefilter decided (n % 6 === 4) and the 10 the model found not
  * investment related (n % 16 === 7: "Dzień dobry, kawa i wykresy na dziś…", no targets or claims); 'all' is every
@@ -1004,6 +1004,8 @@ async (page, modes = {}) => {
       const direction = url.searchParams.get('direction') || null
       // Like the API: no scope (or an empty one) is the default.
       const scope = url.searchParams.get('scope') || 'investment'
+      // Like the API: no order (or an empty one) is the default; the answer echoes it.
+      const order = url.searchParams.get('order') || 'newest'
       // Like the API: an empty day is no bound; a day is yyyy-MM-dd of a year 0001–9999, and from comes before to.
       const from = url.searchParams.get('from') || null
       const to = url.searchParams.get('to') || null
@@ -1038,7 +1040,7 @@ async (page, modes = {}) => {
       const scoped = scope === 'all' ? filtered : investment
       const items = scoped.slice(pageNumber * size, (pageNumber + 1) * size)
       return json(route, {
-        items, page: pageNumber, size, total: scoped.length, scope,
+        items, page: pageNumber, size, total: scoped.length, scope, order,
         scopeCounts: { investment: investment.length, all: filtered.length },
       })
     }

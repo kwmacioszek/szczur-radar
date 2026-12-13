@@ -94,12 +94,14 @@ function post(id: string, overrides: Partial<PostItem> = {}): PostItem {
 
 /** A response of `total` posts with the given items, in the default scope with `total` in both scopes. */
 function answer(items: PostItem[], total: number, page = 0): PostPage {
-  return { items, page, size: 50, total, scope: 'investment', scopeCounts: { investment: total, all: total } }
+  return {
+    items, page, size: 50, total, scope: 'investment', order: 'newest', scopeCounts: { investment: total, all: total },
+  }
 }
 
 /** A response in `scope` whose two scopes count `counts`; `total` is the count of `scope`. */
 function scoped(items: PostItem[], counts: ScopeCounts, scope: PostScope = 'investment', page = 0): PostPage {
-  return { items, page, size: 50, total: counts[scope], scope, scopeCounts: counts }
+  return { items, page, size: 50, total: counts[scope], scope, order: 'newest', scopeCounts: counts }
 }
 
 function never<T>(): Promise<T> {

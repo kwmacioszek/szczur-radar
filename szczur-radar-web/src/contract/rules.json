@@ -41,6 +41,7 @@
     "notificationKind": ["run_attention"],
     "postStage": ["stored", "assessing", "assessed", "failed", "dead"],
     "postScope": ["investment", "all"],
+    "postOrder": ["newest", "oldest"],
     "targetPeriod": ["yesterday", "7d", "30d"],
     "targetOrder": ["posts", "name"],
     "resultSource": ["model", "prefilter"],

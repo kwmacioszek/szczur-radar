@@ -194,15 +194,28 @@ export interface PostFilter {
  */
 export type PostScope = 'investment' | 'all'
 
+/**
+ * The order of the feed (FR-008) — szczur-radar-api posts/PostOrder: `newest` (the default) the newest first, `oldest`
+ * the oldest first, equal times by the id in the same direction; the counts are the same in both.
+ */
+export type PostOrder = 'newest' | 'oldest'
+
+/** The orders of the feed, in the API's order; the default first. */
+export const POST_ORDERS = ['newest', 'oldest'] as const satisfies readonly PostOrder[]
+
 /** How many posts each scope has after the same filter — szczur-radar-api posts/ScopeCounts. */
 export interface ScopeCounts {
   investment: number
   all: number
 }
 
-/** A page of the feed: `total` counts the posts of `scope`, `scopeCounts` those of both scopes. */
+/**
+ * A page of the feed: `total` counts the posts of `scope`, `scopeCounts` those of both scopes; `order` is the order
+ * applied (an older API, during a deploy, answers without it, so the SPA never draws from it).
+ */
 export interface PostPage extends Page<PostItem> {
   scope: PostScope
+  order: PostOrder
   scopeCounts: ScopeCounts
 }
 
