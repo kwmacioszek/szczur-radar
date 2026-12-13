@@ -3,7 +3,7 @@ project: "Szczur Radar"
 version: 6
 status: draft # draft | active | locked
 created: 2026-09-27
-updated: 2026-12-12
+updated: 2026-12-13
 prd_version: 4
 main_goal: quality
 top_blocker: capacity # 19 pozycji, jeden recenzent i osoba mergująca; fundament UI dotyka wspólnych plików (tokeny, komponenty, router), więc pierwsze fale są sekwencyjne; darmowe runnery GitHuba muszą zmieścić testy w przeglądarce i zrzuty
@@ -128,7 +128,7 @@ Na Wykopie (#gielda) i Reddicie codziennie pojawiają się setki postów o inwes
 | S-51 | stream-and-inspector          | użytkownik przegląda zwartą listę postów i czyta ocenę wybranego posta w panelu wysuwanym z prawej | S-48          | FR-006, FR-007, FR-009, FR-010, FR-011a | done |
 | S-52 | investment-posts-by-default   | użytkownik widzi domyślnie tylko posty inwestycyjne, a przełącznik „Inwestycyjne N / Wszystkie M” pokazuje resztę | S-51          | FR-007 (doprecyzowanie v4) | done |
 | S-53 | reader-quote-highlighting     | użytkownik widzi w panelu posta podświetlone fragmenty, na których oparto ocenę, i przechodzi do poprzedniego i następnego posta | S-51          | FR-009 (doprecyzowanie v4) | done |
-| S-54 | post-list-sorting             | użytkownik ustawia kolejność listy postów w panelu filtrów (data, źródło, pola oceny) | S-51          | FR-008, FR-011b | proposed |
+| S-54 | post-list-sorting             | użytkownik ustawia kolejność listy postów w panelu filtrów: od najnowszych albo od najstarszych (źródło i pola oceny w `## Parked`) | S-51          | FR-008, FR-011b | in-progress |
 | S-55 | publication-date-filter       | użytkownik zawęża listę do dnia albo zakresu dat publikacji polami „Od” i „Do” w panelu filtrów | S-51          | FR-035 | done |
 | S-56 | post-content-search           | użytkownik wyszukuje posty po słowach w tytule i treści w polu „Szukaj w postach” nad listą | S-51          | FR-036 | done |
 | S-57 | target-catalog                | użytkownik widzi katalog celów z liczbą postów i udziałem stanowisk i przechodzi do postów wybranego celu | S-52          | FR-037, FR-038, FR-011a (doprecyzowanie v4) | done        |
@@ -334,7 +334,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 
 ### S-54: Sortowanie listy
 
-- **Outcome:** użytkownik ustawia kolejność listy postów polem „Kolejność” w panelu filtrów: po dacie i źródle oraz po wybranych polach oceny; domyślnym porządkiem zostaje chronologia od najnowszych.
+- **Outcome:** użytkownik ustawia kolejność listy postów polem „Kolejność” w panelu filtrów: „od najnowszych” (domyślna, chronologia z FR-007) albo „od najstarszych”; inny porządek niż domyślny jest w adresie i w znaczniku nad listą, a stronicowanie i kroki panelu posta idą w wybranym porządku. Sortowanie po źródle i po polach oceny jest odłożone (`## Parked`).
 - **Change ID:** post-list-sorting
 - **PRD refs:** FR-008, FR-011b
 - **Prototypy:** `posts-filters` (pole „Kolejność”; prototyp pokazuje tylko „od najnowszych” i „od najstarszych”).
@@ -342,9 +342,9 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Parallel with:** S-52, S-53, S-55, S-56, S-50
 - **Blockers:** —
 - **Unknowns:**
-  - Po których polach oceny sortować (np. liczba celów, liczba tez, trafność), skoro kontrakt nie ma miary „ważności” (FR-007, Socrates)? Projekt nie rozstrzyga; pokazuje tylko kolejność po dacie. — Owner: user. Block: no.
+  - Po których polach oceny sortować (np. liczba celów, liczba tez, trafność), skoro kontrakt nie ma miary „ważności” (FR-007, Socrates)? Projekt nie rozstrzyga; pokazuje tylko kolejność po dacie. — Owner: user. Block: no. Rozstrzygnięte 2026-12-12 (decyzja właściciela po badaniu `post-list-sorting`): S-54 daje dwa porządki daty, „od najnowszych” i „od najstarszych”; sortowanie po źródle (reszta FR-008) i po polach oceny (FR-011b) jest odłożone z kosztem w `## Parked`, a PRD ma doprecyzowania przy obu wymaganiach.
 - **Risk:** jedyny nice-to-have w M-5 (wybór właściciela); sortowanie po polach JSONB oceny może wymagać innego zapytania niż dzisiejsza stała kolejność; dzieli panel filtrów z S-55 i S-56.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-55: Filtr po dacie publikacji
 
@@ -469,6 +469,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **FR-024 / FR-025 — wykres giełdowy z trendem sygnałów i powiadomienia o trendzie** — Why parked: nice-to-have, poza MVP; wymaga integracji danych giełdowych, rozpoznawania spółek i rozstrzygnięcia Open Question 4.
 - **FR-029 — automatyczne wygasanie krótkich sesji** — Why parked: nice-to-have; krótki timeout uciążliwy przy czytaniu. F-03 stosuje 30 dni bezczynności z odnawianiem ciasteczka; krótsze limity pozostają odroczone.
 - **FR-031 — eksport widocznej listy do CSV/JSON** — Why parked: nice-to-have, nie blokuje głównego przepływu. Poza M-5 decyzją właściciela z 2026-11-15; kandydat na M-6.
+- **FR-008 (źródło) i FR-011b — sortowanie po źródle i po polach oceny** — Why parked: decyzja właściciela z 2026-12-12 po badaniu S-54 (`context/changes/post-list-sorting/research.md`, po archiwizacji w `context/archive/`); S-54 dał tylko dwa porządki daty, które czytają istniejący indeks `ix_posts_stage_published` (wprost albo wstecz). Koszt odłożonych: porządek po źródle wymaga indeksu `(stage, source, published_at DESC, id DESC) INCLUDE (investment)` w nowej migracji (`V19`), a na liście z warunkiem na cel złączenia z `posts` albo kopii `source` w `post_targets` z backfillem; liczba celów i liczba tez nie są zapisane przy poście, więc każda wymaga kolumny faktu (`posts.*_count`) zapisywanej przez `PostFacts`, backfillu z zamrożoną kopią reguły i testem jak `V17BackfillIT`, wykrywania postów bez nowej kolumny i indeksu; trafność nic nie dodaje do przełącznika zakresu (S-52), a kontrakt nie ma miary „ważności”. Każdy porządek inny niż data wymaga też innego rysowania listy: płaskiej, bez nagłówków dni (dni powtarzałyby się na stronie), z nowymi wzorcami F-06. Przy dwóch źródłach porządek po źródle to dwa bloki, więc lepiej może służyć filtr po źródle (osobne wymaganie). Kandydat na M-6.
 - **FR-032 — „Ask szczur” (pytanie do LLM o wybrany sygnał)** — Why parked: nice-to-have; dodatkowy koszt LLM wbrew guardrailowi kosztów.
 - **Przetwarzanie komentarzy pod postami** — Why parked: PRD §Non-Goals (kontrakt V2 zachowuje typ `comment` i kontekst rodzica w kształcie wejścia — gotowe na przyszłość, nieużywane w MVP).
 - **Rozpoznawanie spółek, automatyczna decyzja „wartościowy sygnał”, nowość informacji, trend, zaangażowanie, raporty** — Why parked: PRD v2 §Non-Goals; kontrakt V2 §15 umieszcza je poza oceną LLM jako osobne, dalsze etapy.

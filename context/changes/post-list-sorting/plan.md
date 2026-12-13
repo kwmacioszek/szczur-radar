@@ -539,20 +539,20 @@ Dokumenty fundamentu mówią, co S-54 dał, a co jest odłożone. Agent sprawdza
 
 #### Automated
 
-- [x] 3.1 Testy jednostkowe przechodzą, w tym `FeedFilter.test.ts`, `FilterChips.test.ts`, `PagerNav.test.ts` i `styleContract.test.ts`: `cd szczur-radar-web && npm test`
-- [x] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [x] 3.3 Testy E2E przechodzą, w tym nowe przepływy porządku: `cd szczur-radar-web && npm run e2e`
-- [x] 3.4 Każdy nowy test E2E jest czerwony na swoim złamaniu: porządek spoza `sameFilter`, `fetchPosts` bez `order`, znacznik bez porządku, łagodny odczyt bez filtra wartości, stronicowanie ze słowami `'time'` przy `oldest` (`evidence/e2e-breaks.md`)
-- [x] 3.5 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker`
-- [x] 3.6 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app`
-- [x] 3.7 Przy 320 px `/posts?q=orlen&order=oldest` z otwartym panelem nie przewija się w poziomie (test E2E w bloku 320 px `e2e/feed.spec.ts`)
+- [x] 3.1 Testy jednostkowe przechodzą, w tym `FeedFilter.test.ts`, `FilterChips.test.ts`, `PagerNav.test.ts` i `styleContract.test.ts`: `cd szczur-radar-web && npm test` — 42128ac6
+- [x] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build` — 42128ac6
+- [x] 3.3 Testy E2E przechodzą, w tym nowe przepływy porządku: `cd szczur-radar-web && npm run e2e` — 42128ac6
+- [x] 3.4 Każdy nowy test E2E jest czerwony na swoim złamaniu: porządek spoza `sameFilter`, `fetchPosts` bez `order`, znacznik bez porządku, łagodny odczyt bez filtra wartości, stronicowanie ze słowami `'time'` przy `oldest` (`evidence/e2e-breaks.md`) — 42128ac6
+- [x] 3.5 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker` — 42128ac6
+- [x] 3.6 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app` — 42128ac6
+- [x] 3.7 Przy 320 px `/posts?q=orlen&order=oldest` z otwartym panelem nie przewija się w poziomie (test E2E w bloku 320 px `e2e/feed.spec.ts`) — 42128ac6
 
 ### Phase 4: Domknięcie i weryfikacja
 
 #### Automated
 
-- [ ] 4.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify`
-- [ ] 4.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker`
+- [x] 4.1 Backend przechodzi: `cd szczur-radar-api && ./mvnw -B verify`
+- [x] 4.2 Testy jednostkowe, E2E i wizualne przechodzą: `cd szczur-radar-web && npm test && npm run e2e && npm run visual:docker`
 - [ ] 4.3 `roadmap.svg` jest aktualne: `python3 tools/render_roadmap_svg.py && git diff --exit-code docs/visuals/roadmap.svg` po commicie wygenerowanego pliku
 - [ ] 4.4 CI na PR jest zielone, w tym `web-e2e` (krok wizualny), `mutation` i `web-container-smoke`: `gh pr checks`
 - [ ] 4.5 W PR env porządek działa na prawdziwym API (kontrola agenta przez `playwright-cli`, `evidence/pr-env/README.md`)

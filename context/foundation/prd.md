@@ -121,6 +121,7 @@ Administrator (operator wdrożenia) — zarządza dostępem: tworzy konta dla za
   > produktu." Rozwiązanie: obniżone do nice-to-have — przy niewielkiej, zapraszanej grupie userów (target_scale:
   > small) chronologiczny porządek wystarcza na start; dodatkowe sortowanie to wygoda, nie konieczność.
   > Doprecyzowanie (2026-11-15, PRD v4): sortowanie wchodzi do M-5 z wyboru właściciela; priorytet zostaje nice-to-have. Domyślnym porządkiem zostaje chronologia (FR-007).
+  > Doprecyzowanie (2026-12-12, S-54 `post-list-sorting`; decyzja właściciela): lista postów ma pole „Kolejność” w panelu filtrów z dwiema opcjami po dacie publikacji, „od najnowszych” (domyślna, porządek z FR-007) i „od najstarszych”. Sortowanie po źródle jest odłożone (nice-to-have): wymaga nowego indeksu, a na liście z filtrem po celu złączenia albo kopii kolumny źródła przy celach, oraz innego rysowania listy, bo przy porządku innym niż data dni powtarzają się na stronie; przy dwóch źródłach dzieli listę na dwa bloki, więc lepiej może tu służyć filtr po źródle (`context/changes/post-list-sorting/research.md`, po archiwizacji w `context/archive/`; roadmapa, `## Parked`). Priorytet zostaje nice-to-have.
 - FR-009: Użytkownik widzi widok szczegółowy posta w czytelnej, przetworzonej formie; surowy JSON jest dostępny opcjonalnie (np. pod przełącznikiem "dane dla nerdów"), nie pokazywany domyślnie. Priority: must-have
   > Socrates: Kontrargument rozważony: "surowy JSON bez formatowania to tryb debug, niekoniecznie potrzebny
   > użytkownikowi końcowemu." Rozwiązanie: przyjęte — przetworzona wersja jest domyślna, surowa dostępna
@@ -142,6 +143,7 @@ Administrator (operator wdrożenia) — zarządza dostępem: tworzy konta dla za
   > Socrates: Kontrargument rozważony: "zależy w pełni od jeszcze nieustalonego schematu klasyfikacji."
   > Rozwiązanie: przyjęte do wiadomości — FR zostaje nice-to-have, doprecyzowany po ustaleniu schematu.
   > Doprecyzowanie (2026-11-15, PRD v4): wchodzi do M-5 razem z FR-008 z wyboru właściciela; priorytet zostaje nice-to-have.
+  > Doprecyzowanie (2026-12-12, S-54 `post-list-sorting`; decyzja właściciela): w M-5 lista dostała tylko dwa porządki daty (FR-008); sortowanie po polach oceny jest odłożone (nice-to-have). Liczba celów i liczba tez nie są zapisane przy poście, więc porządek po nich wymaga nowego faktu przy poście (kolumna z backfillem i indeksem) oraz innego rysowania listy (płaska lista bez nagłówków dni); trafność nie dodaje niczego do przełącznika zakresu (FR-007), a kontrakt nie ma miary „ważności” (`context/changes/post-list-sorting/research.md`, po archiwizacji w `context/archive/`; roadmapa, `## Parked`). Priorytet zostaje nice-to-have.
 
 ### Kontrola dostępu i konta
 - FR-012: Użytkownik może zalogować się do aplikacji przy użyciu adresu e-mail i hasła. Priority: must-have
