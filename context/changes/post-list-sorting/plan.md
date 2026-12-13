@@ -531,21 +531,21 @@ Dokumenty fundamentu mówią, co S-54 dał, a co jest odłożone. Agent sprawdza
 
 #### Automated
 
-- [x] 2.1 Testy jednostkowe SPA przechodzą, w tym `feedFilter.test.ts`, `FeedView.test.ts` i `mockApi.test.ts`: `cd szczur-radar-web && npm test`
-- [x] 2.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [x] 2.3 Istniejące E2E przechodzą bez zmian: `cd szczur-radar-web && npm run e2e`
+- [x] 2.1 Testy jednostkowe SPA przechodzą, w tym `feedFilter.test.ts`, `FeedView.test.ts` i `mockApi.test.ts`: `cd szczur-radar-web && npm test` — 82c528d9
+- [x] 2.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build` — 82c528d9
+- [x] 2.3 Istniejące E2E przechodzą bez zmian: `cd szczur-radar-web && npm run e2e` — 82c528d9
 
 ### Phase 3: Panel, znacznik i ekran
 
 #### Automated
 
-- [ ] 3.1 Testy jednostkowe przechodzą, w tym `FeedFilter.test.ts`, `FilterChips.test.ts`, `PagerNav.test.ts` i `styleContract.test.ts`: `cd szczur-radar-web && npm test`
-- [ ] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
-- [ ] 3.3 Testy E2E przechodzą, w tym nowe przepływy porządku: `cd szczur-radar-web && npm run e2e`
-- [ ] 3.4 Każdy nowy test E2E jest czerwony na swoim złamaniu: porządek spoza `sameFilter`, `fetchPosts` bez `order`, znacznik bez porządku, łagodny odczyt bez filtra wartości, stronicowanie ze słowami `'time'` przy `oldest` (`evidence/e2e-breaks.md`)
-- [ ] 3.5 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker`
-- [ ] 3.6 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app`
-- [ ] 3.7 Przy 320 px `/posts?q=orlen&order=oldest` z otwartym panelem nie przewija się w poziomie (test E2E w bloku 320 px `e2e/feed.spec.ts`)
+- [x] 3.1 Testy jednostkowe przechodzą, w tym `FeedFilter.test.ts`, `FilterChips.test.ts`, `PagerNav.test.ts` i `styleContract.test.ts`: `cd szczur-radar-web && npm test`
+- [x] 3.2 Typy i build przechodzą: `cd szczur-radar-web && npm run build`
+- [x] 3.3 Testy E2E przechodzą, w tym nowe przepływy porządku: `cd szczur-radar-web && npm run e2e`
+- [x] 3.4 Każdy nowy test E2E jest czerwony na swoim złamaniu: porządek spoza `sameFilter`, `fetchPosts` bez `order`, znacznik bez porządku, łagodny odczyt bez filtra wartości, stronicowanie ze słowami `'time'` przy `oldest` (`evidence/e2e-breaks.md`)
+- [x] 3.5 Testy wizualne i axe przechodzą bez osieroconych i brakujących wzorców: `cd szczur-radar-web && npm run visual:docker`
+- [x] 3.6 `design-check app` przechodzi: `node tools/design-check/design-check.mjs app`
+- [x] 3.7 Przy 320 px `/posts?q=orlen&order=oldest` z otwartym panelem nie przewija się w poziomie (test E2E w bloku 320 px `e2e/feed.spec.ts`)
 
 ### Phase 4: Domknięcie i weryfikacja
 

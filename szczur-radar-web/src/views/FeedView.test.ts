@@ -853,13 +853,20 @@ describe('FeedView', () => {
 
     it('reads the filter from the address and fills the form', async () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 3))
-      const { wrapper } = await mountFeed('/posts?q=cdr&direction=bullish')
-      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'cdr', direction: 'bullish' }, 'investment')
+      const { wrapper } = await mountFeed('/posts?q=cdr&direction=bullish&order=oldest')
+      expect(fetchPosts).toHaveBeenLastCalledWith(
+        0,
+        50,
+        { q: 'cdr', direction: 'bullish', order: 'oldest' },
+        'investment',
+      )
       expect(field(wrapper, TARGET_FIELD).value).toBe('cdr')
       expect(field(wrapper, SEARCH_FIELD).value).toBe('')
+      // Kind, stance and the order of the list.
       expect(wrapper.findAll('form select').map((select) => (select.element as HTMLSelectElement).value)).toEqual([
         '',
         'bullish',
+        'oldest',
       ])
     })
 

@@ -449,10 +449,13 @@ watch(
               />
             </ol>
           </section>
+          <!-- The words say where each button leads in the order of the page on screen: from the oldest, the next page is
+               newer (not the order in the address while another one loads). -->
           <PagerNav
             class="list-pager"
             :page="shown.page"
             :pages="pages"
+            :labels="shown.filter.order === 'oldest' ? 'time-ascending' : 'time'"
             :busy="pagerBusy"
             @previous="goTo(shown.page - 1)"
             @next="goTo(shown.page + 1)"

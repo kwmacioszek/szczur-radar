@@ -239,13 +239,13 @@ export const VIEWS: readonly View[] = [
   },
   {
     name: 'view-posts-filters',
-    risk: 'pole wyszukiwania ze słowami i otwarty panel filtrów z zakresem dat i znacznikami nie zmienia wyglądu i nie łamie dostępności',
-    path: '/posts?search=zarzad&q=orlen&from=2026-10-11&to=2026-10-12',
+    risk: 'pole wyszukiwania ze słowami i otwarty panel filtrów z zakresem dat, kolejnością i znacznikami nie zmienia wyglądu i nie łamie dostępności',
+    path: '/posts?search=zarzad&q=orlen&from=2026-10-11&to=2026-10-12&order=oldest',
     modes: { AUTH: 'user' },
-    // The filter in the address (the words of the search, a target and a range of days, as in the design's prototype),
-    // the words in the search field, the markers over the list, and the panel opened by a click on "Filtry: 2" (the
-    // search is no key of the panel): the pointer then leaves for the window's corner, so no hover is on the screenshot
-    // (and a click gives no focus ring).
+    // The filter in the address (the words of the search, a target and a range of days, as in the design's prototype,
+    // and the order "od najstarszych", S-54), the words in the search field, the markers over the list, and the panel
+    // opened by a click on "Filtry: 2" (neither the search nor the order is counted): the pointer then leaves for the
+    // window's corner, so no hover is on the screenshot (and a click gives no focus ring).
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
@@ -255,6 +255,7 @@ export const VIEWS: readonly View[] = [
         'Szukaj: zarzad',
         'Cel: orlen',
         '11.10–12.10.2026',
+        'Kolejność: od najstarszych',
       ])
       await freshnessLoaded(page)
       await waitForFonts(page)
@@ -266,6 +267,7 @@ export const VIEWS: readonly View[] = [
       await expect(panel.getByLabel('Spółka lub temat', { exact: true })).toHaveValue('orlen')
       await expect(panel.getByLabel('Od', { exact: true })).toHaveValue('2026-10-11')
       await expect(panel.getByLabel('Do', { exact: true })).toHaveValue('2026-10-12')
+      await expect(panel.getByRole('combobox', { name: 'Kolejność', exact: true })).toHaveValue('oldest')
       await expect(panel.getByRole('button', { name: 'Filtruj', exact: true })).toBeVisible()
     },
     viewportOnly: true,
