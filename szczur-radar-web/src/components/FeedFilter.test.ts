@@ -25,9 +25,16 @@ function isOpen(wrapper: Wrapper): boolean {
 
 /** The panel's fields; the search field stands over the panel, outside it. */
 function fields(wrapper: Wrapper) {
-  const [kind, direction] = wrapper.findAll('select')
+  const [kind, direction, order] = wrapper.findAll('select')
   const [from, to] = wrapper.findAll('input[type="date"]')
-  return { text: panel(wrapper).find('input[type="search"]'), kind: kind!, direction: direction!, from: from!, to: to! }
+  return {
+    text: panel(wrapper).find('input[type="search"]'),
+    kind: kind!,
+    direction: direction!,
+    from: from!,
+    to: to!,
+    order: order!,
+  }
 }
 
 function searchField(wrapper: Wrapper) {
@@ -97,7 +104,14 @@ describe('FeedFilter', () => {
     expect(toggle(mountFilter({ search: 'zabka', q: 'orlen', from: '2026-10-11' })).text()).toBe('Filtry: 2')
   })
 
-  it('opens a panel named "Filtry" with its heading, the five labelled fields and the buttons', async () => {
+  it('never counts the order of the list in the button: it narrows nothing', () => {
+    expect(toggle(mountFilter({ order: 'oldest' })).text()).toBe('Filtry')
+    expect(toggle(mountFilter({ q: 'orlen', order: 'oldest' })).text()).toBe('Filtry: 1')
+    expect(toggle(mountFilter({ search: 'zabka', from: '2026-10-11', direction: 'bullish', order: 'oldest' })).text())
+      .toBe('Filtry: 2')
+  })
+
+  it('opens a panel named "Filtry" with its heading, the six labelled fields and the buttons', async () => {
     const wrapper = mountFilter()
     await openPanel(wrapper)
     expect(isOpen(wrapper)).toBe(true)
@@ -111,6 +125,7 @@ describe('FeedFilter', () => {
       'Stanowisko',
       'Od',
       'Do',
+      'Kolejność',
     ])
     for (const label of group.findAll('label')) {
       expect(group.find(`#${label.attributes('for')}`).exists()).toBe(true)
@@ -152,6 +167,53 @@ describe('FeedFilter', () => {
       ['not_expressed', 'bez stanowiska'],
       ['unclear', 'niejasno'],
     ])
+  })
+
+  it('offers the order of the list across the panel’s last row, the newest first by default', () => {
+    const { order } = fields(mountFilter())
+    expect(order.findAll('option').map((option) => [option.attributes('value'), option.text()])).toEqual([
+      ['newest', 'od najnowszych'],
+      ['oldest', 'od najstarszych'],
+    ])
+    expect(value(order)).toBe('newest')
+    // The last field takes the whole row, as the text field does (the prototype's `field wide`).
+    expect(order.element.closest('.form-field')?.classList.contains('wide')).toBe(true)
+  })
+
+  it('applies "od najstarszych" with the rest of the panel as the key order', async () => {
+    const wrapper = mountFilter({}, document.body)
+    await openPanel(wrapper)
+    const { text, order } = fields(wrapper)
+    await text.setValue('orlen')
+    await order.setValue('oldest')
+    await button(wrapper, 'Filtruj').trigger('click')
+    expect(wrapper.emitted('apply')).toEqual([[{ q: 'orlen', order: 'oldest' }]])
+    expect(isOpen(wrapper)).toBe(false)
+  })
+
+  it('applies "od najnowszych" as no key: the default order', async () => {
+    const wrapper = mountFilter({ q: 'orlen', order: 'oldest' })
+    await openPanel(wrapper)
+    const { order } = fields(wrapper)
+    expect(value(order)).toBe('oldest')
+    await order.setValue('newest')
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.emitted('apply')).toEqual([[{ q: 'orlen' }]])
+  })
+
+  it('sets the order to the applied one each time the panel opens, dropping a closed draft', async () => {
+    const wrapper = mountFilter({ order: 'oldest' })
+    await openPanel(wrapper)
+    const { order } = fields(wrapper)
+    expect(value(order)).toBe('oldest')
+    await order.setValue('newest')
+    await button(wrapper, 'Zamknij filtry').trigger('click')
+    await openPanel(wrapper)
+    expect(value(order)).toBe('oldest')
+
+    // Another applied filter without an order sets the field to the default.
+    await wrapper.setProps({ filter: { q: 'orlen' } })
+    expect(value(order)).toBe('newest')
   })
 
   it('applies the trimmed text and the chosen values, without empty keys, closes and focuses "Filtry"', async () => {
@@ -506,6 +568,19 @@ describe('FeedFilter', () => {
 
       expect(wrapper.emitted('apply')).toEqual([[{ search: 'zabka', kind: 'company' }]])
       expect(document.activeElement).toBe(search.element)
+    })
+
+    it('keeps the applied order with the panel closed, not the closed panel’s draft of it', async () => {
+      const wrapper = mountFilter({ order: 'oldest' }, document.body)
+      await openPanel(wrapper)
+      await fields(wrapper).order.setValue('newest')
+      await button(wrapper, 'Zamknij filtry').trigger('click')
+
+      await searchField(wrapper).setValue('zabka')
+      await button(wrapper, 'Szukaj').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('apply')).toEqual([[{ search: 'zabka', order: 'oldest' }]])
     })
 
     it('takes the words off with an empty field, the rest of the filter staying', async () => {

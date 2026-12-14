@@ -1,26 +1,36 @@
 <script setup lang="ts">
 // The feed filter: the search in the title and body (FR-036) in the large field "Szukaj w postach" with its button
-// "Szukaj", then text in a target's quote, the target's kind and the author's stance on that same target, and the range
-// of days of publication (FR-035, "Od" and "Do", each optional), under the button "Filtry" (ui-design.md, "Filtry").
+// "Szukaj", then text in a target's quote, the target's kind and the author's stance on that same target, the range
+// of days of publication (FR-035, "Od" and "Do", each optional) and the order of the list (FR-008, "Kolejność": the
+// newest or the oldest first, S-54), under the button "Filtry" (ui-design.md, "Filtry").
 // `filter` is the applied one (from the address); the button says how many of its panel's keys are set ("Filtry: 2",
-// the range counted once, the search never: it has its own field and its marker). The fields are a draft until applied;
-// they follow `filter` whenever it changes (back/forward, clearing, a marker taken off), and the panel's fields are set
-// to it again each time the panel opens (the search field is not: words typed in it stay).
+// the range counted once, the search never: it has its own field and its marker; the order never: it narrows nothing).
+// The fields are a draft until applied; they follow `filter` whenever it changes (back/forward, clearing, a marker taken
+// off), and the panel's fields are set to it again each time the panel opens (the search field is not: words typed in
+// it stay).
 // Applying is the form's submission: Enter in any field, "Szukaj" or "Filtruj". With the panel closed it applies the
 // applied filter with the field's words, not the panel's draft (a draft left by Escape may be stale, and a bad day in a
 // hidden field would block the search), and the focus stays where it is, on the field or on "Szukaj". With the panel
-// open it applies the whole draft with the words, closes the panel and gives the focus back to "Filtry". More words than
-// the API takes (MAX_SEARCH_WORDS) are an error under the field and apply nothing, with the focus on the field, until the
-// field changes. A day it cannot use is never applied either: a year past 9999, which the browser's date field takes,
-// and a date typed only in part are errors on their own field, a reversed range one on "Do"; "Filtruj" then leaves the
-// panel open with the focus on the first field in error, until a day changes or the panel closes. The form is
-// `novalidate`: the form says what is wrong, not the browser.
+// open it applies the whole draft with the words (the default order as no key), closes the panel and gives the focus
+// back to "Filtry". More words than the API takes (MAX_SEARCH_WORDS) are an error under the field and apply nothing,
+// with the focus on the field, until the field changes. A day it cannot use is never applied either: a year past 9999,
+// which the browser's date field takes, and a date typed only in part are errors on their own field, a reversed range
+// one on "Do"; "Filtruj" then leaves the panel open with the focus on the first field in error, until a day changes or
+// the panel closes. The form is `novalidate`: the form says what is wrong, not the browser.
 // A disclosure, not a dialog: the panel stands in the document right after its button, Tab goes on into it. "Filtruj"
 // and "Wyczyść filtry" close it; Escape, "Zamknij filtry" and a click outside the form close it without applying the
 // draft. The focus goes back to the button (after a click outside only when it would be left nowhere, as in
 // NotificationMenu.vue).
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
-import { DIRECTIONS, type Direction, type PostFilter, TARGET_KINDS, type TargetKind } from '../api/posts'
+import {
+  DIRECTIONS,
+  type Direction,
+  POST_ORDERS,
+  type PostFilter,
+  type PostOrder,
+  TARGET_KINDS,
+  type TargetKind,
+} from '../api/posts'
 import {
   DAY_MAX_YEAR,
   MAX_QUERY_LENGTH,
@@ -73,6 +83,8 @@ const direction = ref<Direction | ''>('')
 /** Days `yyyy-MM-dd`; '' = no bound, or a day the browser's field holds only in part (its `validity.badInput`). */
 const from = ref('')
 const to = ref('')
+/** The order of the list; no key in the filter is the default, the newest first. */
+const order = ref<PostOrder>('newest')
 
 /** The error of "Do" after "Filtruj" with a reversed range. */
 const RANGE_ERROR = '„Do” nie może być wcześniej niż „Od”.'
@@ -100,6 +112,7 @@ function resetDraft(filter: PostFilter): void {
   direction.value = filter.direction ?? ''
   from.value = filter.from ?? ''
   to.value = filter.to ?? ''
+  order.value = filter.order ?? 'newest'
 }
 
 // An error belongs to the pair it was found in: another day of either field takes both off.
@@ -172,6 +185,7 @@ async function submit(): Promise<void> {
   if (direction.value) filter.direction = direction.value
   if (isDay(from.value)) filter.from = from.value
   if (isDay(to.value)) filter.to = to.value
+  if (order.value === 'oldest') filter.order = 'oldest'
   close()
   emit('apply', filter)
 }
@@ -283,6 +297,12 @@ defineExpose({ focusToggle, dismiss })
           <FormField v-slot="{ fieldProps }" label="Do" :error="toError">
             <input ref="to-field" v-bind="fieldProps" v-model="to" type="date" />
           </FormField>
+          <!-- The order of the list, the last field across the row, as in the prototype (ui-design.md, "Filtry"). -->
+          <FormField v-slot="{ fieldProps }" class="wide" label="Kolejność">
+            <select v-bind="fieldProps" v-model="order">
+              <option v-for="value in POST_ORDERS" :key="value" :value="value">{{ label('postOrder', value) }}</option>
+            </select>
+          </FormField>
         </div>
         <div class="actions">
           <AppButton @click="clear">Wyczyść filtry</AppButton>
@@ -341,8 +361,8 @@ defineExpose({ focusToggle, dismiss })
   padding: var(--space-4);
 }
 
-/* Two columns: the text field takes the whole row, then kind and stance, then "Od" and "Do". The fields keep the global
-   look of style.css. */
+/* Two columns: the text field takes the whole row, then kind and stance, then "Od" and "Do", then the order across the
+   row. The fields keep the global look of style.css. */
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

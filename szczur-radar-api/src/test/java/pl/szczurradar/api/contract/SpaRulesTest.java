@@ -49,6 +49,7 @@ import pl.szczurradar.api.pipeline.run.SourceFetchStatus;
 import pl.szczurradar.api.pipeline.run.StepStatus;
 import pl.szczurradar.api.posts.Post;
 import pl.szczurradar.api.posts.PostFilter;
+import pl.szczurradar.api.posts.PostOrder;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.posts.QualityStatus;
@@ -122,6 +123,7 @@ class SpaRulesTest {
 		values.put("notificationKind", NotificationKind.class);
 		values.put("postStage", PostStage.class);
 		values.put("postScope", PostScope.class);
+		values.put("postOrder", PostOrder.class);
 		values.put("targetPeriod", TargetPeriod.class);
 		values.put("targetOrder", TargetOrder.class);
 		values.put("resultSource", Provenance.Source.class);

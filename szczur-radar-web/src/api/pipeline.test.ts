@@ -85,7 +85,7 @@ describe('pipeline and posts API', () => {
     await expect(fetchRun('r1')).rejects.toMatchObject({ status: 404, detail: 'not_found' })
   })
 
-  it('sends only the given conditions of the feed filter, encoded, and the scope always', async () => {
+  it('sends only the given conditions of the feed filter, encoded, the order only when not the default, and the scope always', async () => {
     const fetchMock = respond(200, { items: [], page: 0, size: 50, total: 0 })
     await fetchPosts(0, 50, { q: 'żabka', kind: 'company', direction: 'bullish' }, 'investment')
     await fetchPosts(1, 50, { direction: 'not_expressed' }, 'all')
@@ -96,6 +96,8 @@ describe('pipeline and posts API', () => {
     await fetchPosts(0, 50, { search: 'żabka orlen' })
     await fetchPosts(0, 50, { search: 'orlen', q: 'cdr', kind: 'company' }, 'all')
     await fetchPosts(0, 50, { search: '' })
+    await fetchPosts(0, 50, { order: 'oldest' })
+    await fetchPosts(2, 50, { q: 'cdr', from: '2026-10-11', order: 'oldest' }, 'all')
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
       '/api/posts?page=0&size=50&q=%C5%BCabka&kind=company&direction=bullish&scope=investment',
       '/api/posts?page=1&size=50&direction=not_expressed&scope=all',
@@ -106,6 +108,8 @@ describe('pipeline and posts API', () => {
       '/api/posts?page=0&size=50&search=%C5%BCabka+orlen&scope=investment',
       '/api/posts?page=0&size=50&search=orlen&q=cdr&kind=company&scope=all',
       '/api/posts?page=0&size=50&scope=investment',
+      '/api/posts?page=0&size=50&order=oldest&scope=investment',
+      '/api/posts?page=2&size=50&q=cdr&from=2026-10-11&order=oldest&scope=all',
     ])
   })
 

@@ -329,7 +329,8 @@ export const sampleStartedRuns: Run[] = [
 ]
 
 /**
- * A page of the feed in the scope all (GET /api/posts?page=0&size=10&scope=all), newest first: a model's assessment
+ * A page of the feed in the scope all (GET /api/posts?page=0&size=10&scope=all), in the default order, newest first
+ * (`order` `newest`): a model's assessment
  * with a modifier and a flag, a comment without a title, an author or an address, a post the model found not
  * investment related, and a Reddit link without a body that the prefilter assessed.
  */
@@ -540,6 +541,7 @@ export const samplePostsPage: PostPage = {
   size: 10,
   total: 4,
   scope: 'all',
+  order: 'newest',
   scopeCounts: {
     investment: 2,
     all: 4,

@@ -12,14 +12,15 @@ import org.springframework.web.bind.annotation.InitBinder;
 
 import pl.szczurradar.api.agents.assessor.contract.Direction;
 import pl.szczurradar.api.agents.assessor.contract.TargetKind;
+import pl.szczurradar.api.posts.PostOrder;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.TargetOrder;
 import pl.szczurradar.api.posts.TargetPeriod;
 
 /**
  * Contract enums in request parameters take their contract value ({@code macro_topic},
- * {@code bullish}, {@code all}, {@code 7d}) — the same value the SPA reads in a response ({@code assessment.output}, a feed
- * page's {@code scope}) — and nothing else: the
+ * {@code bullish}, {@code all}, {@code oldest}, {@code 7d}) — the same value the SPA reads in a response
+ * ({@code assessment.output}, a feed page's {@code scope} and {@code order}) — and nothing else: the
  * constant name ({@code BULLISH}) is unknown like any other value, which Spring answers with
  * {@code MethodArgumentTypeMismatchException} (400 {@code invalid_request}, {@link ApiExceptionHandler}).
  *
@@ -35,6 +36,7 @@ class ContractValueBinding {
 		binder.registerCustomEditor(TargetKind.class, new ValueEditor<>(TargetKind.class, TargetKind::value));
 		binder.registerCustomEditor(Direction.class, new ValueEditor<>(Direction.class, Direction::value));
 		binder.registerCustomEditor(PostScope.class, new ValueEditor<>(PostScope.class, PostScope::value));
+		binder.registerCustomEditor(PostOrder.class, new ValueEditor<>(PostOrder.class, PostOrder::value));
 		binder.registerCustomEditor(TargetPeriod.class, new ValueEditor<>(TargetPeriod.class, TargetPeriod::value));
 		binder.registerCustomEditor(TargetOrder.class, new ValueEditor<>(TargetOrder.class, TargetOrder::value));
 	}

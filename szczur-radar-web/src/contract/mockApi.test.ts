@@ -268,14 +268,20 @@ const ROUTES: Route[] = [
     checks: [{ at: '$', refs: runRefs, enums: RUN_ENUMS }],
   },
   {
-    name: 'GET /api/posts (every page of both scopes)',
+    name: 'GET /api/posts (every page of both scopes, in both orders)',
     request: { method: 'GET', path: '/api/posts' },
     fetch: async (api) => [
       ...(await pages(api, '/api/posts', 50)).bodies,
       ...(await pages(api, '/api/posts', 50, '&scope=all')).bodies,
+      ...(await pages(api, '/api/posts', 50, '&scope=all&order=oldest')).bodies,
     ],
     checks: [
-      { at: '$', refs: [{ file: 'posts-page.json', at: '$' }], stop: ['$.items[]'], enums: { '$.scope': 'postScope' } },
+      {
+        at: '$',
+        refs: [{ file: 'posts-page.json', at: '$' }],
+        stop: ['$.items[]'],
+        enums: { '$.scope': 'postScope', '$.order': 'postOrder' },
+      },
       { at: '$.items[]', refs: postRefs, enums: POST_ENUMS },
     ],
   },
@@ -800,6 +806,15 @@ const ROWS: Row[] = [
   { name: 'the feed with an empty scope', method: 'GET', path: '/api/posts?scope=', status: 200 },
   { name: 'the feed with an unknown scope', method: 'GET', path: '/api/posts?scope=zzz', status: 400, detail: 'invalid_request' },
   { name: 'the feed with a scope\'s constant name', method: 'GET', path: '/api/posts?scope=ALL', status: 400, detail: 'invalid_request' },
+  // the order (FR-008): the contract values or nothing (posts/PostOrder through ContractValueBinding); an empty one is
+  // the default, as Spring's defaultValue takes it
+  ...['order=oldest', 'order=newest', 'order='].map((query): Row => ({
+    name: `the feed with ${query} is allowed`, method: 'GET', path: `/api/posts?${query}`, status: 200,
+  })),
+  ...['order=OLDEST', 'order=zzz'].map((query): Row => ({
+    name: `the feed with ${query} is a bad request`, method: 'GET', path: `/api/posts?${query}`,
+    status: 400, detail: 'invalid_request',
+  })),
   // the days of publication (FR-035): yyyy-MM-dd of a real day, from not after to, like PostController
   { name: 'the feed from a day', method: 'GET', path: '/api/posts?from=2026-10-11', status: 200 },
   { name: 'the feed from a day that is none', method: 'GET', path: '/api/posts?from=2026-13-01', status: 400, detail: 'invalid_request' },
@@ -1054,6 +1069,33 @@ describe('dev/mock-api.js behaves like the API', () => {
         items: [], total: 0, scopeCounts: { investment: 0, all: 0 },
       })
     })
+  })
+
+  it('the feed oldest first is the same posts reversed, with the same counts, and echoes its order', async () => {
+    const api = await installMock()
+    type OrderedPage = { items: { id: string; publishedAt: string }[]; total: number; order: string }
+    for (const query of ['', '&scope=all', '&q=orlen&direction=bullish', '&from=2026-10-11&to=2026-10-11']) {
+      const newest = await pages(api, '/api/posts', 50, query)
+      const oldest = await pages(api, '/api/posts', 50, `${query}&order=oldest`)
+      expect(oldest.items, query).toEqual([...newest.items].reverse())
+      expect(oldest.bodies.length, query).toBe(newest.bodies.length)
+      for (const [index, body] of oldest.bodies.entries()) {
+        const { items: _oldestItems, order, ...counts } = body as OrderedPage & Record<string, unknown>
+        const { items: _newestItems, order: newestOrder, ...newestCounts } = newest.bodies[index] as OrderedPage &
+          Record<string, unknown>
+        expect(order, query).toBe('oldest')
+        expect(newestOrder, query).toBe('newest')
+        // page, size, total, scope and scopeCounts.
+        expect(counts, query).toEqual(newestCounts)
+      }
+    }
+    // The oldest first: each post no newer than the next one; an empty order is the default.
+    const first = (await ok(api, 'GET', '/api/posts?order=oldest')) as OrderedPage
+    const times = first.items.map((item) => Date.parse(item.publishedAt))
+    expect(times).toEqual([...times].sort((a, b) => a - b))
+    expect(first.items[0].publishedAt.slice(0, 10)).toBe('2026-10-10')
+    expect(await ok(api, 'GET', '/api/posts?order=')).toEqual(await ok(api, 'GET', '/api/posts'))
+    expect(await ok(api, 'GET', '/api/posts?order=newest')).toEqual(await ok(api, 'GET', '/api/posts'))
   })
 
   it('the feed\'s filter applies to both counts, and MODE empty counts nothing', async () => {

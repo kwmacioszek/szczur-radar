@@ -1,7 +1,7 @@
 // Smoke of the list of posts (F-05): the list under /posts in the frames of its days, its filter under the button
 // "Filtry" and in the address with its markers over the list (S-51), its range of days of publication (S-55), the search
-// in the title and body in the field "Szukaj w postach" (S-56), the pager and the list's states (the shared loading,
-// empty and error states of S-48).
+// in the title and body in the field "Szukaj w postach" (S-56), the order of the list in the panel's field "Kolejność"
+// with its marker (S-54), the pager and the list's states (the shared loading, empty and error states of S-48).
 import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
@@ -24,6 +24,13 @@ const ORLEN_SUNDAY_POSTS = 13
 // body.
 const SEARCH_POST = '00000000-0000-4000-8000-000400000150'
 const CDR_POSTS = 28
+
+// dev/mock-api.js, the order "od najstarszych" (S-54): the same 128 posts of the default scope the other way round, from
+// post 164 (Saturday the 10th, 23:32) on. The first page ends with post 101 (an Orlen link, Sunday 17:23) and the second
+// begins with post 99 (a Wykop comment, Sunday 17:57). Of the Orlen posts the oldest is post 161, Sunday 00:23.
+const OLDEST_LAST_OF_PAGE_0 = ORLEN_TITLE
+const OLDEST_FIRST_OF_PAGE_1 = 'Komentarz użytkownika uzytkownik99'
+const OLDEST_FIRST_OF_PAGE_1_PATH = '/posts/00000000-0000-4000-8000-000400000099'
 
 /** The form "Filtr postów": its button "Filtry" and, once opened, its panel. */
 function filterForm(main: Locator): Locator {
@@ -55,6 +62,16 @@ function filterChips(main: Locator): Locator {
 /** The rows of the list: each row is one link in an item of its day's list (the markers are buttons). */
 function postRows(main: Locator): Locator {
   return main.getByRole('listitem').getByRole('link')
+}
+
+/** The headings of the days of the page on screen, in their order (the page's own heading is level 1). */
+function dayHeadings(main: Locator): Locator {
+  return main.getByRole('heading', { level: 2 })
+}
+
+/** The field "Kolejność" in the filter's panel. */
+function orderField(main: Locator): Locator {
+  return filterPanel(main).getByRole('combobox', { name: 'Kolejność', exact: true })
 }
 
 test('filtr po celu i stanowisku trafia do adresu i zawęża listę', async ({ page }) => {
@@ -397,6 +414,122 @@ test('znacznik wyszukiwania zdejmuje tylko słowa, a „Wyczyść filtry” czy�
   await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
 })
 
+test('kolejność „od najstarszych” trafia do adresu i odwraca listę, a jej znacznik wraca do najnowszych', async ({ page }) => {
+  await page.goto('/posts')
+  const main = page.getByRole('main')
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
+  await expect(dayHeadings(main).first()).toHaveText('Poniedziałek, 12 października')
+
+  await filterForm(main).getByRole('button', { name: 'Filtry', exact: true }).click()
+  await expect(orderField(main)).toHaveValue('newest')
+  await orderField(main).selectOption({ label: 'od najstarszych' })
+  await filterPanel(main).getByRole('button', { name: 'Filtruj', exact: true }).click()
+
+  await expect(page).toHaveURL('/posts?order=oldest')
+  await expect(filterPanel(main)).toBeHidden()
+  // The order narrows nothing: no number in the button, the same counts in the switch; but it has its marker.
+  await expect(filterForm(main).getByRole('button', { name: 'Filtry', exact: true })).toBeVisible()
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
+  await expect(scopeOption(main, 'Wszystkie 165')).toBeVisible()
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Kolejność: od najstarszych'])
+  // The oldest day on top, its oldest post first.
+  await expect(dayHeadings(main).first()).toHaveText('Sobota, 10 października')
+  await expect(postRows(main).first().getByRole('time')).toHaveText('23:32')
+  await expect(postRows(main)).toHaveCount(50)
+
+  await filterChips(main).getByRole('button', { name: 'Usuń filtr: Kolejność: od najstarszych', exact: true }).click()
+
+  await expect(page).toHaveURL('/posts')
+  await expect(filterChips(main)).toHaveCount(0)
+  await expect(dayHeadings(main).first()).toHaveText('Poniedziałek, 12 października')
+  // The order was the last marker: the focus goes to the button "Filtry".
+  await expect(filterForm(main).getByRole('button', { name: 'Filtry', exact: true })).toBeFocused()
+})
+
+test('kolejność zostaje po przeładowaniu obok innego filtra, a „Wyczyść filtry” zdejmuje obie', async ({ page }) => {
+  await page.goto('/posts?q=orlen&order=oldest')
+  const main = page.getByRole('main')
+  await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
+
+  await page.reload()
+
+  await expect(page).toHaveURL('/posts?q=orlen&order=oldest')
+  await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
+    'Cel: orlen',
+    'Kolejność: od najstarszych',
+  ])
+  // The oldest Orlen post is Sunday's, just after midnight: no Orlen post is Saturday's.
+  await expect(dayHeadings(main).first()).toHaveText('Niedziela, 11 października')
+  await expect(postRows(main).first().getByRole('time')).toHaveText('00:23')
+  await filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true }).click()
+  await expect(filterPanel(main).getByLabel('Spółka lub temat', { exact: true })).toHaveValue('orlen')
+  await expect(orderField(main)).toHaveValue('oldest')
+
+  await filterPanel(main).getByRole('button', { name: 'Wyczyść filtry', exact: true }).click()
+
+  await expect(page).toHaveURL('/posts')
+  await expect(filterChips(main)).toHaveCount(0)
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
+  await expect(dayHeadings(main).first()).toHaveText('Poniedziałek, 12 października')
+  await filterForm(main).getByRole('button', { name: 'Filtry', exact: true }).click()
+  await expect(orderField(main)).toHaveValue('newest')
+})
+
+test('przy kolejności od najstarszych „Następny post” przechodzi przez granicę strony w tym porządku', async ({ page }) => {
+  await page.goto('/posts?order=oldest')
+  const main = page.getByRole('main')
+  await expect(main.getByText('Strona 1 z 3', { exact: true })).toBeVisible()
+  await postRows(main).nth(49).click()
+  const last = page.getByRole('dialog', { name: OLDEST_LAST_OF_PAGE_0, exact: true })
+  await expect(last.getByText('Post 50 z 128', { exact: true })).toBeVisible()
+
+  await last.getByRole('button', { name: 'Następny post', exact: true }).click()
+
+  // The next post of the list in its order: the oldest of the second page, which loads under the panel.
+  const dialog = page.getByRole('dialog', { name: OLDEST_FIRST_OF_PAGE_1, exact: true })
+  await expect(dialog).toBeVisible()
+  await expect(page).toHaveURL(`${OLDEST_FIRST_OF_PAGE_1_PATH}?order=oldest&page=1`)
+  await expect(dialog.getByText('Post 51 z 128', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('status')).toHaveText(`Post 51 z 128: ${OLDEST_FIRST_OF_PAGE_1}`)
+  await expect(main.getByText('Strona 2 z 3', { exact: true })).toBeVisible()
+  await expect(postRows(main).first()).toHaveAttribute('aria-current', 'true')
+})
+
+test('ręczny link z nieznaną kolejnością pokazuje listę od najnowszych bez znacznika', async ({ page }) => {
+  await page.goto('/posts?order=zzz')
+  const main = page.getByRole('main')
+
+  await expect(scopeOption(main, 'Inwestycyjne 128')).toBeVisible()
+  await expect(postRows(main)).toHaveCount(50)
+  await expect(dayHeadings(main).first()).toHaveText('Poniedziałek, 12 października')
+  await expect(filterChips(main)).toHaveCount(0)
+  await expect(filterForm(main).getByRole('button', { name: 'Filtry', exact: true })).toBeVisible()
+})
+
+test('stronicowanie od najstarszych mówi o czasie: „Nowsze” prowadzi dalej, a „Starsze” wraca', async ({ page }) => {
+  await page.goto('/posts?order=oldest')
+  const main = page.getByRole('main')
+  const pager = main.getByRole('navigation', { name: 'Strony', exact: true })
+  await expect(pager.getByText('Strona 1 z 3', { exact: true })).toBeVisible()
+  // The first page has the oldest posts: nothing is older.
+  await expect(pager.getByRole('button', { name: 'Starsze', exact: true })).toBeDisabled()
+  const lastOfFirst = await postRows(main).last().getByRole('time').getAttribute('datetime')
+
+  await pager.getByRole('button', { name: 'Nowsze', exact: true }).click()
+
+  await expect(page).toHaveURL('/posts?order=oldest&page=1')
+  await expect(pager.getByText('Strona 2 z 3', { exact: true })).toBeVisible()
+  const firstOfSecond = await postRows(main).first().getByRole('time').getAttribute('datetime')
+  expect(Date.parse(firstOfSecond!)).toBeGreaterThan(Date.parse(lastOfFirst!))
+
+  await pager.getByRole('button', { name: 'Starsze', exact: true }).click()
+
+  await expect(page).toHaveURL('/posts?order=oldest')
+  await expect(pager.getByText('Strona 1 z 3', { exact: true })).toBeVisible()
+  await expect(dayHeadings(main).first()).toHaveText('Sobota, 10 października')
+})
+
 test.describe('na najwęższym ekranie', () => {
   test.use({ viewport: { width: 320, height: 640 } })
 
@@ -467,6 +600,28 @@ test.describe('na najwęższym ekranie', () => {
       await panel.getByLabel('Od', { exact: true }).boundingBox(),
       await panel.getByLabel('Do', { exact: true }).boundingBox(),
     ]) {
+      expect(box).not.toBeNull()
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320)
+    }
+  })
+
+  test('otwarty panel z kolejnością przy 320 px nie przewija się w poziomie', async ({ page }) => {
+    await page.goto('/posts?q=orlen&order=oldest')
+    const main = page.getByRole('main')
+    await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
+    await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
+      'Cel: orlen',
+      'Kolejność: od najstarszych',
+    ])
+    await expect(page.getByRole('banner').getByText('Dane:', { exact: true })).toBeVisible()
+
+    await filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true }).click()
+    await expect(orderField(main)).toHaveValue('oldest')
+    await page.evaluate(() => document.fonts.ready)
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    // The panel clips its content: the panel and the order's field must end inside the screen.
+    for (const box of [await filterPanel(main).boundingBox(), await orderField(main).boundingBox()]) {
       expect(box).not.toBeNull()
       expect(box!.x + box!.width).toBeLessThanOrEqual(320)
     }

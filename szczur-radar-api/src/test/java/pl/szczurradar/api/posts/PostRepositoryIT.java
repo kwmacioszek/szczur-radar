@@ -11,6 +11,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -57,7 +58,7 @@ import pl.szczurradar.api.user.UserRepository;
 
 /**
  * The queries of {@link PostRepository} and {@link AssessmentRepository} on Postgres: dedup keys,
- * leftovers (without posts on hold), the feed's newest-first pages with both scopes' counts, its publication
+ * leftovers (without posts on hold), the feed's pages newest and oldest first with both scopes' counts, its publication
  * bounds, and the latest attempt with its tie rule; and the
  * conditional writes of {@link PostTransitions}: taking a post, putting a run's posts or orphans back, the
  * technical failures counted on a post, restoring a dead post. Each test rolls back.
@@ -381,9 +382,9 @@ class PostRepositoryIT {
 		List<UUID> ties = greater(tieA, tieB) == tieA ? List.of(tieA, tieB) : List.of(tieB, tieA);
 		PostFilter none = new PostFilter(null, null, null, null, null, null);
 
-		FeedPage first = posts.findAssessedPage(none, PostScope.INVESTMENT, 0, 2);
-		FeedPage second = posts.findAssessedPage(none, PostScope.INVESTMENT, 1, 2);
-		FeedPage all = posts.findAssessedPage(none, PostScope.ALL, 0, 2);
+		FeedPage first = posts.findAssessedPage(none, PostScope.INVESTMENT, PostOrder.NEWEST, 0, 2);
+		FeedPage second = posts.findAssessedPage(none, PostScope.INVESTMENT, PostOrder.NEWEST, 1, 2);
+		FeedPage all = posts.findAssessedPage(none, PostScope.ALL, PostOrder.NEWEST, 0, 2);
 
 		assertThat(first.counts()).isEqualTo(new ScopeCounts(3, 4));
 		assertThat(first.posts()).extracting(Post::getId).containsExactlyElementsOf(ties);
@@ -391,6 +392,56 @@ class PostRepositoryIT {
 		assertThat(second.counts()).isEqualTo(first.counts());
 		assertThat(all.posts()).extracting(Post::getId).containsExactly(prefiltered, ties.getFirst());
 		assertThat(all.counts()).isEqualTo(first.counts());
+	}
+
+	/**
+	 * FR-008 (S-54): oldest first is the reverse of newest first — equal times by the smallest id — with a target
+	 * condition ({@link PostRepository#TARGET_FEED_PAGE_OLDEST}) and without ({@link PostRepository#FEED_PAGE_OLDEST}),
+	 * in both scopes; its pages never overlap, and the counts are those of newest first.
+	 */
+	@Test
+	void aFeedPageOldestFirstIsTheReverseWithTiesByTheSmallestIdAndTheSameCounts() {
+		Instant at = Instant.parse("2026-10-06T10:00:00Z");
+		UUID older = stage(post(ItemType.POST, "80231", "2026-10-01T08:00:00Z"), PostStage.ASSESSED, 0);
+		UUID tieA = stage(post(ItemType.POST, "80232", "2026-10-01T09:00:00Z"), PostStage.ASSESSED, 0);
+		UUID tieB = stage(post(ItemType.LINK, "80233", "2026-10-01T09:00:00Z"), PostStage.ASSESSED, 0);
+		UUID prefiltered = stage(post(ItemType.POST, "80234", "2026-10-01T10:00:00Z"), PostStage.ASSESSED, 0);
+		UUID newer = stage(post(ItemType.POST, "80235", "2026-10-01T11:00:00Z"), PostStage.ASSESSED, 0);
+		// Assessed, but without an ok assessment: in no scope; and one never assessed.
+		stage(post(ItemType.POST, "80236", "2026-10-01T07:00:00Z"), PostStage.ASSESSED, 0);
+		post(ItemType.POST, "80237", "2026-10-01T06:00:00Z");
+		List.of(older, tieA, tieB, newer).forEach(post -> assess(post, ok(at)));
+		assess(prefiltered, prefiltered(at));
+		UUID tieFirst = greater(tieA, tieB) == tieA ? tieB : tieA;
+		UUID tieSecond = tieFirst == tieA ? tieB : tieA;
+		PostFilter none = new PostFilter(null, null, null, null, null, null);
+		// validOutput(): every investment post has the target XTB, the prefiltered one none.
+		PostFilter xtb = new PostFilter("xtb", null, null, null, null, null);
+		Map<PostScope, List<UUID>> oldestWithout = Map.of(PostScope.INVESTMENT,
+				List.of(older, tieFirst, tieSecond, newer), PostScope.ALL,
+				List.of(older, tieFirst, tieSecond, prefiltered, newer));
+		List<UUID> oldestWithXtb = List.of(older, tieFirst, tieSecond, newer);
+
+		for (PostFilter filter : List.of(none, xtb)) {
+			for (PostScope scope : PostScope.values()) {
+				List<UUID> expected = filter == none ? oldestWithout.get(scope) : oldestWithXtb;
+				FeedPage newest = posts.findAssessedPage(filter, scope, PostOrder.NEWEST, 0, 10);
+				List<UUID> pages = new ArrayList<>();
+				for (int page = 0; page <= 2; page++) {
+					FeedPage found = posts.findAssessedPage(filter, scope, PostOrder.OLDEST, page, 2);
+					assertThat(found.counts()).as("%s %s page %d", filter, scope, page).isEqualTo(newest.counts());
+					found.posts().forEach(post -> pages.add(post.getId()));
+				}
+				assertThat(pages).as("%s %s", filter, scope).containsExactlyElementsOf(expected);
+				assertThat(newest.posts()).as("%s %s newest", filter, scope)
+					.extracting(Post::getId)
+					.containsExactlyElementsOf(expected.reversed());
+			}
+		}
+		assertThat(posts.findAssessedPage(none, PostScope.INVESTMENT, PostOrder.OLDEST, 0, 10).counts())
+			.isEqualTo(new ScopeCounts(4, 5));
+		assertThat(posts.findAssessedPage(xtb, PostScope.ALL, PostOrder.OLDEST, 0, 10).counts())
+			.isEqualTo(new ScopeCounts(4, 4));
 	}
 
 	/**
@@ -410,11 +461,11 @@ class PostRepositoryIT {
 		List.of(justBefore, atFrom, lastIn, atBefore).forEach(post -> assess(post, ok(at)));
 		assess(prefiltered, prefiltered(at));
 
-		FeedPage both = posts.findAssessedPage(bounds(from, before), PostScope.INVESTMENT, 0, 10);
-		FeedPage bothAll = posts.findAssessedPage(bounds(from, before), PostScope.ALL, 0, 10);
-		FeedPage onlyFrom = posts.findAssessedPage(bounds(from, null), PostScope.ALL, 0, 10);
-		FeedPage onlyBefore = posts.findAssessedPage(bounds(null, before), PostScope.ALL, 0, 10);
-		FeedPage neither = posts.findAssessedPage(bounds(null, null), PostScope.ALL, 0, 10);
+		FeedPage both = posts.findAssessedPage(bounds(from, before), PostScope.INVESTMENT, PostOrder.NEWEST, 0, 10);
+		FeedPage bothAll = posts.findAssessedPage(bounds(from, before), PostScope.ALL, PostOrder.NEWEST, 0, 10);
+		FeedPage onlyFrom = posts.findAssessedPage(bounds(from, null), PostScope.ALL, PostOrder.NEWEST, 0, 10);
+		FeedPage onlyBefore = posts.findAssessedPage(bounds(null, before), PostScope.ALL, PostOrder.NEWEST, 0, 10);
+		FeedPage neither = posts.findAssessedPage(bounds(null, null), PostScope.ALL, PostOrder.NEWEST, 0, 10);
 
 		assertThat(both.posts()).extracting(Post::getId).containsExactly(lastIn, atFrom);
 		assertThat(both.counts()).isEqualTo(new ScopeCounts(2, 3));
@@ -447,7 +498,7 @@ class PostRepositoryIT {
 				new PostFilter("xtb", null, null, null, null, null),
 				new PostFilter(null, null, Direction.BULLISH, from, until, null))) {
 			for (PostScope scope : PostScope.values()) {
-				FeedPage page = posts.findAssessedPage(filter, scope, 0, 10);
+				FeedPage page = posts.findAssessedPage(filter, scope, PostOrder.NEWEST, 0, 10);
 				assertThat(page.posts()).as("%s %s", filter, scope).extracting(Post::getId).containsExactly(withFacts);
 				assertThat(page.counts()).as("%s %s", filter, scope).isEqualTo(new ScopeCounts(1, 1));
 			}
@@ -461,7 +512,9 @@ class PostRepositoryIT {
 	/**
 	 * FR-036: each of the three texts of a search ({@link PostRepository#SEARCH_FEED_INDEXED},
 	 * {@link PostRepository#SEARCH_FEED_SCANNED}, {@link PostRepository#SEARCH_TARGET_FEED}) gives the page newest
-	 * first, equal times by the greatest id, and both counts as counted here in Java over the same posts.
+	 * first, equal times by the greatest id, and both counts as counted here in Java over the same posts; and each
+	 * text oldest first (S-54, the same names {@code _OLDEST}) the page oldest first, equal times by the smallest id,
+	 * with the same counts.
 	 */
 	@Test
 	void eachSearchTextGivesThePageAndTheCountsOfThePostsWithEveryWord() {
@@ -486,25 +539,26 @@ class PostRepositoryIT {
 					.allMatch(word -> fold(post.text(), fold).contains(fold(word, fold))))
 				// validOutput(): every investment post has the targets XTB and CDR, a hidden one none.
 				.filter(post -> !filter.hasTargetCondition() || post.investment())
-				.sorted(Comparator.comparing(Searched::publishedAt)
-					.thenComparing(post -> post.id().toString())
-					.reversed())
+				.sorted(Comparator.comparing(Searched::publishedAt).thenComparing(post -> post.id().toString()))
 				.toList();
 			long investment = matching.stream().filter(Searched::investment).count();
 			ScopeCounts expected = filter.hasTargetCondition() ? new ScopeCounts(matching.size(), matching.size())
 					: new ScopeCounts(investment, matching.size());
 			for (PostScope scope : PostScope.values()) {
-				List<UUID> inScope = matching.stream()
+				List<UUID> oldestFirst = matching.stream()
 					.filter(post -> scope == PostScope.ALL || post.investment())
 					.map(Searched::id)
 					.toList();
-				for (int page = 0; page <= 2; page++) {
-					FeedPage found = posts.findAssessedPage(filter, scope, page, 2);
-					assertThat(found.counts()).as("%s %s page %d", filter, scope, page).isEqualTo(expected);
-					assertThat(found.posts()).as("%s %s page %d", filter, scope, page)
-						.extracting(Post::getId)
-						.containsExactlyElementsOf(inScope.subList(Math.min(page * 2, inScope.size()),
-								Math.min(page * 2 + 2, inScope.size())));
+				for (PostOrder order : PostOrder.values()) {
+					List<UUID> inScope = order == PostOrder.OLDEST ? oldestFirst : oldestFirst.reversed();
+					for (int page = 0; page <= 2; page++) {
+						FeedPage found = posts.findAssessedPage(filter, scope, order, page, 2);
+						assertThat(found.counts()).as("%s %s %s page %d", filter, scope, order, page).isEqualTo(expected);
+						assertThat(found.posts()).as("%s %s %s page %d", filter, scope, order, page)
+							.extracting(Post::getId)
+							.containsExactlyElementsOf(inScope.subList(Math.min(page * 2, inScope.size()),
+									Math.min(page * 2 + 2, inScope.size())));
+					}
 				}
 			}
 		}

@@ -3249,6 +3249,41 @@ The API and the web deploy apart, from the same commit. A new SPA on the old API
 
 Revert the change: there is no migration and no data step, nothing in the database changes. The deploy window above applies in reverse: an open new SPA on the reverted API shows „Nie udało się wczytać celu” on a card until it is reloaded, after which a target's name leads to the list of its posts again.
 
+## S-54: sortowanie listy (post-list-sorting)
+
+**Status:** delivered by PR #216; production verification and closure in issue #186.
+
+Change: `post-list-sorting` (its folder moves to `context/archive/` when the change is archived). Until S-54 the list `/posts` had one fixed order, the newest first. S-54 adds the field "Kolejność" in the panel "Filtry" with two orders by the time of publication, "od najnowszych" (the default, the order before) and "od najstarszych" (PRD: FR-008, nice-to-have). The order by source (the rest of FR-008) and by the assessment's fields (FR-011b) is parked by the owner's decision of 2026-12-12, with its cost (`context/foundation/roadmap.md`, `## Parked`; PRD clarifications under both). No migration, no new index, no new variable, no IaC change, no change to the pipeline or the crons; the answer of `GET /api/posts` gains one key, `order`.
+
+### What changes
+
+- **`GET /api/posts?order=newest|oldest`** (`posts/PostOrder`). No parameter (or an empty one) is `newest`, `published_at DESC, id DESC`, with the same SQL texts as before, byte for byte. `oldest` is `published_at ASC, id ASC` on every path (without a target condition, with one, and the three texts of the search): each has a second text, chosen in Java, that reads the index `ix_posts_stage_published` backwards. Any other value (`OLDEST`, `zzz`) is 400 `invalid_request`. The answer echoes `order`; `total` and both `scopeCounts` are the same in both orders.
+- **The SPA.** "Kolejność" is the panel's last field; "Filtruj" puts `order=oldest` into the address (the default writes no key). The order other than the default has the last marker over the list, "Usuń filtr: Kolejność: od najstarszych", which gives the default back; it is not counted in "Filtry: N", as it narrows nothing, and "Wyczyść filtry" gives the default back too, leaving the scope. A change of order starts the list from page 1; the pager, the scope switch, opening and closing a post and "Poprzedni"/"Następny post" (across a page's edge too) keep it. Shown oldest first, the pager says "Starsze" back and "Nowsze" on. A hand-made link with an unknown order shows the list newest first with no marker.
+- **The cost.** `measurement/ReadCostProbe` on a 1-CPU Postgres 18 with about 204 000 posts (`context/changes/post-list-sorting/evidence/read-cost-order.md`): every route oldest first costs what its newest-first route does, worse median of the custom and the generic plan — the list without a filter 198.6 ms (newest 195.2 ms), its far page 2000 220.9 ms (249.4 ms), kind and direction 98.6 ms (100.7 ms), a frequent search word 67.2 ms (67.3 ms) and its far page 67.9 ms (66.9 ms) — all under the gate of 450 ms (the PRD's about 1 s a route divided by 2.21, section `target-projection`).
+
+### Deploy window
+
+The API and the web deploy apart, from the same commit:
+
+- An old SPA in an open tab, reading the new API, sends no `order` and gets `newest`, as before; it ignores the answer's extra key `order`.
+- A new SPA, reading the old API, sends `order=oldest`, which the old API does not know: Spring ignores the unknown parameter and the answer is newest first, without the key `order`. The SPA draws the order from the address, not from the answer, so its field and marker say "od najstarszych" over a list newest first until the API is deployed. A reload after both deploys fixes it.
+
+### Runbook — after the merge (agent via `playwright-cli`, the owner logs in in the agent's window; tracked in issue #186, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, not while the 02:00 UTC backup runs, and not while a run is `RUNNING`. No migration.
+1. **CI on `main`** green; `railway-config` plans no change on production (no new variable). The API's start log has no ERROR, and `/api/ready` answers 200.
+2. **The order on production's posts.** The agent opens a visible browser with an in-memory profile (`playwright-cli -s=<name> open --headed --browser=chromium <web-url>`) and the owner logs in in that window; the password and the session cookie never pass through the agent. On `/posts` without a filter the agent notes the switch's counts ("Inwestycyjne N", "Wszystkie M") and the first day's heading. Then `/posts?order=oldest`:
+   - the first day's heading is the oldest day of production's posts, its first row the oldest post, and the switch's counts are the same as without the order;
+   - the button says "Filtry" with no number, and the one marker over the list is "Usuń filtr: Kolejność: od najstarszych";
+   - `GET /api/posts?…&order=oldest` answers with `"order":"oldest"` (the browser's network panel or `playwright-cli`).
+
+   The marker "Usuń filtr: Kolejność: od najstarszych" leads back to `/posts` with the newest day on top. The agent closes the browser.
+3. **Record and close.** Comment on issue #186: the merge commit, the deployment IDs, the first day with each order and the counts with and without the order (numbers and days only, no post content). Close #186 only after this verification.
+
+### Rollback
+
+Revert the change: there is no migration and no data step, nothing in the database changes. In the deploy window of a revert, an open new SPA on the reverted API shows "od najstarszych" in its field and marker over a list newest first until it is reloaded, after which the field is gone.
+
 ## S-59: przegląd dnia (daily-overview)
 
 **Status:** delivered by PR #215; production verification and closure in issue #191.

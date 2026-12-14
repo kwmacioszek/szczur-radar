@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // The applied filter over the list, one marker per key (ui-design.md, "Filtry"): each marker is a button that takes
 // its key off ("Usuń filtr: Cel: orlen"; the words of the search first, "Usuń filtr: Szukaj: zabka", though "Filtry: N"
-// does not count them; the range of days is its own text, "Usuń filtr: 11.10–12.10.2026", and takes off both its days),
-// and "Wyczyść filtry" at the end of the row takes off all of them. Nothing without a filter. The
-// view changes the address; `focus` lets it put the focus on the marker that took the place of the removed one.
+// does not count them; the range of days is its own text, "Usuń filtr: 11.10–12.10.2026", and takes off both its days;
+// the order of the list other than the default last, "Usuń filtr: Kolejność: od najstarszych", which "Filtry: N" does
+// not count either and which gives the default order back), and "Wyczyść filtry" at the end of the row takes off all of
+// them. Nothing without a filter. The view changes the address; `focus` lets it put the focus on the marker that took
+// the place of the removed one.
 import { computed } from 'vue'
 import type { PostFilter } from '../api/posts'
 import { type FilterKey, activeFilterKeys } from '../feedFilter'
@@ -23,6 +25,7 @@ const NAMES: Record<Exclude<FilterKey, 'date'>, string> = {
   q: 'Cel',
   kind: 'Rodzaj',
   direction: 'Stanowisko',
+  order: 'Kolejność',
 }
 
 function text(filter: PostFilter, key: FilterKey): string {
@@ -37,6 +40,8 @@ function text(filter: PostFilter, key: FilterKey): string {
       return `${NAMES.direction}: ${label('direction', filter.direction ?? '')}`
     case 'date':
       return publicationRangeLabel(filter.from, filter.to)
+    case 'order':
+      return `${NAMES.order}: ${label('postOrder', filter.order ?? '')}`
   }
 }
 

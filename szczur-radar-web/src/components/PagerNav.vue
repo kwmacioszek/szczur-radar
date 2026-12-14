@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // The pager under a list of pages: the newer (or previous) page, "Strona N z M" and the older (or next) one
-// (ui-design.md, "Sterowanie" → "Stronicowanie"). `labels` picks the pair of words: "Nowsze"/"Starsze" for a list in
-// time, "Poprzednie"/"Następne" for one in an order. With one page or none it draws nothing. The button of the page
+// (ui-design.md, "Sterowanie" → "Stronicowanie"). `labels` picks the pair of words, which always say where each button
+// leads: `time`, "Nowsze"/"Starsze", for a list in time from the newest; `time-ascending`, "Starsze"/"Nowsze", for one
+// from the oldest (the posts "od najstarszych", S-54), whose next page is newer; `order`, "Poprzednie"/"Następne", for
+// one in another order. With one page or none it draws nothing. The button of the page
 // being loaded is busy ("Wczytywanie…"); the other stays as it is. The container of the list, not this component, is
 // `aria-busy`. No outer margin: the place that uses it spaces it.
 import { computed } from 'vue'
@@ -12,7 +14,7 @@ const props = withDefaults(
     /** The current page, from 0. */
     page: number
     pages: number
-    labels?: 'time' | 'order'
+    labels?: 'time' | 'time-ascending' | 'order'
     /** The direction whose page is loading. */
     busy?: 'previous' | 'next' | null
   }>(),
@@ -22,6 +24,7 @@ const emit = defineEmits<{ previous: []; next: [] }>()
 
 const WORDS = {
   time: { previous: 'Nowsze', next: 'Starsze' },
+  'time-ascending': { previous: 'Starsze', next: 'Nowsze' },
   order: { previous: 'Poprzednie', next: 'Następne' },
 } as const
 

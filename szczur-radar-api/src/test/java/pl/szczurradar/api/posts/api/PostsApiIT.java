@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.Nullable;
@@ -65,8 +66,8 @@ import pl.szczurradar.api.user.UserRepository;
  * {@code GET /api/posts} (the feed), {@code GET /api/posts/{id}} and {@code /raw} (one assessed post and its
  * raw payload), {@code GET /api/admin/posts/failed} and {@code POST /api/admin/posts/restore}: order, pages,
  * totals, which posts, the latest attempt with its tie rule, the raw payload shown without a changed value,
- * the feed filter (FR-011a) with its days of publication (FR-035), and restoring dead posts (S-33; it starts no
- * run). Each test rolls back.
+ * the feed filter (FR-011a) with its days of publication (FR-035), the feed's order (FR-008, S-54), and restoring
+ * dead posts (S-33; it starts no run). Each test rolls back.
  */
 @SpringBootTest(properties = MigrateCommand.ENABLE_FLYWAY)
 @AutoConfigureMockMvc
@@ -866,6 +867,74 @@ class PostsApiIT {
 		}
 	}
 
+	/**
+	 * FR-008 (S-54): {@code order=oldest} is the reverse of the default order on every page — equal times by the
+	 * smallest id —, without a condition, with a target condition, with a search and with both; its pages never repeat
+	 * a post, its counts are the default order's, and the answer echoes the order applied.
+	 */
+	@Test
+	void oldestFirstIsTheReverseOfTheDefaultOrderOnEveryPageWithTheSameCounts() {
+		String same = "2026-10-01T09:00:00Z";
+		List<UUID> tied = new ArrayList<>(List.of(textPost(same, null, "Żabka a"), textPost(same, null, "Żabka b"),
+				textPost(same, null, "Żabka c")));
+		UUID older = textPost("2026-10-01T08:00:00Z", null, "Żabka d");
+		UUID newer = textPost("2026-10-01T10:00:00Z", null, "Żabka e");
+		// Not in the default scope: the counts of both scopes differ without a target condition.
+		UUID hidden = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:30:00Z");
+		seeds.prefiltered(hidden, "2026-10-02T08:00:00Z");
+		body(hidden, "Żabka f");
+		tied.sort(Comparator.comparing(UUID::toString));
+		List<UUID> oldestFirst = List.of(older, tied.get(0), tied.get(1), tied.get(2), newer);
+
+		// textPost(): validOutput(), whose targets are XTB and CDR.
+		for (List<String> condition : List.of(List.<String>of(), List.of("q", "xtb"), List.of("search", "zabka"),
+				List.of("search", "zabka", "q", "xtb"))) {
+			MvcTestResult newest = feed(params(condition, "size", "10"));
+			assertFeed(newest, 5, oldestFirst.reversed().toArray(UUID[]::new));
+			assertThat(newest).bodyJson().extractingPath("$.order").isEqualTo("newest");
+			List<String> seen = new ArrayList<>();
+			for (int page = 0; page < 3; page++) {
+				MvcTestResult oldest = feed(params(condition, "order", "oldest", "page", Integer.toString(page), "size",
+						"2"));
+				assertThat(oldest).as("%s page %d", condition, page).hasStatusOk();
+				assertThat(oldest).bodyJson().extractingPath("$.order").isEqualTo("oldest");
+				assertThat(oldest).bodyJson().extractingPath("$.page").isEqualTo(page);
+				assertThat(tree(oldest).get("total")).isEqualTo(tree(newest).get("total"));
+				assertThat(tree(oldest).get("scopeCounts")).as("%s page %d", condition, page)
+					.isEqualTo(tree(newest).get("scopeCounts"));
+				tree(oldest).get("items").forEach(item -> seen.add(item.get("id").asString()));
+			}
+			assertThat(seen).as("%s", condition)
+				.containsExactlyElementsOf(oldestFirst.stream().map(UUID::toString).toList());
+		}
+		assertScope(feed("order", "oldest"), "investment", 5, 6);
+		assertFeed(feed("order", "oldest", "scope", "all"), 6, older, tied.get(0), tied.get(1), tied.get(2), hidden,
+				newer);
+	}
+
+	/** No {@code order}, an empty one and {@code newest} are the default order, newest first, and echo it. */
+	@Test
+	void noOrderOrAnEmptyOneIsNewestFirst() {
+		UUID older = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T08:00:00Z");
+		UUID newer = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		List.of(older, newer).forEach(post -> seeds.ok(post, "2026-10-02T08:00:00Z"));
+
+		for (MvcTestResult result : List.of(feed(), feed("order", ""), feed("order", "newest"))) {
+			assertFeed(result, 2, newer, older);
+			assertThat(result).bodyJson().extractingPath("$.order").isEqualTo("newest");
+		}
+	}
+
+	@Test
+	void anUnknownOrderIsAnInvalidRequest() {
+		for (String order : List.of("zzz", "OLDEST", "Oldest")) {
+			assertThat(feed("order", order)).as(order)
+				.hasStatus(HttpStatus.BAD_REQUEST)
+				.bodyJson()
+				.isStrictlyEqualTo("{\"detail\":\"invalid_request\"}");
+		}
+	}
+
 	@Test
 	void badFilterValuesAreAnInvalidRequest() {
 		for (String[] query : List.of(new String[] { "kind", "spolka" }, new String[] { "direction", "BULLISH" },
@@ -1410,6 +1479,11 @@ class PostsApiIT {
 
 	private static JsonNode tree(MvcTestResult result) {
 		return JSON.readTree(body(result));
+	}
+
+	/** The name–value pairs {@code condition}, then {@code more}: the parameters of {@link #feed}. */
+	private static String[] params(List<String> condition, String... more) {
+		return Stream.concat(condition.stream(), Arrays.stream(more)).toArray(String[]::new);
 	}
 
 	/** {@code GET /api/posts} as a user, with {@code params} as name–value pairs. */
