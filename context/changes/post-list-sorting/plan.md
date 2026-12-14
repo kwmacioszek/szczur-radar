@@ -559,5 +559,5 @@ Dokumenty fundamentu mówią, co S-54 dał, a co jest odłożone. Agent sprawdza
 
 #### Manual
 
-- [ ] 4.6 Właściciel akceptuje wygląd pola „Kolejność” i znacznika porządku w galerii zrzutów obok prototypu `posts-filters` (jasny i ciemny, 375 i 1280 px)
-- [ ] 4.7 Właściciel akceptuje edycję `ui-design.md` (pole „Kolejność”, znacznik bez liczenia w „Filtry: N”, „Wyczyść filtry” przywraca porządek, słowa stronicowania przy „od najstarszych”, wiersze S-54) oraz zapisy o odłożonych porządkach w PRD i roadmapie
+- [x] 4.6 Właściciel akceptuje wygląd pola „Kolejność” i znacznika porządku w galerii zrzutów obok prototypu `posts-filters` (jasny i ciemny, 375 i 1280 px)
+- [x] 4.7 Właściciel akceptuje edycję `ui-design.md` (pole „Kolejność”, znacznik bez liczenia w „Filtry: N”, „Wyczyść filtry” przywraca porządek, słowa stronicowania przy „od najstarszych”, wiersze S-54) oraz zapisy o odłożonych porządkach w PRD i roadmapie
