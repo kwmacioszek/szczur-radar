@@ -1401,6 +1401,20 @@ describe('FeedView', () => {
       expect(option(wrapper, 'Wszystkie').attributes('disabled')).toBeDefined()
     })
 
+    it('keeps its counts while the list in another order loads, which counts the same posts', async () => {
+      vi.mocked(fetchPosts).mockResolvedValueOnce(scoped([post('1')], COUNTS)).mockReturnValue(never())
+      const { wrapper, router } = await mountFeed('/posts?q=xtb')
+
+      await router.push('/posts?q=xtb&order=oldest')
+      await flushPromises()
+
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'xtb', order: 'oldest' }, 'investment')
+      expect(wrapper.find('.posts .loading-state').exists()).toBe(true)
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne 128')
+      expect(option(wrapper, 'Wszystkie').text()).toBe('Wszystkie 165')
+      expect(option(wrapper, 'Wszystkie').attributes('disabled')).toBeUndefined()
+    })
+
     it('keeps its counts while another page loads', async () => {
       vi.mocked(fetchPosts).mockResolvedValueOnce(scoped([post('1')], COUNTS)).mockReturnValue(never())
       const { wrapper } = await mountFeed()

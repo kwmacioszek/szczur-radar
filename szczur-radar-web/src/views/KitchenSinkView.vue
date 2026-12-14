@@ -1734,11 +1734,11 @@ h3 {
   margin-top: var(--space-3);
 }
 
-/* An open filter keeps room below its buttons for the panel, which overlays the page (one column at 375 px: the search
-   field's row and the buttons' row, then its five fields, "Od" and "Do" included, end about 43rem below the sample's
-   top). */
+/* An open filter keeps room below its buttons for the panel, which overlays the page (one column at 375 px: the
+   two-line description, the search field's row and the buttons' row, then its six fields, "Od", "Do" and "Kolejność"
+   included, end about 49rem below the sample's top). */
 .filter-sample.open {
-  min-height: 47rem;
+  min-height: 53rem;
 }
 
 /* A bar like the application's: positioned, so the panel opens below it, aligned to its right edge. */

@@ -95,11 +95,15 @@ const noInvestment = computed(
 )
 /**
  * The counts of the scope switch: those of the answer on screen while it belongs to the filter in the address. They do
- * not depend on the scope or the page, so they stay while another scope or page loads; the first entry, a new filter
- * loading and an error with no answer for the filter have none, and the switch is disabled.
+ * not depend on the scope, the page or the order (S-54: the API counts the same posts both ways), so they stay while
+ * another scope, page or order loads; the first entry, a new filter loading and an error with no answer for the
+ * filter have none, and the switch is disabled.
  */
 const scopeCounts = computed<ScopeCounts | null>(() =>
-  shown.value !== null && sameFilter(shown.value.filter, filter.value) ? shown.value.result.scopeCounts : null,
+  shown.value !== null &&
+  sameFilter(withoutFilterKey(shown.value.filter, 'order'), withoutFilterKey(filter.value, 'order'))
+    ? shown.value.result.scopeCounts
+    : null,
 )
 /** The rows with their pager are on screen, so a page change at the same filter can leave them there. */
 const listOnScreen = computed(() => !failed.value && shown.value !== null && shown.value.result.items.length > 0)

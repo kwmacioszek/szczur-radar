@@ -1,9 +1,9 @@
 ---
 change_id: post-list-sorting
 title: Sortowanie listy postów polem „Kolejność” w panelu filtrów (S-54)
-status: implemented
+status: impl_reviewed
 created: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-14
 archived_at: null
 ---
 

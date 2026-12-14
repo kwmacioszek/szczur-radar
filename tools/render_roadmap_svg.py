@@ -240,7 +240,7 @@ m5 = {  # lane, title (## Foundations / ## Slices), outcome (At a glance, shorte
     "S-51": ("B", "Lista postów z oceną w panelu", "użytkownik przegląda zwartą listę postów i czyta ocenę wybranego posta w panelu wysuwanym z prawej", "done", "S-48", "stream-and-inspector"),
     "S-52": ("B", "Domyślnie posty inwestycyjne", "listy domyślnie bez postów nieinwestycyjnych i odsiewu; przełącznik „Inwestycyjne N / Wszystkie M”", "done", "S-51", "investment-posts-by-default"),
     "S-53": ("B", "Podświetlone cytaty w panelu posta", "fragmenty, na których oparto ocenę, podświetlone w panelu posta; poprzedni i następny post", "done", "S-51", "reader-quote-highlighting"),
-    "S-54": ("B", "Sortowanie listy", "„Kolejność” w panelu filtrów: od najnowszych albo od najstarszych; źródło i pola oceny odłożone", "proposed", "S-51", "post-list-sorting"),
+    "S-54": ("B", "Sortowanie listy", "„Kolejność” w panelu filtrów: od najnowszych albo od najstarszych; źródło i pola oceny odłożone", "progress", "S-51", "post-list-sorting"),
     "S-55": ("B", "Filtr po dacie publikacji", "dzień albo zakres dat polami „Od” i „Do” w panelu filtrów, ze znacznikiem nad listą", "done", "S-51", "publication-date-filter"),
     "S-56": ("B", "Wyszukiwanie w treści", "pole „Szukaj w postach” nad listą; filtr po celu osobno w panelu filtrów", "done", "S-51", "post-content-search"),
     "S-57": ("C", "Katalog celów", "tabela celów z liczbą postów i udziałem stanowisk, po tekście celu, bez rozpoznawania spółek", "done", "S-52", "target-catalog"),

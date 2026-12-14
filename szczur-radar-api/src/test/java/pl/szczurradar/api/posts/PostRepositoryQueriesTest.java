@@ -76,6 +76,20 @@ class PostRepositoryQueriesTest {
 		assertThat(PostRepository.TARGET_FEED_COUNT).isEqualTo("SELECT count(DISTINCT t.post_id)" + MATCHING_TARGETS);
 	}
 
+	/**
+	 * The end shared by the three searches' texts newest first, which orders and cuts their page (S-56), as measured:
+	 * built from smaller constants since S-54, but the same bytes.
+	 */
+	@Test
+	void theSearchesPageEndIsTheSameText() {
+		assertThat(PostRepository.SEARCH_PAGE_END).isEqualTo("), counts AS (SELECT count(*) FILTER (WHERE investment)"
+				+ " AS investment, count(*) AS all_posts FROM matching),"
+				+ " page AS (SELECT id, published_at FROM matching WHERE investment OR NOT CAST(:investmentOnly AS boolean)"
+				+ " ORDER BY published_at DESC, id DESC LIMIT :size OFFSET :offset)"
+				+ " SELECT c.investment, c.all_posts, page.id FROM counts c LEFT JOIN page ON true"
+				+ " ORDER BY page.published_at DESC, page.id DESC");
+	}
+
 	@Test
 	void theFeedsPageWithoutATargetConditionOldestFirstIsTheSameTextAscending() {
 		assertThat(PostRepository.FEED_PAGE_OLDEST).isEqualTo("SELECT p.* FROM (SELECT p.id, p.published_at"
