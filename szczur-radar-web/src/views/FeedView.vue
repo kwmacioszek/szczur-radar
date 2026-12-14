@@ -68,8 +68,9 @@ let latestLoad = 0
 /** The page in the address (`?page=`, from 0), so a refresh keeps it. */
 const page = computed(() => pageFromQuery(route.query))
 /**
- * The filter in the address (`?search=&q=&kind=&direction=&from=&to=`); unknown values, more words of the search than
- * the API takes and a reversed range are dropped.
+ * The filter in the address (`?search=&q=&kind=&direction=&from=&to=&order=`); unknown values, more words of the search
+ * than the API takes and a reversed range are dropped. Its order is part of it, so another order is another list: it
+ * loads from the first page, and a step of the panel never crosses into a list in another order (`sameList`).
  */
 const filter = computed(() => filterFromQuery(route.query))
 /** The scope in the address (`?scope=all`); no key is the default, the investment posts. */
@@ -94,11 +95,15 @@ const noInvestment = computed(
 )
 /**
  * The counts of the scope switch: those of the answer on screen while it belongs to the filter in the address. They do
- * not depend on the scope or the page, so they stay while another scope or page loads; the first entry, a new filter
- * loading and an error with no answer for the filter have none, and the switch is disabled.
+ * not depend on the scope, the page or the order (S-54: the API counts the same posts both ways), so they stay while
+ * another scope, page or order loads; the first entry, a new filter loading and an error with no answer for the
+ * filter have none, and the switch is disabled.
  */
 const scopeCounts = computed<ScopeCounts | null>(() =>
-  shown.value !== null && sameFilter(shown.value.filter, filter.value) ? shown.value.result.scopeCounts : null,
+  shown.value !== null &&
+  sameFilter(withoutFilterKey(shown.value.filter, 'order'), withoutFilterKey(filter.value, 'order'))
+    ? shown.value.result.scopeCounts
+    : null,
 )
 /** The rows with their pager are on screen, so a page change at the same filter can leave them there. */
 const listOnScreen = computed(() => !failed.value && shown.value !== null && shown.value.result.items.length > 0)
@@ -448,10 +453,13 @@ watch(
               />
             </ol>
           </section>
+          <!-- The words say where each button leads in the order of the page on screen: from the oldest, the next page is
+               newer (not the order in the address while another one loads). -->
           <PagerNav
             class="list-pager"
             :page="shown.page"
             :pages="pages"
+            :labels="shown.filter.order === 'oldest' ? 'time-ascending' : 'time'"
             :busy="pagerBusy"
             @previous="goTo(shown.page - 1)"
             @next="goTo(shown.page + 1)"

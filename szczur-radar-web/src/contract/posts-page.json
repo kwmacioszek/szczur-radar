@@ -223,6 +223,7 @@
   "size": 10,
   "total": 4,
   "scope": "all",
+  "order": "newest",
   "scopeCounts": {
     "investment": 2,
     "all": 4

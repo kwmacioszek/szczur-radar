@@ -195,10 +195,10 @@ Cost: about 7 requests per day (~6 pages of entries, 1 of links) and one `auth`,
 and the conclusion (does the search return deleted elements, and in what shape; how often the paging
 is inconsistent) go into `context/changes/wykop-ingest-completeness/change.md` (`## Notes`).
 
-## Read cost (`ReadCostProbe`, target-projection, S-56, S-58)
+## Read cost (`ReadCostProbe`, target-projection, S-56, S-58, S-54)
 
-Measures the routes of the feed (`GET /api/posts`, since S-56 also with `search`), the catalogue of targets
-(`GET /api/targets`) and a target's card (`GET /api/targets/card`, S-58) on synthetic
+Measures the routes of the feed (`GET /api/posts`, since S-56 also with `search`, since S-54 also oldest first), the
+catalogue of targets (`GET /api/targets`) and a target's card (`GET /api/targets/card`, S-58) on synthetic
 data shaped as production's, no key and no model calls; it replaces S-52's and S-57's `FeedScopeCostProbe`, whose
 data (270 posts a day, 401 target keys) and literal values measured another plan than the application's. It starts a
 Postgres 18 through Testcontainers (Docker, like the `*IT`) limited to 1 CPU and without autovacuum, migrates it with
@@ -261,6 +261,14 @@ routes, all in the investment scope, page 0 unless named: the rare word `zabka`;
 with the rare target `q`; `jest` with a kind and direction; and `s&p`, the 2-letter `ai` and `na`. A route of the older
 list keeps its column "Przed"; a search has "—" there (nothing before the change to compare with), and the probe fails if
 a route of the report "before" is not among those measured.
+
+**Oldest first (S-54, `post-list-sorting`).** `GET /api/posts?order=oldest` reads a text of its own on every path
+(`FEED_PAGE_OLDEST`, `TARGET_FEED_PAGE_OLDEST`, `SEARCH_FEED_INDEXED_OLDEST`, `SEARCH_FEED_SCANNED_OLDEST`,
+`SEARCH_TARGET_FEED_OLDEST`: the same text with both columns of both `ORDER BY` ascending), which the probe chooses by
+the order as `PostRepository.findAssessedPage` and `findSearchedPage` do; the counts are the same texts in both orders.
+Its routes, in the investment scope: the list without a filter, its far page (2000), the kind and direction, the frequent
+word `jest`, and `jest` on page 40 — each named "od najstarszych", with "—" in the columns "Przed" and "Po
+target-projection".
 
 **The gate and the searches without a word for the index.** `-Dcost.threshold` judges every route but the unindexed
 ones: a search with no target condition and no word of a run of three letters or digits (`PostFilter.searchPattern()` is

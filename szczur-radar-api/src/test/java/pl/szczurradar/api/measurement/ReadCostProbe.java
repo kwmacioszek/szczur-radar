@@ -92,6 +92,7 @@ import pl.szczurradar.api.persistence.Sha256;
 import pl.szczurradar.api.pipeline.PipelineRunService;
 import pl.szczurradar.api.posts.AssessmentRepository;
 import pl.szczurradar.api.posts.PostFilter;
+import pl.szczurradar.api.posts.PostOrder;
 import pl.szczurradar.api.posts.PostRepository;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.PostStage;
@@ -111,7 +112,9 @@ import pl.szczurradar.api.user.SystemAccount;
  * measure (phase 3): {@code -Dcost.threshold=<ms>} fails every route whose worse median is above it. The threshold is
  * the measure — about 1 s of server time a route on production — divided by the factor production/probe measured
  * before the reads changed ({@code context/changes/target-projection/evidence/read-cost-before.md}: 2.21, so 450 ms
- * by the owner's decision of 2026-12-09); the probe has no default. Since S-56 (post-content-search, plan phase 2) the
+ * by the owner's decision of 2026-12-09); the probe has no default. Since S-54 (post-list-sorting) the feed's routes
+ * oldest first ({@link PostOrder#OLDEST}, the texts {@code _OLDEST}) are measured too. Since S-56 (post-content-search,
+ * plan phase 2) the
  * texts of the posts are real ones and the feed's search routes are measured too; the routes of a search that has no
  * word the trigram index can find ({@code ai}, {@code na}, {@code s&p}) are reported but outside the gate (the
  * owner's decision of 2026-12-10).
@@ -441,6 +444,17 @@ class ReadCostProbe {
 		routes.add(search(quoted(FREQUENT_SEARCH) + ", rodzaj i kierunek",
 				new PostFilter(null, FILTER_KIND, FILTER_DIRECTION, null, null, FREQUENT_SEARCH), PostScope.INVESTMENT,
 				0));
+		// Oldest first (S-54, FR-008): the texts _OLDEST, the index read backwards; no route "before" has them.
+		routes.add(feed("Lista od najstarszych, Inwestycyjne, bez filtra", none, PostScope.INVESTMENT, PostOrder.OLDEST,
+				0));
+		routes.add(feed("Lista od najstarszych, daleka strona bez filtra (strona " + FAR_PAGE + ")", none,
+				PostScope.INVESTMENT, PostOrder.OLDEST, FAR_PAGE));
+		routes.add(feed("Lista od najstarszych, rodzaj i kierunek", filter(null, FILTER_KIND, FILTER_DIRECTION, null,
+				null), PostScope.INVESTMENT, PostOrder.OLDEST, 0));
+		routes.add(search(quoted(FREQUENT_SEARCH) + ", częste słowo, od najstarszych", searching(FREQUENT_SEARCH),
+				PostScope.INVESTMENT, PostOrder.OLDEST, 0));
+		routes.add(search(quoted(FREQUENT_SEARCH) + ", daleka strona (strona " + SEARCH_FAR_PAGE + "), od najstarszych",
+				searching(FREQUENT_SEARCH), PostScope.INVESTMENT, PostOrder.OLDEST, SEARCH_FAR_PAGE));
 		routes.add(search(unindexedTitle(SYMBOL_SEARCH), searching(SYMBOL_SEARCH), PostScope.INVESTMENT, 0));
 		routes.add(search(unindexedTitle(TWO_LETTERS_ENGLISH), searching(TWO_LETTERS_ENGLISH), PostScope.INVESTMENT, 0));
 		routes.add(search(unindexedTitle(TWO_LETTERS_POLISH), searching(TWO_LETTERS_POLISH), PostScope.INVESTMENT, 0));
@@ -482,6 +496,11 @@ class ReadCostProbe {
 	 * text of the filter's posts is read, and the gate does not judge it.
 	 */
 	private static Route search(String title, PostFilter filter, PostScope scope, int page) {
+		return search(title, filter, scope, PostOrder.NEWEST, page);
+	}
+
+	/** {@link #search(String, PostFilter, PostScope, int)} in {@code order}: the text of that order, as the repository. */
+	private static Route search(String title, PostFilter filter, PostScope scope, PostOrder order, int page) {
 		List<String> words = filter.searchWords();
 		assertThat(words).as("the words of " + title).isNotEmpty().hasSizeLessThanOrEqualTo(PostFilter.MAX_SEARCH_WORDS);
 		Map<String, Object> values = new LinkedHashMap<>();
@@ -496,18 +515,27 @@ class ReadCostProbe {
 		String sql;
 		boolean unindexed = false;
 		if (filter.hasTargetCondition()) {
-			sql = PostRepository.SEARCH_TARGET_FEED;
+			sql = switch (order) {
+				case NEWEST -> PostRepository.SEARCH_TARGET_FEED;
+				case OLDEST -> PostRepository.SEARCH_TARGET_FEED_OLDEST;
+			};
 			values.put("pattern", text(filter.quotePattern()));
 			values.put("kind", text(filter.kind() == null ? null : filter.kind().value()));
 			values.put("direction", text(filter.direction() == null ? null : filter.direction().value()));
 		}
 		else if (filter.searchPattern() != null) {
-			sql = PostRepository.SEARCH_FEED_INDEXED;
+			sql = switch (order) {
+				case NEWEST -> PostRepository.SEARCH_FEED_INDEXED;
+				case OLDEST -> PostRepository.SEARCH_FEED_INDEXED_OLDEST;
+			};
 			values.put("stage", PostStage.ASSESSED.value());
 			values.put("pattern", filter.searchPattern());
 		}
 		else {
-			sql = PostRepository.SEARCH_FEED_SCANNED;
+			sql = switch (order) {
+				case NEWEST -> PostRepository.SEARCH_FEED_SCANNED;
+				case OLDEST -> PostRepository.SEARCH_FEED_SCANNED_OLDEST;
+			};
 			values.put("stage", PostStage.ASSESSED.value());
 			unindexed = true;
 		}
@@ -557,6 +585,14 @@ class ReadCostProbe {
 	 * a target condition the page and the counts of both scopes, with one the page and one count, both scopes'.
 	 */
 	private static Route feed(String name, PostFilter filter, PostScope scope, int page) {
+		return feed(name, filter, scope, PostOrder.NEWEST, page);
+	}
+
+	/**
+	 * {@link #feed(String, PostFilter, PostScope, int)} in {@code order}: the page's text of that order, as the
+	 * repository chooses it; the counts are the same texts in both orders.
+	 */
+	private static Route feed(String name, PostFilter filter, PostScope scope, PostOrder order, int page) {
 		Map<String, Object> values = new LinkedHashMap<>();
 		values.put("stage", PostStage.ASSESSED.value());
 		values.put("pattern", text(filter.quotePattern()));
@@ -568,7 +604,10 @@ class ReadCostProbe {
 		values.put("size", PAGE_SIZE);
 		values.put("offset", page * PAGE_SIZE);
 		boolean targets = filter.hasTargetCondition();
-		Bound pageStatement = Bound.of(targets ? PostRepository.TARGET_FEED_PAGE : PostRepository.FEED_PAGE, values);
+		Bound pageStatement = Bound.of(switch (order) {
+			case NEWEST -> targets ? PostRepository.TARGET_FEED_PAGE : PostRepository.FEED_PAGE;
+			case OLDEST -> targets ? PostRepository.TARGET_FEED_PAGE_OLDEST : PostRepository.FEED_PAGE_OLDEST;
+		}, values);
 		Bound countStatement = Bound.of(targets ? PostRepository.TARGET_FEED_COUNT : PostRepository.FEED_COUNTS,
 				values);
 		return new Route(name, db -> {
@@ -1622,6 +1661,9 @@ class ReadCostProbe {
 		report.append("- Trasa wyszukiwania: jedno polecenie (`SEARCH_FEED_INDEXED`, `SEARCH_FEED_SCANNED` albo z warunkiem")
 			.append(" celu `SEARCH_TARGET_FEED`, jak wybiera `findSearchedPage`) daje identyfikatory strony i liczniki obu")
 			.append(" zakresów z jednego przejścia, potem posty strony czytane po kluczu.\n");
+		report.append("- Trasy „od najstarszych” (S-54): ten sam wybór z tekstami `_OLDEST` (`FEED_PAGE_OLDEST`,")
+			.append(" `TARGET_FEED_PAGE_OLDEST`, `SEARCH_FEED_INDEXED_OLDEST` i inne: oba `ORDER BY` rosnąco w obu")
+			.append(" kolumnach), jak wybiera repozytorium według `PostOrder`; liczniki te same co „od najnowszych”.\n");
 		report.append("- Trasa listy: strona (").append(PAGE_SIZE).append(" postów) i liczniki obu zakresów, bez")
 			.append(" warunku celu `FEED_PAGE` i `FEED_COUNTS`, z warunkiem `TARGET_FEED_PAGE` i `TARGET_FEED_COUNT`")
 			.append(" (jedna liczba obu zakresów). Trasa katalogu: jedna transakcja, strumień wierszy celów")

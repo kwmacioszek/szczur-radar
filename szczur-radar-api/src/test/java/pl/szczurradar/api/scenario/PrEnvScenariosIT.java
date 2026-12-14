@@ -259,10 +259,11 @@ class PrEnvScenariosIT {
 	}
 
 	/**
-	 * S-17 step 1, S-20 step 5.2, S-27 steps 5.4–5.5, S-32's, S-55's and S-56's PR-env steps: an admin's range of
-	 * one day, no source named, ends with every step closed, each source's result, the deploy guard released, the
-	 * feed narrowed by each source's day of publication, Reddit's post in the feed with its raw payload, Wykop's post
-	 * with the model's recorded targets and found by a word of its text typed without its Polish letter.
+	 * S-17 step 1, S-20 step 5.2, S-27 steps 5.4–5.5, S-32's, S-54's, S-55's and S-56's PR-env steps: an admin's range
+	 * of one day, no source named, ends with every step closed, each source's result, the deploy guard released, the
+	 * feed oldest first as the reverse of newest first, the feed narrowed by each source's day of publication, Reddit's
+	 * post in the feed with its raw payload, Wykop's post with the model's recorded targets and found by a word of its
+	 * text typed without its Polish letter.
 	 */
 	@Test
 	void aRangeOfTwoSourcesRunsFromItsStartToTheFeed() {
@@ -309,6 +310,17 @@ class PrEnvScenariosIT {
 		assertThat(all.get("scopeCounts")).isEqualTo(feed.get("scopeCounts"));
 		List<JsonNode> items = new ArrayList<>();
 		all.get("items").forEach(items::add);
+		// S-54: the run's posts fit one page, so oldest first is that page reversed, with the same counts.
+		assertThat(items).hasSize(all.get("total").asInt());
+		assertThat(all.get("order").asString()).isEqualTo("newest");
+		JsonNode oldest = get("/api/posts?size=100&scope=all&order=oldest");
+		assertThat(oldest.get("order").asString()).isEqualTo("oldest");
+		assertThat(oldest.get("total")).isEqualTo(all.get("total"));
+		assertThat(oldest.get("scopeCounts")).isEqualTo(all.get("scopeCounts"));
+		List<String> oldestIds = new ArrayList<>();
+		oldest.get("items").forEach(item -> oldestIds.add(item.get("id").asString()));
+		assertThat(oldestIds).containsExactlyElementsOf(items.stream().map(item -> item.get("id").asString()).toList()
+			.reversed());
 		assertThat(items).filteredOn(item -> "prefilter".equals(item.at("/assessment/resultSource").asString()))
 			.hasSize(PREFILTERED);
 		assertThat(items)

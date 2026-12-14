@@ -297,14 +297,25 @@ function modelAssessment(targets: Target[], flags: Flag[], claims: Claim[] = [])
   }
 }
 
-/** The feed filter as applied from the address, every field set: four filters, the range of days counted once. */
-const activeFilter: PostFilter = { q: 'orlen', kind: 'company', direction: 'bullish', from: '2026-10-11', to: '2026-10-12' }
+/**
+ * The feed filter as applied from the address, every field set: four filters, the range of days counted once, and the
+ * order "od najstarszych", which "Filtry: N" does not count.
+ */
+const activeFilter: PostFilter = {
+  q: 'orlen',
+  kind: 'company',
+  direction: 'bullish',
+  from: '2026-10-11',
+  to: '2026-10-12',
+  order: 'oldest',
+}
 
 /**
  * The feed filter of the list's markers: the words of the search, a target and a range of days, as in the design's
- * prototype; the search is no key of the panel, so the button says "Filtry: 2".
+ * prototype, and the order "od najstarszych" (S-54), its marker last; neither the search nor the order is counted, so
+ * the button says "Filtry: 2".
  */
-const twoKeyFilter: PostFilter = { search: 'zabka', q: 'orlen', from: '2026-10-11', to: '2026-10-12' }
+const twoKeyFilter: PostFilter = { search: 'zabka', q: 'orlen', from: '2026-10-11', to: '2026-10-12', order: 'oldest' }
 
 /** The large search field's samples: empty, with words, and with more words than the API takes and its error. */
 const searchSamples = reactive({
@@ -1229,6 +1240,10 @@ const proportionSamples: {
           <PagerNav :page="6" :pages="7" />
         </li>
         <li class="variant">
+          <p class="sample-title">Lista od najstarszych, w środku: „Starsze” wstecz, „Nowsze” dalej</p>
+          <PagerNav :page="1" :pages="7" labels="time-ascending" />
+        </li>
+        <li class="variant">
           <p class="sample-title">Poprzednie i następne (lista w ustalonej kolejności), pierwsza strona</p>
           <PagerNav :page="0" :pages="5" labels="order" />
         </li>
@@ -1390,7 +1405,8 @@ const proportionSamples: {
       <ul class="samples">
         <li class="variant">
           <p class="sample-title">
-            Zamknięte, słowa w polu i dwa filtry: liczba w przycisku bez wyszukiwania, znaczniki nad listą
+            Zamknięte, słowa w polu, dwa filtry i kolejność od najstarszych: liczba w przycisku bez wyszukiwania i
+            kolejności, znaczniki nad listą
           </p>
           <FeedFilter :filter="twoKeyFilter" />
           <FilterChips class="sample-chips" :filter="twoKeyFilter" />
@@ -1400,7 +1416,9 @@ const proportionSamples: {
           <FeedFilter :filter="{}" />
         </li>
         <li class="variant filter-sample" :class="{ open: filterOpen }">
-          <p class="sample-title">Otwarte, cztery filtry z zakresem dni</p>
+          <p class="sample-title">
+            Otwarte, cztery filtry z zakresem dni i kolejność od najstarszych, której „Filtry: N” nie liczy
+          </p>
           <FeedFilter v-model:open="filterOpen" :filter="activeFilter" />
         </li>
       </ul>
@@ -1716,11 +1734,11 @@ h3 {
   margin-top: var(--space-3);
 }
 
-/* An open filter keeps room below its buttons for the panel, which overlays the page (one column at 375 px: the search
-   field's row and the buttons' row, then its five fields, "Od" and "Do" included, end about 43rem below the sample's
-   top). */
+/* An open filter keeps room below its buttons for the panel, which overlays the page (one column at 375 px: the
+   two-line description, the search field's row and the buttons' row, then its six fields, "Od", "Do" and "Kolejność"
+   included, end about 49rem below the sample's top). */
 .filter-sample.open {
-  min-height: 47rem;
+  min-height: 53rem;
 }
 
 /* A bar like the application's: positioned, so the panel opens below it, aligned to its right edge. */

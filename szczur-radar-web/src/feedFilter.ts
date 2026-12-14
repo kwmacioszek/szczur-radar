@@ -1,7 +1,8 @@
-// The feed filter in the address (`/?search=orlen&q=cdr&kind=company&direction=bullish&from=2026-10-11&to=2026-10-12`),
-// so a refresh, a link and back/forward keep it. Read leniently: a hand-made link drops what the API would refuse with
-// a 400 (an unknown value, a U+0000 in the text, more words of the search than the API takes, a page above the API's
-// largest, a day that is none, a reversed range).
+// The feed filter in the address
+// (`/?search=orlen&q=cdr&kind=company&direction=bullish&from=2026-10-11&to=2026-10-12&order=oldest`), so a refresh, a
+// link and back/forward keep it. Read leniently: a hand-made link drops what the API would refuse with a 400 (an unknown
+// value, a U+0000 in the text, more words of the search than the API takes, a page above the API's largest, a day that
+// is none, a reversed range, an order the API does not know).
 import type { LocationQuery, LocationQueryValue } from 'vue-router'
 import { DIRECTIONS, MAX_PAGE, type PostFilter, type PostScope, TARGET_KINDS } from './api/posts'
 import { normalizeWhitespace, WHITE_SPACE } from './whitespace'
@@ -91,12 +92,14 @@ function compact(filter: PostFilter): PostFilter {
   if (filter.direction) result.direction = filter.direction
   if (filter.from) result.from = filter.from
   if (filter.to) result.to = filter.to
+  if (filter.order) result.order = filter.order
   return result
 }
 
 /**
  * The filter in the address; unknown values are dropped, never sent. A day that is none is dropped, and a reversed
- * range as a whole: half of it would be a range nobody asked for.
+ * range as a whole: half of it would be a range nobody asked for. Only `oldest` is another order: `newest`, an empty and
+ * an unknown one are the default, no key, as the scope's (`scopeFromQuery`).
  */
 export function filterFromQuery(query: LocationQuery): PostFilter {
   const search = normalizeQuery(first(query.search))
@@ -111,6 +114,7 @@ export function filterFromQuery(query: LocationQuery): PostFilter {
     direction: oneOf(DIRECTIONS, first(query.direction)),
     from: range && isDay(from) ? from : undefined,
     to: range && isDay(to) ? to : undefined,
+    order: first(query.order) === 'oldest' ? 'oldest' : undefined,
   })
 }
 
@@ -130,6 +134,10 @@ export function filterToQuery(filter: PostFilter): Record<string, string> {
   return query
 }
 
+/**
+ * The filter has a condition, so its empty result is "Brak postów dla tych filtrów" and its count "Pasujące do filtra".
+ * The order is none: it narrows nothing, so a list only in another order is the list without a filter.
+ */
 export function isFilterActive(filter: PostFilter): boolean {
   return Boolean(filter.search || filter.q || filter.kind || filter.direction || filter.from || filter.to)
 }
@@ -139,8 +147,10 @@ export function isFilterActive(filter: PostFilter): boolean {
  * field of the filter's panel: it has a marker and "Wyczyść filtry" takes it off, but "Filtry: N" counts only the keys
  * of `panelFilterKeys`. `date` is the range of publication, its two address keys `from` and `to` as one filter: counted
  * once in "Filtry: N", one marker, taken off whole. It is no key of `PostFilter`, of the address or of the API.
+ * `order` is the order of the list (S-54), last: a field of the panel with its marker, which "Wyczyść filtry" takes off
+ * back to the default, but "Filtry: N" does not count it, as it narrows nothing.
  */
-export const FILTER_KEYS = ['search', 'q', 'kind', 'direction', 'date'] as const
+export const FILTER_KEYS = ['search', 'q', 'kind', 'direction', 'date', 'order'] as const
 
 export type FilterKey = (typeof FILTER_KEYS)[number]
 
@@ -149,12 +159,18 @@ export function activeFilterKeys(filter: PostFilter): FilterKey[] {
   return FILTER_KEYS.filter((key) => (key === 'date' ? Boolean(filter.from || filter.to) : Boolean(filter[key])))
 }
 
-/** The keys of the filter's panel with a value: `activeFilterKeys` without `search`, the number in "Filtry: N". */
+/**
+ * The keys of the filter's panel that narrow the list: `activeFilterKeys` without `search` (no field of the panel) and
+ * `order` (it narrows nothing), the number in "Filtry: N".
+ */
 export function panelFilterKeys(filter: PostFilter): FilterKey[] {
-  return activeFilterKeys(filter).filter((key) => key !== 'search')
+  return activeFilterKeys(filter).filter((key) => key !== 'search' && key !== 'order')
 }
 
-/** The filter without one of its keys; the others stay as they are. `date` takes off both days of the range. */
+/**
+ * The filter without one of its keys; the others stay as they are. `date` takes off both days of the range, `order` gives
+ * the default order back.
+ */
 export function withoutFilterKey(filter: PostFilter, key: FilterKey): PostFilter {
   const rest = compact(filter)
   if (key === 'date') {
@@ -173,7 +189,8 @@ export function sameFilter(a: PostFilter, b: PostFilter): boolean {
     a.kind === b.kind &&
     a.direction === b.direction &&
     (a.from ?? '') === (b.from ?? '') &&
-    (a.to ?? '') === (b.to ?? '')
+    (a.to ?? '') === (b.to ?? '') &&
+    a.order === b.order
   )
 }
 

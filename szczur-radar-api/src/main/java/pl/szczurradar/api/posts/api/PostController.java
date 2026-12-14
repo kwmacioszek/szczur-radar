@@ -40,6 +40,7 @@ import pl.szczurradar.api.posts.FeedPage;
 import pl.szczurradar.api.posts.Post;
 import pl.szczurradar.api.posts.PostFilter;
 import pl.szczurradar.api.posts.PostNotFoundException;
+import pl.szczurradar.api.posts.PostOrder;
 import pl.szczurradar.api.posts.PostRepository;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.PostStage;
@@ -48,10 +49,10 @@ import pl.szczurradar.api.raw.RawPayloadStore;
 import pl.szczurradar.api.sources.Source;
 
 /**
- * The feed (US-01, FR-006, FR-007): assessed posts, newest first, each with its latest {@code ok}
- * assessment, optionally filtered by that assessment (FR-011a), by the day of publication (FR-035) and by words of
- * its title and body (FR-036); and one assessed post (US-01, FR-009, its original's link FR-010) with its source's
- * raw payload (FR-009). Any logged-in user (deny-by-default in {@code SecurityConfig}).
+ * The feed (US-01, FR-006, FR-007): assessed posts, newest first or oldest first (FR-008), each with its latest
+ * {@code ok} assessment, optionally filtered by that assessment (FR-011a), by the day of publication (FR-035) and by
+ * words of its title and body (FR-036); and one assessed post (US-01, FR-009, its original's link FR-010) with its
+ * source's raw payload (FR-009). Any logged-in user (deny-by-default in {@code SecurityConfig}).
  */
 @RestController
 public class PostController {
@@ -93,16 +94,18 @@ public class PostController {
 
 	/**
 	 * {@code page} from 0 to {@link PageLimits#MAX_PAGE} (more is a 400 {@code invalid_request}, an offset the
-	 * database cannot take); {@code size} 1–100, default 50; ordered by {@code publishedAt} then id, newest
-	 * first. {@code scope} ({@link PostScope}, FR-007): {@code investment} — the default — leaves out the posts
-	 * whose latest {@code ok} assessment the prefilter made or found {@code not_investment_related};
-	 * {@code all} keeps every assessed post. The filter (FR-011a; {@link PostRepository#findAssessedPage})
-	 * keeps the posts whose latest {@code ok} assessment has one target meeting every given condition:
-	 * {@code q} — its {@code anchor.quote} contains the text, case-insensitively (white space at both ends
-	 * ignored; blank = no condition; at most 100 characters); {@code kind} — its kind; {@code direction} — the
-	 * direction of the author's stance on it. {@code scope}, {@code kind} and {@code direction} take contract
-	 * values ({@code all}, {@code macro_topic}, {@code bullish}). {@code from} and {@code to} are days of
-	 * publication in the Warsaw calendar ({@link PipelineRunService#ZONE}), {@code yyyy-MM-dd}, both inclusive
+	 * database cannot take); {@code size} 1–100, default 50. {@code order} ({@link PostOrder}, FR-008):
+	 * {@code newest} — the default — orders by {@code publishedAt} then id, newest first; {@code oldest} by the same
+	 * two, oldest first; the counts are the same in both. {@code scope} ({@link PostScope}, FR-007):
+	 * {@code investment} — the default — leaves out the posts whose latest {@code ok} assessment the prefilter made or
+	 * found {@code not_investment_related}; {@code all} keeps every assessed post. The filter (FR-011a;
+	 * {@link PostRepository#findAssessedPage}) keeps the posts whose latest {@code ok} assessment has one target
+	 * meeting every given condition: {@code q} — its {@code anchor.quote} contains the text, case-insensitively (white
+	 * space at both ends ignored; blank = no condition; at most 100 characters); {@code kind} — its kind;
+	 * {@code direction} — the direction of the author's stance on it. {@code order}, {@code scope}, {@code kind} and
+	 * {@code direction} take contract values ({@code oldest}, {@code all}, {@code macro_topic}, {@code bullish}); an
+	 * empty {@code order} or {@code scope} is its default. {@code from} and {@code to} are days of publication in the
+	 * Warsaw calendar ({@link PipelineRunService#ZONE}), {@code yyyy-MM-dd}, both inclusive
 	 * and each optional (empty = no bound; one day is {@code from} = {@code to}); no limit on the range's length,
 	 * and a day to come gives an empty page. An unknown value, a longer {@code q} or one with a NUL character
 	 * (which Postgres text cannot hold), a day in another format or with a year outside 1–9999, or {@code from}
@@ -125,6 +128,7 @@ public class PostController {
 			@RequestParam(required = false) @DateTimeFormat(pattern = DAY) @Nullable LocalDate from,
 			@RequestParam(required = false) @DateTimeFormat(pattern = DAY) @Nullable LocalDate to,
 			@RequestParam(defaultValue = "investment") PostScope scope,
+			@RequestParam(defaultValue = "newest") PostOrder order,
 			@RequestParam(required = false) @Size(max = PostFilter.MAX_QUERY_LENGTH) @Pattern(regexp = "[^\\x00]*") @Nullable String search) {
 		if (outOfRange(from) || outOfRange(to) || (from != null && to != null && from.isAfter(to))) {
 			throw new InvalidDaysException();
@@ -135,12 +139,12 @@ public class PostController {
 		if (filter.searchWords().size() > PostFilter.MAX_SEARCH_WORDS) {
 			throw new TooManySearchWordsException();
 		}
-		FeedPage found = posts.findAssessedPage(filter, scope, page, size);
+		FeedPage found = posts.findAssessedPage(filter, scope, order, page, size);
 		Map<UUID, Assessment> latestOk = assessments.findLatestOk(found.posts().stream().map(Post::getId).toList())
 			.stream()
 			.collect(Collectors.toMap(Assessment::getPostId, Function.identity()));
 		return new PostPage(found.posts().stream().map(post -> PostItem.of(post, latestOk.get(post.getId()))).toList(),
-				page, size, found.counts().of(scope), scope, found.counts());
+				page, size, found.counts().of(scope), scope, order, found.counts());
 	}
 
 	/** One assessed post, as an item of the feed. */
@@ -215,9 +219,11 @@ public class PostController {
 	 *
 	 * @param total the posts of {@code scope} after the filter: {@code scopeCounts} of {@code scope}
 	 * @param scope the scope applied
+	 * @param order the order applied: the counts are the same in both
 	 * @param scopeCounts the posts of each scope after the same filter
 	 */
-	record PostPage(List<PostItem> items, int page, int size, long total, PostScope scope, ScopeCounts scopeCounts) {
+	record PostPage(List<PostItem> items, int page, int size, long total, PostScope scope, PostOrder order,
+			ScopeCounts scopeCounts) {
 	}
 
 	/**
