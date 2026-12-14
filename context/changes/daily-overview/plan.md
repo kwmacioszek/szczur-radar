@@ -680,4 +680,4 @@ Wdrożenie zmienia też ekran startowy. Zakładki na `/?q=…` prowadzą odtąd 
 
 #### Manual
 
-- [ ] 5.9 Właściciel akceptuje przegląd na zrzutach obok prototypu i zmieniony prototyp `overview.html`; po akceptacji wiersz w „Decyzji właściciela”
+- [x] 5.9 Właściciel akceptuje przegląd na zrzutach obok prototypu i zmieniony prototyp `overview.html`; po akceptacji wiersz w „Decyzji właściciela”
