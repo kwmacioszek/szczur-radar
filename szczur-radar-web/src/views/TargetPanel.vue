@@ -1,37 +1,45 @@
 <script setup lang="ts">
-// The route of a target's card (`/targets/:name`, S-58), the catalogue's child: the card in a SidePanel over the
-// catalogue, which stays mounted under it (TargetsView renders this with the rows of its page). The card is read from
-// the API for the key in the address and the catalogue's period and scope (`fetchTargetCard`); the answer of an earlier
-// request is dropped. Until it is there, and after its error, the card's heading is the target's name from the row of
+// The route of a target's card, the child of a list of targets: the card in a SidePanel over the list, which stays
+// mounted under it (the list's view renders this with the rows of its page). Over the catalogue it is `/targets/:name`
+// (S-58, TargetsView), over the day's overview `/day/:name` (S-59). The card knows no route of its own: the route that
+// draws it gives, as its props, the list's route (`listRoute`), its own (`cardRoute`) and how the address says the days
+// the list counts (`rangeFromQuery`: the catalogue's period, or the overview's day). The card is read from the API for
+// the key in the address and the list's days and scope (`fetchTargetCard`); the answer of an earlier request is
+// dropped. Until it is there, and after its error, the card's heading is the target's name from the row of
 // the catalogue's page, or the key when the row is not on it, so the dialog is always named by its target. Another
 // scope (the card's switch, which writes it into the address) reads the card again and keeps it on screen meanwhile.
-// Closing (its button, Escape, the scrim) goes back in history when the entry before is the same catalogue, so the
-// catalogue stays where it was, and otherwise replaces the address with the catalogue's; the browser's "back" closes it
-// as well. As it goes it tells TargetsView which target it showed (`closed`), and TargetsView puts the focus back on
-// that target's row.
-// The bar steps to the previous and the next target of the catalogue (`step`): TargetsView knows the target's place in
-// the catalogue (`position`), changes the address, loads the neighbouring page when the step crosses one (`stepping`)
-// and says when that failed (`stepError`). After a step the focus stays on the pressed button (on the target's name once
+// Closing (its button, Escape, the scrim) goes back in history when the entry before is the same list, so the list
+// stays where it was, and otherwise replaces the address with the list's; the browser's "back" closes it as well. As it
+// goes it tells the list's view which target it showed (`closed`), and that view puts the focus back where it belongs.
+// The bar steps to the previous and the next target of the list (`step`): the list's view knows the target's place in
+// it (`position`), changes the address, loads the neighbouring page when the step crosses one (`stepping`) and says
+// when that failed (`stepError`). After a step the focus stays on the pressed button (on the target's name once
 // that button is off, at an end of the catalogue) and a status region, empty until the first step, says
 // "Cel N z M: name". The same choreography as a post's panel over the list (PostPanel).
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { type LocationQuery, useRoute, useRouter } from 'vue-router'
 import type { PostScope } from '../api/posts'
 import { ApiError } from '../api/client'
-import { type TargetCard, type TargetItem, fetchTargetCard } from '../api/targets'
+import { type TargetCard, type TargetItem, type TargetRange, fetchTargetCard } from '../api/targets'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
 import LoadingState from '../components/LoadingState.vue'
 import SidePanel from '../components/SidePanel.vue'
 import TargetCardContent from '../components/TargetCardContent.vue'
 import TargetPanelBar from '../components/TargetPanelBar.vue'
-import { scopeToQuery } from '../feedFilter'
+import { scopeFromQuery, scopeToQuery } from '../feedFilter'
 import { type PanelPosition, type StepDirection, usePanelClose, usePanelSteps } from '../panelSteps'
-import { targetsFromQuery } from '../targetsQuery'
+import type { TargetCardRoute, TargetListRoute } from '../targetCardRoutes'
 
 const props = withDefaults(
   defineProps<{
-    /** The rows of the catalogue's page on screen; empty while it loads or after its error. */
+    /** The route of the list the card stands over (`targets`), where closing goes. */
+    listRoute: TargetListRoute
+    /** The card's own route (`target`), a child of `listRoute` with the key as its `name`. */
+    cardRoute: TargetCardRoute
+    /** The days the list in the address counts (the catalogue's period, the overview's day): the card counts the same. */
+    rangeFromQuery: (query: LocationQuery) => TargetRange
+    /** The rows of the list's page on screen; empty while it loads or after its error. */
     items?: TargetItem[]
     /** The target's place in the catalogue on screen; null when it is not on that page (or with no catalogue). */
     position?: PanelPosition | null
@@ -43,7 +51,7 @@ const props = withDefaults(
   { items: () => [], position: null, stepping: null, stepError: null },
 )
 const emit = defineEmits<{
-  /** The card of this target is gone (closed, or the address left it): the catalogue takes the focus back. */
+  /** The card of this target is gone (closed, or the address left it): the list's view takes the focus back. */
   closed: [key: string]
   /** The bar asks for the previous or the next target of the catalogue. */
   step: [direction: StepDirection]
@@ -77,9 +85,14 @@ const openedKey = ref<string | null>(null)
 
 
 /** The key in the address; null while the router leaves this route. */
-const key = computed(() => (route.name === 'target' && typeof route.params.name === 'string' ? route.params.name : null))
-/** The catalogue's period and scope in the address: the card counts the same posts. */
-const address = computed(() => targetsFromQuery(route.query))
+const key = computed(() =>
+  route.name === props.cardRoute && typeof route.params.name === 'string' ? route.params.name : null,
+)
+/** The list's days and scope in the address: the card counts the same posts. */
+const range = computed(() => props.rangeFromQuery(route.query))
+const scope = computed(() => scopeFromQuery(route.query))
+/** The days as one value, so another period or day reads the card again and the same ones do not. */
+const rangeKey = computed(() => ('period' in range.value ? `period:${range.value.period}` : `day:${range.value.day}`))
 
 /** The target's row on the catalogue's page on screen, if it is there. */
 const row = computed(() => props.items.find((item) => item.key === openedKey.value) ?? null)
@@ -87,7 +100,11 @@ const row = computed(() => props.items.find((item) => item.key === openedKey.val
 const name = computed(() => card.value?.name ?? row.value?.name ?? openedKey.value ?? '')
 /** The bar's kind: the card's (null when no post of the period names it), or the row's until it is there. */
 const kind = computed(() => (card.value ? card.value.kind : (row.value?.kind ?? null)))
-const period = computed(() => card.value?.period ?? address.value.period)
+/** The bar's days: the card's, or the address's until it is there. */
+const barRange = computed<TargetRange>(() => {
+  if (!card.value) return range.value
+  return card.value.period ? { period: card.value.period } : { day: card.value.from }
+})
 
 /**
  * Another target: its card is read, its name heads the panel at once. An opening that is no step puts the focus on the
@@ -104,7 +121,7 @@ function open(keyToOpen: string): void {
   })
 }
 
-/** The bar's steps through the catalogue (src/panelSteps.ts): TargetsView moves the address, this panel the focus. */
+/** The bar's steps through the list (src/panelSteps.ts): the list's view moves the address, this panel the focus. */
 const steps = usePanelSteps({
   position: () => props.position,
   stepping: () => props.stepping,
@@ -118,7 +135,7 @@ const steps = usePanelSteps({
 const { announcement } = steps
 
 /**
- * The card of the target in the catalogue's period and scope of the address.
+ * The card of the target in the list's days and scope of the address.
  * - `keep`: another scope of the card on screen: it stays, busy, and the focus stays on the switch; an error replaces
  *   it, and the focus goes to the name;
  * - `retry`: from the error's own button, whose error stays until the answer. The busy button loses the focus, so after
@@ -126,12 +143,13 @@ const { announcement } = steps
  */
 async function load(keyToLoad: string, { keep = false, retry = false } = {}): Promise<void> {
   const current = ++latestLoad
-  const { period: periodToLoad, scope } = address.value
+  const rangeToLoad = range.value
+  const scopeToLoad = scope.value
   retrying.value = retry
   refreshing.value = keep
   if (!keep && !retry) state.value = 'loading'
   try {
-    const result = await fetchTargetCard(keyToLoad, periodToLoad, scope)
+    const result = await fetchTargetCard(keyToLoad, rangeToLoad, scopeToLoad)
     if (current !== latestLoad) return
     card.value = result
     state.value = 'loaded'
@@ -161,39 +179,39 @@ function retry(): void {
 }
 
 /**
- * Another scope of the posts on the target: into the address, as the catalogue's own switch, the page kept. With
- * `replace`, as a step: the card stays one entry of the history, so "back" still closes it and "Zamknij cel" never
- * leaves an entry of the card behind the catalogue.
+ * Another scope of the posts on the target: into the address, as the list's own switch, the page kept. With `replace`,
+ * as a step: the card stays one entry of the history, so "back" still closes it and "Zamknij cel" never leaves an entry
+ * of the card behind the list.
  */
-function changeScope(scope: PostScope): void {
+function changeScope(next: PostScope): void {
   if (openedKey.value === null) return
   void router.replace({
-    name: 'target',
+    name: props.cardRoute,
     params: { name: openedKey.value },
-    query: { ...route.query, scope: undefined, ...scopeToQuery(scope) },
+    query: { ...route.query, scope: undefined, ...scopeToQuery(next) },
   })
 }
 
-/** Back to the catalogue the card was opened from, at the same place; to the catalogue with the same query otherwise. */
-const close = usePanelClose(() => ({ name: 'targets', query: route.query }))
+/** Back to the list the card was opened from, at the same place; to the list with the same query otherwise. */
+const close = usePanelClose(() => ({ name: props.listRoute, query: route.query }))
 
 /**
  * An address whose key is not normalized (`/targets/ORLEN`, `/targets/%23orlen`, typed or from outside) gets the card's
- * own key, the catalogue's (`replace`), so the catalogue finds its row, its place and its steps; the card stays.
+ * own key, the list's (`replace`), so the list finds its row, its place and its steps; the card stays.
  */
 function canonicalize(loaded: string, cardKey: string): void {
   if (cardKey === loaded || key.value !== loaded) return
   openedKey.value = cardKey
-  void router.replace({ name: 'target', params: { name: cardKey }, query: route.query })
+  void router.replace({ name: props.cardRoute, params: { name: cardKey }, query: route.query })
 }
 
-// Another target opens its card; another period or scope of the same target reads it again, keeping it on screen. The
-// address moving to the normalized key of the card on screen (`canonicalize`) is neither.
+// Another target opens its card; other days or another scope of the same target read it again, keeping it on screen.
+// The address moving to the normalized key of the card on screen (`canonicalize`) is neither.
 watch(
-  [key, () => address.value.period, () => address.value.scope],
-  ([next, period, scope], previous) => {
+  [key, rangeKey, scope],
+  ([next, days, scopeNow], previous) => {
     if (next === null) return
-    if (next === openedKey.value && previous?.[1] === period && previous?.[2] === scope && previous?.[0] !== next) return
+    if (next === openedKey.value && previous?.[1] === days && previous?.[2] === scopeNow && previous?.[0] !== next) return
     if (next !== openedKey.value) open(next)
     else void load(next, { keep: state.value === 'loaded' })
   },
@@ -212,7 +230,7 @@ onBeforeUnmount(() => {
       <TargetPanelBar
         ref="bar"
         :kind="kind"
-        :period="period"
+        :range="barRange"
         :position="position"
         :stepping="stepping"
         :step-error="stepError"
@@ -228,7 +246,7 @@ onBeforeUnmount(() => {
         :name="name"
         :heading-id="headingId"
         :card="state === 'loaded' ? card : null"
-        :scope="address.scope"
+        :scope="scope"
         @update:scope="changeScope"
       >
         <LoadingState v-if="state === 'loading'" shape="lines" :count="4" />

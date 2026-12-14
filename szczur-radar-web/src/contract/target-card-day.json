@@ -1,0 +1,49 @@
+{
+  "key": "orlen",
+  "name": "Orlen",
+  "kind": "company",
+  "period": null,
+  "from": "2026-10-16",
+  "to": "2026-10-16",
+  "scope": "investment",
+  "scopeCounts": {
+    "investment": 2,
+    "all": 2
+  },
+  "posts": 2,
+  "bullish": 1,
+  "bearish": 1,
+  "other": 0,
+  "statements": [
+    {
+      "postId": "<uuid>",
+      "source": "reddit",
+      "channel": "stocks",
+      "itemType": "post",
+      "publishedAt": "<instant>",
+      "title": "Orlen po wynikach",
+      "author": "uzytkownik1",
+      "stances": [
+        {
+          "direction": "bullish",
+          "hedged": true
+        }
+      ]
+    },
+    {
+      "postId": "<uuid>",
+      "source": "wykop",
+      "channel": "gielda",
+      "itemType": "post",
+      "publishedAt": "<instant>",
+      "title": null,
+      "author": "uzytkownik1",
+      "stances": [
+        {
+          "direction": "bearish",
+          "hedged": false
+        }
+      ]
+    }
+  ]
+}

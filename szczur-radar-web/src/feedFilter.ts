@@ -47,7 +47,7 @@ export function normalizeQuery(text: string | undefined): string | undefined {
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
-/** The latest year of a day of publication, the API's (`PostController.MAX_YEAR`, `limits.dayMaxYear`); the earliest is 1. */
+/** The latest year of a day of publication, the API's (`PublicationDay.MAX_YEAR`, `limits.dayMaxYear`); the earliest is 1. */
 export const DAY_MAX_YEAR = 9999
 
 function daysInMonth(year: number, month: number): number {

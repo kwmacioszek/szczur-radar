@@ -17,6 +17,7 @@ vi.mock('../api/notifications', () => ({
 }))
 // The pages inside the shell are not under test: each is an empty component, the routes stay the real ones.
 const page = vi.hoisted(() => ({ render: () => null }))
+vi.mock('../views/OverviewView.vue', () => ({ default: page }))
 vi.mock('../views/FeedView.vue', () => ({ default: page }))
 vi.mock('../views/PostPanel.vue', () => ({ default: page }))
 vi.mock('../views/admin/AdminPanelView.vue', () => ({ default: page }))
@@ -87,6 +88,8 @@ describe('AppShell', () => {
     })
 
     it.each([
+      ['/', 'column-wide'],
+      ['/day/orlen', 'column-wide'],
       ['/admin', 'column-wide'],
       ['/admin/runs/1', 'column-narrow'],
     ])('puts %s in the %s container, inside main', async (path, expected) => {
@@ -134,17 +137,25 @@ describe('AppShell', () => {
   })
 
   describe('navigation', () => {
-    it('gives a plain user "Posty" and "Cele"', async () => {
+    it('gives a plain user "Przegląd", "Posty" and "Cele"', async () => {
       const { wrapper } = await mountShell('user')
-      expect(wrapper.findAll('nav a').map((item) => item.text())).toEqual(['Posty', 'Cele'])
+      expect(wrapper.findAll('nav a').map((item) => item.text())).toEqual(['Przegląd', 'Posty', 'Cele'])
     })
 
-    it('gives an admin "Posty", "Cele" and "Panel admina"', async () => {
+    it('gives an admin "Przegląd", "Posty", "Cele" and "Panel admina"', async () => {
       const { wrapper } = await mountShell('admin')
-      expect(wrapper.findAll('nav a').map((item) => item.text())).toEqual(['Posty', 'Cele', 'Panel admina'])
+      expect(wrapper.findAll('nav a').map((item) => item.text())).toEqual(['Przegląd', 'Posty', 'Cele', 'Panel admina'])
+    })
+
+    it('leads "Przegląd" to the day\'s overview, the start screen', async () => {
+      const { wrapper } = await mountShell('user')
+      expect(link(wrapper, 'Przegląd').attributes('href')).toBe('/')
     })
 
     it.each([
+      ['/', 'Przegląd'],
+      ['/?day=2026-10-12', 'Przegląd'],
+      ['/day/orlen', 'Przegląd'],
       ['/posts', 'Posty'],
       ['/posts/1', 'Posty'],
       ['/targets', 'Cele'],
@@ -262,6 +273,26 @@ describe('AppShell', () => {
 
       // Leaving the catalogue is a page change.
       await router.push('/posts')
+      await flushPromises()
+      expect(fetchFreshness).toHaveBeenCalledTimes(2)
+    })
+
+    it("does not read it again when the overview changes its keys or a target's card of the day opens, steps or closes, even a minute later", async () => {
+      const { router } = await mountShell('user', '/?day=2026-10-12')
+      vi.setSystemTime(START.getTime() + MINUTE)
+
+      await router.push('/?day=2026-10-11')
+      await router.push('/?day=2026-10-11&scope=all&page=1')
+      await router.push('/day/orlen?day=2026-10-11&scope=all&page=1')
+      await router.replace('/day/pge?day=2026-10-11&scope=all&page=1')
+      await router.replace('/day/pge?day=2026-10-11&page=1')
+      await router.replace('/?day=2026-10-11&page=1')
+      await flushPromises()
+      expect(fetchFreshness).toHaveBeenCalledTimes(1)
+
+      // A card of the day and a card of the catalogue are two screens.
+      await router.push('/day/pge?day=2026-10-11')
+      await router.push('/targets/pge')
       await flushPromises()
       expect(fetchFreshness).toHaveBeenCalledTimes(2)
     })

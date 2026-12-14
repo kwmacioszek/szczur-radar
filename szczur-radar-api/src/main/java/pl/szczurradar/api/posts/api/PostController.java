@@ -66,20 +66,6 @@ public class PostController {
 		.disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
 		.build();
 
-	/**
-	 * The format of {@code from} and {@code to}: exactly {@code yyyy-MM-dd}. Spring parses a pattern strictly, so
-	 * an offset ({@code 2026-10-11Z}, which {@code ISO.DATE} would take) or a one-digit month is a type mismatch.
-	 */
-	private static final String DAY = "uuuu-MM-dd";
-
-	/**
-	 * The latest year {@code from} and {@code to} may have; the earliest is 1. The pattern takes signed years up to
-	 * {@link LocalDate#MAX}, whose next day throws and whose instant Postgres' {@code timestamptz} cannot hold — a
-	 * 500 instead of a 400. Four digits, as the SPA's date field gives. The SPA's copy is {@code dayMaxYear} in
-	 * {@code rules.json} ({@code SpaRulesTest}).
-	 */
-	public static final int MAX_YEAR = 9999;
-
 	private final PostRepository posts;
 
 	private final AssessmentRepository assessments;
@@ -125,13 +111,14 @@ public class PostController {
 			@RequestParam(required = false) @Size(max = PostFilter.MAX_QUERY_LENGTH) @Pattern(regexp = "[^\\x00]*") @Nullable String q,
 			@RequestParam(required = false) @Nullable TargetKind kind,
 			@RequestParam(required = false) @Nullable Direction direction,
-			@RequestParam(required = false) @DateTimeFormat(pattern = DAY) @Nullable LocalDate from,
-			@RequestParam(required = false) @DateTimeFormat(pattern = DAY) @Nullable LocalDate to,
+			@RequestParam(required = false) @DateTimeFormat(pattern = PublicationDay.DAY) @Nullable LocalDate from,
+			@RequestParam(required = false) @DateTimeFormat(pattern = PublicationDay.DAY) @Nullable LocalDate to,
 			@RequestParam(defaultValue = "investment") PostScope scope,
 			@RequestParam(defaultValue = "newest") PostOrder order,
 			@RequestParam(required = false) @Size(max = PostFilter.MAX_QUERY_LENGTH) @Pattern(regexp = "[^\\x00]*") @Nullable String search) {
-		if (outOfRange(from) || outOfRange(to) || (from != null && to != null && from.isAfter(to))) {
-			throw new InvalidDaysException();
+		if (PublicationDay.outOfRange(from) || PublicationDay.outOfRange(to)
+				|| (from != null && to != null && from.isAfter(to))) {
+			throw new InvalidDayException("invalid days of publication");
 		}
 		Instant publishedFrom = from == null ? null : from.atStartOfDay(PipelineRunService.ZONE).toInstant();
 		Instant publishedBefore = to == null ? null : to.plusDays(1).atStartOfDay(PipelineRunService.ZONE).toInstant();
@@ -171,19 +158,9 @@ public class PostController {
 		return ApiError.response(ErrorCode.POST_NOT_FOUND);
 	}
 
-	@ExceptionHandler(InvalidDaysException.class)
-	ResponseEntity<ApiError> invalidDays() {
-		return ApiError.response(ErrorCode.INVALID_REQUEST);
-	}
-
 	@ExceptionHandler(TooManySearchWordsException.class)
 	ResponseEntity<ApiError> tooManySearchWords() {
 		return ApiError.response(ErrorCode.INVALID_REQUEST);
-	}
-
-	/** Whether {@code day} is given and its year is outside 1–{@value #MAX_YEAR}. */
-	private static boolean outOfRange(@Nullable LocalDate day) {
-		return day != null && (day.getYear() < 1 || day.getYear() > MAX_YEAR);
 	}
 
 	/** The post {@code id} if it is assessed; an unknown id and any other stage are alike not found. */
@@ -191,18 +168,6 @@ public class PostController {
 		return posts.findById(id)
 			.filter(post -> post.getStage() == PostStage.ASSESSED)
 			.orElseThrow(() -> new PostNotFoundException(id));
-	}
-
-	/**
-	 * The feed's {@code from} or {@code to} with a year outside 1–{@value #MAX_YEAR}, or {@code from} after
-	 * {@code to}: a 400 {@code invalid_request}.
-	 */
-	private static final class InvalidDaysException extends RuntimeException {
-
-		InvalidDaysException() {
-			super("invalid days of publication");
-		}
-
 	}
 
 	/** The feed's {@code search} with more than {@value PostFilter#MAX_SEARCH_WORDS} words: a 400 {@code invalid_request}. */

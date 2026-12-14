@@ -168,6 +168,13 @@ const UNKNOWN = id(9, 9)
 const INVESTMENT_11_10 = 66
 const ADMIN_EMAIL = 'admin@szczur-radar.pl'
 const PIPELINE_RUNS = '/api/admin/pipeline-runs'
+/** The Warsaw days of the feed's posts (the mock's header): 10.10 has 2, 11.10 85 and 12.10 78. */
+const FEED_DAYS = ['2026-10-10', '2026-10-11', '2026-10-12'] as const
+const STATEMENT_ENUMS: Record<string, ValueSet> = {
+  '$.statements[].source': 'source',
+  '$.statements[].itemType': 'itemType',
+  '$.statements[].stances[].direction': 'direction',
+}
 
 // The days of the start rows are relative to NOW, and the behavior tests pin the clock to it (the mock's "today" is
 // read when it is installed), so no midnight in Warsaw falls between the two. FIXED_NOW is the E2E tests' moment too.
@@ -336,6 +343,95 @@ const ROUTES: Route[] = [
           '$.statements[].itemType': 'itemType',
           '$.statements[].stances[].direction': 'direction',
         },
+      },
+    ],
+  },
+  {
+    // Every day of the feed's posts in both scopes, and a day without posts (yesterday of FIXED_NOW).
+    name: 'GET /api/targets?day (each day of the feed in both scopes, and a day without posts)',
+    request: { method: 'GET', path: '/api/targets?day=2026-10-12' },
+    fetch: async () => {
+      const api = await installMock({ now: FIXED_NOW })
+      const bodies: unknown[] = []
+      for (const day of [...FEED_DAYS, dMinus(1)]) {
+        bodies.push(...(await pages(api, '/api/targets', 4, `&day=${day}`)).bodies)
+        bodies.push(await ok(api, 'GET', `/api/targets?day=${day}&scope=all&order=name`))
+      }
+      return bodies
+    },
+    checks: [
+      {
+        at: '$',
+        refs: [
+          { file: 'targets-page-day.json', at: '$' },
+          { file: 'targets-page.json', at: '$' },
+        ],
+        stop: ['$.items[]'],
+        enums: { '$.period': 'targetPeriod', '$.order': 'targetOrder', '$.scope': 'postScope' },
+      },
+      {
+        at: '$.items[]',
+        refs: [
+          { file: 'targets-page-day.json', at: '$.items[]' },
+          { file: 'targets-page.json', at: '$.items[]' },
+        ],
+        enums: { '$.kind': 'targetKind' },
+      },
+    ],
+  },
+  {
+    // A key with one stance (orlen), one post with two stances on the key (pge, 11.10, feed post 101), the scope all,
+    // and a key the day's posts do not name.
+    name: 'GET /api/targets/card?day (one and two stances, both scopes, a key the day does not name)',
+    request: { method: 'GET', path: '/api/targets/card?key=orlen&day=2026-10-12' },
+    fetch: async () => {
+      const api = await installMock({ now: FIXED_NOW })
+      const card = (query: string) => ok(api, 'GET', `/api/targets/card?${query}`)
+      return [
+        await card('key=orlen&day=2026-10-12'), await card('key=pge&day=2026-10-11'),
+        await card('key=cdr&day=2026-10-11&scope=all'), await card(`key=orlen&day=${dMinus(1)}`),
+      ]
+    },
+    checks: [
+      {
+        at: '$',
+        refs: [
+          { file: 'target-card-day.json', at: '$' },
+          { file: 'target-card.json', at: '$' },
+          { file: 'target-card-empty.json', at: '$' },
+        ],
+        enums: { '$.period': 'targetPeriod', '$.scope': 'postScope', '$.kind': 'targetKind', ...STATEMENT_ENUMS },
+      },
+    ],
+  },
+  {
+    // Each day of the feed in both scopes, yesterday of FIXED_NOW (no post, an earlier day with some) and a day before
+    // every post (no post, no earlier day).
+    name: 'GET /api/overview (each day of the feed in both scopes, an empty day with and without an earlier one)',
+    request: { method: 'GET', path: '/api/overview?day=2026-10-12' },
+    fetch: async () => {
+      const api = await installMock({ now: FIXED_NOW })
+      const bodies: unknown[] = []
+      for (const day of FEED_DAYS) {
+        for (const scope of ['investment', 'all']) bodies.push(await ok(api, 'GET', `/api/overview?day=${day}&scope=${scope}`))
+      }
+      bodies.push(await ok(api, 'GET', '/api/overview'), await ok(api, 'GET', '/api/overview?day=2026-10-09'))
+      return bodies
+    },
+    checks: [
+      {
+        at: '$',
+        refs: [
+          { file: 'overview.json', at: '$' },
+          { file: 'overview-empty.json', at: '$' },
+        ],
+        stop: ['$.top[]'],
+        enums: { '$.scope': 'postScope', '$.sources[].source': 'source' },
+      },
+      {
+        at: '$.top[]',
+        refs: [{ file: 'overview.json', at: '$.top[]' }],
+        enums: { '$.kind': 'targetKind', ...STATEMENT_ENUMS },
       },
     ],
   },
@@ -761,12 +857,39 @@ const ROWS: Row[] = [
     name: `the card with ${query.slice(0, 24) || 'no query'} is a bad request`, method: 'GET',
     path: `/api/targets/card?${query}`, status: 400, detail: 'invalid_request',
   })),
+  // one day instead of a period (S-59): a day of publication (posts/api/PublicationDay), never with a period
+  ...['day=2026-10-12', 'day=', 'period=&day=2026-10-12', 'day=0001-01-01', 'day=9999-12-31', 'day=2026-10-12&order=name'].flatMap((query): Row[] => [
+    { name: `the catalogue with ${query} is allowed`, method: 'GET', path: `/api/targets?${query}`, status: 200 },
+    { name: `the card with ${query} is allowed`, method: 'GET', path: `/api/targets/card?key=orlen&${query}`, status: 200 },
+  ]),
+  ...['period=7d&day=2026-10-12', 'period=yesterday&day=2026-10-19', 'day=2026-13-01', 'day=2026-02-30', 'day=2026-10-1',
+    'day=12.10.2026', 'day=0000-10-12', 'day=10000-01-01', 'day=2026-10-12Z', 'day=2026-10-12T00:00'].flatMap((query): Row[] => [
+    { name: `the catalogue with ${query} is a bad request`, method: 'GET', path: `/api/targets?${query}`, status: 400, detail: 'invalid_request' },
+    { name: `the card with ${query} is a bad request`, method: 'GET', path: `/api/targets/card?key=orlen&${query}`, status: 400, detail: 'invalid_request' },
+  ]),
+
+  // the day's overview: a day of publication (yesterday when absent or empty) and a scope as the feed's
+  ...['', 'day=2026-10-12', 'day=', 'day=0001-01-01', 'day=9999-12-31', 'day=2026-10-12&scope=all', 'scope=', 'scope=investment'].map((query): Row => ({
+    name: `the overview with ${query || 'no query'} is allowed`, method: 'GET', path: `/api/overview?${query}`, status: 200,
+  })),
+  ...['day=2026-13-01', 'day=2026-02-30', 'day=2026-10-1', 'day=0000-10-12', 'day=10000-01-01', 'day=2026-10-12Z',
+    'scope=zzz', 'scope=ALL'].map((query): Row => ({
+    name: `the overview with ${query} is a bad request`, method: 'GET', path: `/api/overview?${query}`, status: 400,
+    detail: 'invalid_request',
+  })),
+  { name: 'the overview: a bad request outranks OVERVIEW error', constants: { OVERVIEW: 'error' }, method: 'GET', path: '/api/overview?day=2026-13-01', status: 400, detail: 'invalid_request' },
+  { name: 'the overview: a bad request outranks MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/overview?scope=zzz', status: 400, detail: 'invalid_request' },
   { name: 'the card: a bad request outranks MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/targets/card?key=orlen&period=today', status: 400, detail: 'invalid_request' },
   { name: 'the catalogue: a bad request outranks MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/targets?period=today', status: 400, detail: 'invalid_request' },
 
   // a mode's error answer is the API's unexpected error
   { name: 'the catalogue: MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/targets', status: 500, detail: 'internal_error' },
   { name: 'the card: MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/targets/card?key=orlen', status: 500, detail: 'internal_error' },
+  { name: 'the overview: OVERVIEW error', constants: { OVERVIEW: 'error' }, method: 'GET', path: '/api/overview', status: 500, detail: 'internal_error' },
+  { name: 'the overview: MODE error', constants: { MODE: 'error' }, method: 'GET', path: '/api/overview', status: 500, detail: 'internal_error' },
+  // OVERVIEW is the overview's alone: the catalogue and the card of its day answer.
+  { name: 'the catalogue of a day in OVERVIEW error answers', constants: { OVERVIEW: 'error' }, method: 'GET', path: '/api/targets?day=2026-10-12', status: 200 },
+  { name: 'the card of a day in OVERVIEW error answers', constants: { OVERVIEW: 'error' }, method: 'GET', path: '/api/targets/card?key=orlen&day=2026-10-12', status: 200 },
   { name: 'freshness: error', constants: { FRESHNESS: 'error' }, method: 'GET', path: '/api/freshness', status: 500, detail: 'internal_error' },
   { name: 'quality: error', constants: { QUALITY: 'error' }, method: 'GET', path: '/api/admin/assessment-quality', status: 500, detail: 'internal_error' },
 ]
@@ -1084,6 +1207,121 @@ describe('dev/mock-api.js behaves like the API', () => {
     expect(await card('key=pk')).toMatchObject({ posts: 0 })
   })
 
+  describe('one day of the catalogue, the card and the overview (S-59)', () => {
+    type Row = { key: string; name: string; kind: string; posts: number; bullish: number; bearish: number; other: number }
+    type Statement = { postId: string; publishedAt: string; stances: unknown[] }
+    type DayPage = { items: Row[]; total: number; period: string | null; from: string; to: string; scopeCounts: ScopeCounts }
+    type ScopeCounts = { investment: number; all: number }
+    type Overview = {
+      day: string
+      scope: string
+      scopeCounts: ScopeCounts
+      sources: { source: string; posts: number }[]
+      targets: number
+      stances: number
+      bullish: number
+      bearish: number
+      other: number
+      top: (Row & { statements: Statement[] })[]
+      earlierDay: string | null
+    }
+    const SCOPES = ['investment', 'all'] as const
+    const overviewOf = (api: MockApi, day: string, scope: string) =>
+      ok(api, 'GET', `/api/overview?day=${day}&scope=${scope}`) as Promise<Overview>
+    /** Every row of the day's catalogue in the order posts, read page by page as the SPA reads them. */
+    const rowsOf = async (api: MockApi, day: string, scope: string) =>
+      (await pages(api, '/api/targets', 4, `&day=${day}&scope=${scope}`)).items as Row[]
+
+    it("the catalogue and the card of a day count that Warsaw day's posts, with no period", async () => {
+      const api = await installMock({ now: FIXED_NOW })
+      const page = (await ok(api, 'GET', '/api/targets?day=2026-10-11&scope=all')) as DayPage
+      expect(page).toMatchObject({ period: null, from: '2026-10-11', to: '2026-10-11', scopeCounts: { investment: INVESTMENT_11_10, all: 85 } })
+      // The day's counts are the list's of the same day.
+      const posts = (await ok(api, 'GET', '/api/posts?from=2026-10-11&to=2026-10-11')) as { scopeCounts: ScopeCounts }
+      expect(page.scopeCounts).toEqual(posts.scopeCounts)
+      expect(await ok(api, 'GET', '/api/targets/card?key=orlen&day=2026-10-11')).toMatchObject({
+        key: 'orlen', period: null, from: '2026-10-11', to: '2026-10-11',
+      })
+      // The days of the feed add up to its period: each target's posts of the three days are its posts of 30d.
+      const month = (await ok(api, 'GET', '/api/targets?period=30d')) as DayPage
+      for (const row of month.items) {
+        let sum = 0
+        for (const day of FEED_DAYS) sum += (await rowsOf(api, day, 'investment')).find((other) => other.key === row.key)?.posts ?? 0
+        expect(sum, row.key).toBe(row.posts)
+      }
+      // Yesterday of FIXED_NOW has no post: no target, no count.
+      expect(await ok(api, 'GET', `/api/targets?day=${dMinus(1)}&scope=all`)).toMatchObject({
+        items: [], total: 0, period: null, from: dMinus(1), to: dMinus(1), scopeCounts: { investment: 0, all: 0 },
+      })
+    })
+
+    it("the overview's first targets are the first three rows of the day's catalogue, with the card's newest posts", async () => {
+      const api = await installMock({ now: FIXED_NOW })
+      for (const day of FEED_DAYS) {
+        for (const scope of SCOPES) {
+          const overview = await overviewOf(api, day, scope)
+          const rows = await rowsOf(api, day, scope)
+          expect(overview.top.map(({ statements: _statements, ...row }) => row), `${day} ${scope}`).toEqual(rows.slice(0, 3))
+          for (const target of overview.top) {
+            const card = (await ok(api, 'GET', `/api/targets/card?key=${encodeURIComponent(target.key)}&day=${day}&scope=${scope}`)) as {
+              statements: Statement[]
+            }
+            expect(target.statements, `${day} ${scope} ${target.key}`).toEqual(card.statements.slice(0, 3))
+          }
+        }
+      }
+    })
+
+    it("the overview's sums of the stances are the sums of the day's rows, and its targets their number", async () => {
+      const api = await installMock({ now: FIXED_NOW })
+      for (const day of [...FEED_DAYS, dMinus(1)]) {
+        for (const scope of SCOPES) {
+          const overview = await overviewOf(api, day, scope)
+          const rows = await rowsOf(api, day, scope)
+          const sum = (field: 'posts' | 'bullish' | 'bearish' | 'other') => rows.reduce((total, row) => total + row[field], 0)
+          expect(overview.stances, `${day} ${scope}`).toBe(overview.bullish + overview.bearish + overview.other)
+          expect(overview, `${day} ${scope}`).toMatchObject({
+            targets: rows.length, stances: sum('posts'), bullish: sum('bullish'), bearish: sum('bearish'), other: sum('other'),
+          })
+        }
+      }
+    })
+
+    it("the overview's sources add up to its scope's count, which is the day's count of the list", async () => {
+      const api = await installMock({ now: FIXED_NOW })
+      for (const day of FEED_DAYS) {
+        const posts = (await ok(api, 'GET', `/api/posts?from=${day}&to=${day}`)) as { scopeCounts: ScopeCounts }
+        for (const scope of SCOPES) {
+          const overview = await overviewOf(api, day, scope)
+          expect(overview.scopeCounts, `${day} ${scope}`).toEqual(posts.scopeCounts)
+          expect(overview.sources.reduce((total, source) => total + source.posts, 0), `${day} ${scope}`).toBe(overview.scopeCounts[scope])
+          expect(overview.sources.every((source) => source.posts > 0)).toBe(true)
+          expect(overview.sources.map((source) => source.source)).toEqual(['wykop', 'reddit'])
+        }
+      }
+      // The posts out of the investment scope are counted by "Wszystkie" alone: 11.10 has 19 of them.
+      expect((await overviewOf(api, '2026-10-11', 'all')).scopeCounts).toEqual({ investment: INVESTMENT_11_10, all: 85 })
+    })
+
+    it('the overview of a day without posts points to the latest earlier day with some: 12.10 for yesterday of FIXED_NOW', async () => {
+      const api = await installMock({ now: FIXED_NOW })
+      // Without a day it is yesterday in Warsaw, 19.10.2026.
+      expect(await ok(api, 'GET', '/api/overview')).toEqual({
+        day: '2026-10-19', scope: 'investment', scopeCounts: { investment: 0, all: 0 }, sources: [], targets: 0, stances: 0,
+        bullish: 0, bearish: 0, other: 0, top: [], earlierDay: '2026-10-12',
+      })
+      // A day with posts has none, and so has a day before every post.
+      for (const day of FEED_DAYS) expect((await overviewOf(api, day, 'all')).earlierDay, day).toBeNull()
+      expect((await overviewOf(api, '2026-10-09', 'all')).earlierDay).toBeNull()
+      // A day to come points to the feed's last day too; MODE empty has no earlier day.
+      expect((await overviewOf(api, '2027-01-01', 'investment')).earlierDay).toBe('2026-10-12')
+      const empty = await installMock({ MODE: 'empty', now: FIXED_NOW })
+      expect(await ok(empty, 'GET', '/api/overview?day=2026-10-12')).toMatchObject({
+        scopeCounts: { investment: 0, all: 0 }, top: [], earlierDay: null,
+      })
+    })
+  })
+
   describe('the feed\'s days of publication', () => {
     type DayPage = { items: { publishedAt: string }[]; total: number; scopeCounts: { investment: number; all: number } }
     const warsawDay = (instant: string) => new Date(instant).toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' })
@@ -1326,6 +1564,17 @@ describe('the mock\'s suspended answers wait 60 s (fake clocks)', () => {
   it('the card in MODE loading is answered at 60 s, not before', async () => {
     const api = await installMock({ MODE: 'loading' })
     expect((await answersAt60s(api, 'GET', '/api/targets/card?key=orlen')).status).toBe(200)
+  })
+
+  it('the overview in OVERVIEW loading is answered at 60 s, not before, and the catalogue of its day at once', async () => {
+    const api = await installMock({ OVERVIEW: 'loading' })
+    expect((await answersAt60s(api, 'GET', '/api/overview?day=2026-10-12')).status).toBe(200)
+    expect(await answersAfter(api, 0, 'GET', '/api/targets?day=2026-10-12')).toBe(true)
+  })
+
+  it('the overview in MODE loading is answered at 60 s, not before', async () => {
+    const api = await installMock({ MODE: 'loading' })
+    expect((await answersAt60s(api, 'GET', '/api/overview')).status).toBe(200)
   })
 
   it('a later feed page in MODE loading-next is answered at 60 s, page 0 at once', async () => {

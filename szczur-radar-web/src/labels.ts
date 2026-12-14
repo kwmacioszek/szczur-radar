@@ -1,6 +1,7 @@
 // Polish labels for the API's closed value sets; an unknown value shows as is.
 import type { PostItem } from './api/posts'
 import type { TargetPeriod } from './api/targets'
+import { dayMonthYear, instantOfDay, weekday } from './days'
 
 export const labels: Record<string, Record<string, string>> = {
   relevance: {
@@ -180,6 +181,20 @@ function dayParts(day: string): { short: string; full: string; year: string } {
   return { short, full: `${short}.${year}`, year }
 }
 
+/** A day `yyyy-MM-dd` of the Warsaw calendar as `formatDate` writes it, from its text: `20.10.2026`, `1.10.2026`. */
+export function formatDay(day: string): string {
+  return dayParts(day).full
+}
+
+/**
+ * The subtitle of the day's overview: the day `yyyy-MM-dd` of the Warsaw calendar with its day of the week and its date in
+ * words, e.g. `wtorek, 20 października 2026` (ui-design.md, "Daty, godziny i liczby").
+ */
+export function formatWeekdayDate(day: string): string {
+  const instant = instantOfDay(day)
+  return `${weekday.format(instant)}, ${dayMonthYear.format(instant)}`
+}
+
 /**
  * The range of days of publication of the feed filter (`from`, `to`: days `yyyy-MM-dd` of the Warsaw calendar), in the
  * style of `formatDate` and from the text of the days, with no time zone: `11.10–12.10.2026`, across a year
@@ -203,6 +218,18 @@ const count = new Intl.NumberFormat('pl-PL')
 /** A count as Polish text: a space every three digits from five digits on, e.g. `3134`, `12 345`. */
 export function formatCount(value: number): string {
   return count.format(value)
+}
+
+/**
+ * A share of `count` in `total` as the design writes a share of the stances: a whole percent, `45%` (ui-design.md, "Daty,
+ * godziny i liczby"). Each share is rounded on its own (`Math.round`), so three shares of one whole may add up to 99% or
+ * 101% (1, 1 and 1 of 3 are 33% each); a share above 0 that would round to 0 is `<1%`, so a stance that is there never
+ * reads as none; none, or nothing to share, is `0%`.
+ */
+export function formatShare(count: number, total: number): string {
+  if (count <= 0 || total <= 0) return '0%'
+  const percent = Math.round((count * 100) / total)
+  return percent === 0 ? '<1%' : `${percent}%`
 }
 
 const pluralRules = new Intl.PluralRules('pl-PL')

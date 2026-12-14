@@ -13,7 +13,7 @@ const at = (number: number, total: number): PanelPosition => ({
 })
 
 function mountBar(props: Partial<InstanceType<typeof TargetPanelBar>['$props']> = {}) {
-  return mount(TargetPanelBar, { props: { kind: 'company', period: '7d', ...props }, attachTo: document.body })
+  return mount(TargetPanelBar, { props: { kind: 'company', range: { period: '7d' }, ...props }, attachTo: document.body })
 }
 
 function button(wrapper: VueWrapper, name: string) {
@@ -30,15 +30,24 @@ describe('TargetPanelBar', () => {
       'ostatnie 7 dni',
     ])
     expect(
-      mountBar({ kind: 'macro_topic', period: 'yesterday' })
+      mountBar({ kind: 'macro_topic', range: { period: 'yesterday' } })
         .get('.meta')
         .findAll('span')
         .map((part) => part.text()),
     ).toEqual(['Cel', 'makro i rynek', 'wczoraj'])
   })
 
+  it('says the day in the place of the period for a card over the day\'s overview', () => {
+    expect(mountBar({ range: { day: '2026-10-12' } }).get('.meta').findAll('span').map((part) => part.text())).toEqual([
+      'Cel',
+      'spółka',
+      '12.10.2026',
+    ])
+    expect(mountBar({ range: { day: '2026-10-01' } }).get('.meta').text()).toContain('1.10.2026')
+  })
+
   it('leaves the kind out when none is known (a card no post of the period names)', () => {
-    expect(mountBar({ kind: null, period: '30d' }).get('.meta').findAll('span').map((part) => part.text())).toEqual([
+    expect(mountBar({ kind: null, range: { period: '30d' } }).get('.meta').findAll('span').map((part) => part.text())).toEqual([
       'Cel',
       'ostatnie 30 dni',
     ])

@@ -2,9 +2,11 @@ package pl.szczurradar.api.posts;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -178,8 +180,8 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	}
 
 	/**
-	 * The posts of the feed and of a period of the catalogue of targets: those in {@code :stage} with the facts of
-	 * their assessment ({@code posts.investment} set, {@link PostFacts}), by the index
+	 * The posts of the feed, of a period of the catalogue of targets and of the day's overview: those in
+	 * {@code :stage} with the facts of their assessment ({@code posts.investment} set, {@link PostFacts}), by the index
 	 * {@code ix_posts_stage_published}, which carries {@code investment}, so the counts read the index alone. Each
 	 * query adds its own conditions.
 	 */
@@ -570,6 +572,51 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/** {@link #PERIOD_COUNTS}: one row of {@code (investment, all)}. */
 	@Query(value = PERIOD_COUNTS, nativeQuery = true)
 	List<Object[]> countPeriodWith(String stage, Instant from, Instant until);
+
+	/**
+	 * How many assessed posts with facts published in {@code [from, until)} each source has in each
+	 * {@link PostScope}, for the day's overview (S-59): a source with at least one such post, in {@link Source}'s
+	 * order ({@link #SOURCE_COUNTS}).
+	 */
+	default List<SourceScopeCounts> countPublishedInBySource(Instant from, Instant until) {
+		return countSourcesWith(PostStage.ASSESSED.value(), from, until).stream()
+			.map(row -> new SourceScopeCounts(Source.fromValue((String) row[0]),
+					new ScopeCounts(((Number) row[1]).longValue(), ((Number) row[2]).longValue())))
+			.sorted(Comparator.comparing(SourceScopeCounts::source))
+			.toList();
+	}
+
+	/**
+	 * The counts of {@link #PERIOD_COUNTS} per source: rows of {@code (source, investment, all)}. The range of the
+	 * index {@code ix_posts_stage_published}, and the rows of {@code posts} it finds, as {@code source} is not in the
+	 * index (a day's posts: about 480).
+	 */
+	String SOURCE_COUNTS = "SELECT p.source, count(*) FILTER (WHERE p.investment), count(*)" + WITH_FACTS
+			+ " AND p.published_at >= :from AND p.published_at < :until GROUP BY p.source";
+
+	/** {@link #SOURCE_COUNTS}: rows of {@code (source, investment, all)}. */
+	@Query(value = SOURCE_COUNTS, nativeQuery = true)
+	List<Object[]> countSourcesWith(String stage, Instant from, Instant until);
+
+	/**
+	 * The latest {@code published_at} of an assessed post with facts published before {@code before}, of either
+	 * scope: the day's overview's earlier day with posts (S-59, {@link #LATEST_BEFORE}); empty when there is none.
+	 */
+	default Optional<Instant> findLatestPublishedBefore(Instant before) {
+		return findLatestPublishedBeforeWith(PostStage.ASSESSED.value(), before).stream().findFirst();
+	}
+
+	/**
+	 * The {@code published_at} of the newest post of {@link #WITH_FACTS} published before {@code :before}, from the
+	 * index {@code ix_posts_stage_published} alone ({@code investment} is in its {@code INCLUDE}); no row when there
+	 * is none.
+	 */
+	String LATEST_BEFORE = "SELECT p.published_at" + WITH_FACTS
+			+ " AND p.published_at < :before ORDER BY p.published_at DESC LIMIT 1";
+
+	/** {@link #LATEST_BEFORE}, with the values {@link #findLatestPublishedBefore} binds. */
+	@Query(value = LATEST_BEFORE, nativeQuery = true)
+	List<Instant> findLatestPublishedBeforeWith(String stage, Instant before);
 
 	/**
 	 * What a target's card shows of each of {@code ids} that exists ({@link CardPost}), in no order; nothing for no

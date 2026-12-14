@@ -143,17 +143,20 @@ test('Esc zamyka panel filtrów bez stosowania i oddaje fokus przyciskowi „Fil
   await expect(text).toHaveValue('orlen')
 })
 
-test('stary adres listy z filtrem prowadzi na /posts z tym samym filtrem', async ({ page }) => {
+// The list's address is /posts since S-51; / is the day's overview since S-59, with keys of its own (no redirect of the
+// old address: plan "What We're NOT Doing").
+test('stary adres listy /?q=orlen&direction=bullish prowadzi na przegląd wczoraj, a nieznane klucze ani go nie psują, ani nie zmieniają dnia', async ({
+  page,
+}) => {
   await page.goto('/?q=orlen&direction=bullish')
   const main = page.getByRole('main')
 
-  await expect(page).toHaveURL('/posts?q=orlen&direction=bullish')
-  await expect(scopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeVisible()
-  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
-    'Cel: orlen',
-    'Stanowisko: wzrostowo',
-  ])
-  await expect(main.getByRole('listitem').getByRole('link')).toHaveCount(ORLEN_BULLISH_POSTS)
+  await expect(main.getByRole('heading', { level: 1, name: 'Przegląd dnia', exact: true })).toBeVisible()
+  // Yesterday of the tests' clock (FIXED_NOW, 20.10.2026), a day without posts in the mock.
+  await expect(main.getByText('poniedziałek, 19 października 2026', { exact: true })).toBeVisible()
+  await expect(main.getByLabel('Dzień', { exact: true })).toHaveValue('2026-10-19')
+  await expect(main.getByRole('heading', { level: 2, name: 'Brak postów z tego dnia', exact: true })).toBeVisible()
+  await expect(page).toHaveURL('/?q=orlen&direction=bullish')
 })
 
 test('zakres dat trafia do adresu, zawęża listę i stoi jako jeden znacznik', async ({ page }) => {

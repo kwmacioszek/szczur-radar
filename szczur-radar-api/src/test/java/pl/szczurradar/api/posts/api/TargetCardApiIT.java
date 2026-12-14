@@ -53,7 +53,8 @@ import pl.szczurradar.api.user.UserRepository;
  * 20 October 2026 in Warsaw, so {@code 7d} is 13–19 October. The card is the catalogue's row of its key with the key's
  * newest posts: case and a leading {@code #} make one key, a form or a longer phrase another; a post's stances are its
  * different directions and hedging, hedging from its latest {@code ok} assessment; at most 20 posts, newest first.
- * The exact answers are compared with the shared contract files. Each test rolls back; the session rule of every
+ * One {@code day} instead of a period (S-59) is one Warsaw day, as the catalogue's. The exact answers are compared
+ * with the shared contract files. Each test rolls back; the session rule of every
  * route is {@code AuthorizationCompletenessIT}'s.
  */
 @SpringBootTest(properties = MigrateCommand.ENABLE_FLYWAY)
@@ -122,6 +123,67 @@ class TargetCardApiIT {
 
 		assertThat(result).hasStatusOk();
 		ContractFiles.assertMatches(body(result), "target-card.json");
+	}
+
+	/**
+	 * The card of one day (S-59): Orlen in two posts of 16 October, a Reddit post bullish hedged and a Wykop entry
+	 * bearish; its posts of the days around are not counted. The answer has no period, and its first and last day are
+	 * the day.
+	 */
+	@Test
+	void theCardOfADayMatchesTheSharedContract() {
+		UUID reddit = seeds.redditPost("stocks", PostStage.ASSESSED, 0, "2026-10-16T08:00:00Z");
+		jdbc.update("UPDATE posts SET title = 'Orlen po wynikach' WHERE id = ?", reddit);
+		ok(reddit, target("t1", "Orlen", Direction.BULLISH, Assertiveness.HEDGED));
+		assessed("2026-10-16T06:00:00Z", target("t1", "Orlen", Direction.BEARISH, Assertiveness.UNHEDGED));
+		named("2026-10-15T08:00:00Z", "Orlen");
+		named("2026-10-17T08:00:00Z", "Orlen");
+
+		MvcTestResult result = mvc.get().uri(CARD + "?key=orlen&day=2026-10-16").with(asUser()).exchange();
+
+		assertThat(result).hasStatusOk();
+		ContractFiles.assertMatches(body(result), "target-card-day.json");
+	}
+
+	/**
+	 * A day's card is the key's row of the day's catalogue, its posts those of the Warsaw day alone (23:30 of the day
+	 * before and 00:30 of the next one out, also on the 25 hours of 25 October 2026), and yesterday as a day is the
+	 * period {@code yesterday} but for the period's name.
+	 */
+	@Test
+	void aDaysCardIsItsKeysRowOfTheDaysCatalogue() {
+		named("2026-10-14T21:30:00Z", "CDR");
+		named("2026-10-14T22:30:00Z", "CDR");
+		named("2026-10-15T21:30:00Z", "cdr");
+		named("2026-10-15T22:30:00Z", "CDR");
+		assessed("2026-10-15T08:00:00Z", target("t1", "CDR", Direction.BEARISH, Assertiveness.UNHEDGED),
+				target("t2", "#cdr", Direction.BULLISH, Assertiveness.UNHEDGED));
+		named("2026-10-24T21:30:00Z", "CDR");
+		named("2026-10-24T22:30:00Z", "CDR");
+		named("2026-10-25T22:30:00Z", "CDR");
+		named("2026-10-25T23:30:00Z", "CDR");
+		named("2026-10-19T08:00:00Z", "CDR");
+
+		JsonNode catalogue = get("/api/targets", "day=2026-10-15");
+		JsonNode card = get(CARD, "key=cdr&day=2026-10-15");
+
+		assertThat(catalogue.get("items")).hasSize(1);
+		JsonNode row = catalogue.get("items").get(0);
+		for (String field : List.of("key", "name", "kind", "posts", "bullish", "bearish", "other")) {
+			assertThat(card.get(field)).as(field).isEqualTo(row.get(field));
+		}
+		assertThat(numbers(card)).isEqualTo("CDR:3:2:0:1");
+		assertThat(card.get("statements")).hasSize(3);
+		assertThat(card.get("period").isNull()).isTrue();
+		assertThat(card.get("from").asString() + ".." + card.get("to").asString()).isEqualTo("2026-10-15..2026-10-15");
+		assertThat(numbers(get(CARD, "key=cdr&day=2026-10-25"))).isEqualTo("CDR:2:2:0:0");
+		JsonNode yesterday = get(CARD, "key=cdr&period=yesterday");
+		JsonNode day = get(CARD, "key=cdr&day=2026-10-19&scope=all");
+		for (String field : List.of("name", "kind", "from", "to", "scopeCounts", "posts", "bullish", "bearish", "other",
+				"statements")) {
+			assertThat(day.get(field)).as(field).isEqualTo(yesterday.get(field));
+		}
+		assertThat(day.get("scope").asString()).isEqualTo("all");
 	}
 
 	/** A key no post of the period names: zeros, named by the key as normalized, no kind, no statements; not 404. */
@@ -274,7 +336,9 @@ class TargetCardApiIT {
 	void badParametersAreAnInvalidRequest() {
 		for (String query : List.of("", "key=", "key=%23", "key=%20%23%20", "key=" + "x".repeat(TargetCatalog.MAX_KEY_LENGTH + 1),
 				"key=orlen&period=today", "key=orlen&period=LAST_7_DAYS", "key=orlen&scope=ALL",
-				"key=orlen&scope=zzz")) {
+				"key=orlen&scope=zzz", "key=orlen&day=2026-02-29", "key=orlen&day=2026-10-15Z",
+				"key=orlen&day=%2B10000-01-01", "key=orlen&day=0000-12-31", "key=orlen&day=15.10.2026",
+				"key=orlen&day=2026-10-15&period=7d", "key=orlen&period=yesterday&day=2026-10-19")) {
 			assertThat(mvc.get().uri(URI.create(CARD + (query.isEmpty() ? "" : "?" + query))).with(asUser()))
 				.as(query)
 				.hasStatus(HttpStatus.BAD_REQUEST)

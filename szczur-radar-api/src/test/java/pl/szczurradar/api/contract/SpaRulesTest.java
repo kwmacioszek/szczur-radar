@@ -56,7 +56,7 @@ import pl.szczurradar.api.posts.QualityStatus;
 import pl.szczurradar.api.posts.TargetCatalog;
 import pl.szczurradar.api.posts.TargetOrder;
 import pl.szczurradar.api.posts.TargetPeriod;
-import pl.szczurradar.api.posts.api.PostController;
+import pl.szczurradar.api.posts.api.PublicationDay;
 import pl.szczurradar.api.sources.Source;
 import pl.szczurradar.api.text.Whitespace;
 import pl.szczurradar.api.user.Role;
@@ -84,7 +84,7 @@ class SpaRulesTest {
 			"passwordMaxLength", Passwords.MAX_LENGTH,
 			"maxAssessmentAttempts", Post.MAX_ASSESSMENT_ATTEMPTS,
 			"pageMax", PageLimits.MAX_PAGE,
-			"dayMaxYear", PostController.MAX_YEAR,
+			"dayMaxYear", PublicationDay.MAX_YEAR,
 			"feedSearchMaxWords", PostFilter.MAX_SEARCH_WORDS,
 			"targetKeyMaxLength", TargetCatalog.MAX_KEY_LENGTH);
 

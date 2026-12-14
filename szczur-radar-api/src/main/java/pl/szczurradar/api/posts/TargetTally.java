@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -28,8 +30,8 @@ import pl.szczurradar.api.text.Whitespace;
 /**
  * The one place of the catalogue's rules (FR-037, FR-038): targets grouped by their anchor text, with the posts and
  * the stances of each, in plain Java, without Spring or a database. The catalogue of targets (S-57) pages its rows,
- * a target's card (S-58) takes one key of the same stream of a period, and the day's overview (S-59) is to take the
- * same tally of one day.
+ * a target's card (S-58) takes one key of the same stream of a period, and the day's overview (S-59) takes the
+ * same tally of one day ({@link #day}).
  *
  * <ul>
  *   <li><b>Key:</b> the anchor text normalized as FR-011a compares anchors ({@link AnchorText#normalize}: without
@@ -62,11 +64,22 @@ public final class TargetTally {
 
 	/** Counts {@code target} under its key; a target whose key is empty is left out. */
 	public void add(TargetStance target) {
+		add(target, (key, counted) -> {
+		});
+	}
+
+	/**
+	 * The one rule of a target's key and row, {@link #add}'s: counts {@code target} under its key and gives
+	 * {@code counted} the key and the target; a target whose key is empty is left out, and {@code counted} is not
+	 * called.
+	 */
+	private void add(TargetStance target, BiConsumer<String, TargetStance> counted) {
 		String key = AnchorText.normalize(target.quote());
 		if (key.isEmpty()) {
 			return;
 		}
 		byKey.computeIfAbsent(key, any -> new Targets()).add(target);
+		counted.accept(key, target);
 	}
 
 	/** One row per key, in the order the keys came. */
@@ -110,16 +123,20 @@ public final class TargetTally {
 	 */
 	public Page page(@Nullable String q, TargetOrder order, int page, int size) {
 		Predicate<String> named = nameCondition(q);
+		List<TargetRow> rows = ordered(order).stream().filter(row -> named == null || named.test(row.key())).toList();
+		int start = (int) Math.min((long) page * size, rows.size());
+		int end = (int) Math.min((long) start + size, rows.size());
+		return new Page(rows.subList(start, end), rows.size());
+	}
+
+	/** Every row, in {@code order} ({@link #page}). */
+	private List<TargetRow> ordered(TargetOrder order) {
 		Collator collator = Collator.getInstance(POLISH);
-		List<TargetRow> rows = rows().stream()
-			.filter(row -> named == null || named.test(row.key()))
+		return rows().stream()
 			.map(row -> new Collated(row, collator.getCollationKey(row.name())))
 			.sorted(order(order))
 			.map(Collated::row)
 			.toList();
-		int start = (int) Math.min((long) page * size, rows.size());
-		int end = (int) Math.min((long) start + size, rows.size());
-		return new Page(rows.subList(start, end), rows.size());
 	}
 
 	/** The comparator of {@code order} over collated rows. */
@@ -153,26 +170,67 @@ public final class TargetTally {
 			return Optional.empty();
 		}
 		Targets targets = new Targets();
-		Map<UUID, Keyed> posts = new LinkedHashMap<>();
+		KeyPosts posts = new KeyPosts();
 		stances.filter(target -> AnchorText.normalize(target.quote()).equals(key)).forEach(target -> {
 			targets.add(target);
-			posts.computeIfAbsent(target.postId(), any -> new Keyed(target.publishedAt(), new ArrayList<>()))
-				.targets()
-				.add(new KeyTarget(target.ordinal(), target.direction()));
+			posts.add(target);
 		});
 		if (posts.isEmpty()) {
 			return Optional.empty();
 		}
-		List<PostTargets> newest = posts.entrySet()
+		return Optional.of(new Card(targets.row(key), posts.newest(limit)));
+	}
+
+	/**
+	 * The day's overview (S-59) from one pass over the targets of one day: the day's totals over every key's row,
+	 * and the first {@code top} keys of the catalogue's order {@link TargetOrder#POSTS} ({@link #page}: the most
+	 * posts first, then by name in Polish collation, then by key) as cards — each the key's row and its
+	 * {@code newest} newest posts by the rule of {@link #card}. The rules of the keys and their rows are
+	 * {@link #add}'s, so the totals and the cards are the catalogue's rows of that day.
+	 *
+	 * <p>Unlike {@link #page} and {@link #card}, it holds the posts of every key with their targets, as it learns
+	 * which keys come first only at the end: meant for one day (about 480 posts), never a period.
+	 *
+	 * @param top the most cards, from 0
+	 * @param newest the most posts of a card, from 0
+	 */
+	public static Day day(Stream<TargetStance> stances, int top, int newest) {
+		TargetTally tally = new TargetTally();
+		Map<String, KeyPosts> posts = new HashMap<>();
+		stances.forEach(target -> tally.add(target,
+				(key, counted) -> posts.computeIfAbsent(key, any -> new KeyPosts()).add(counted)));
+		List<TargetRow> rows = tally.rows();
+		Totals totals = new Totals(rows.size(), rows.stream().mapToLong(TargetRow::posts).sum(),
+				rows.stream().mapToLong(TargetRow::bullish).sum(), rows.stream().mapToLong(TargetRow::bearish).sum(),
+				rows.stream().mapToLong(TargetRow::other).sum());
+		List<Card> cards = tally.ordered(TargetOrder.POSTS)
 			.stream()
-			.map(entry -> new PostTargets(entry.getKey(), entry.getValue().publishedAt(),
-					entry.getValue().targets().stream().sorted(Comparator.comparingInt(KeyTarget::ordinal)).toList()))
-			.sorted(Comparator.comparing(PostTargets::publishedAt)
-				.thenComparing(post -> post.postId().toString())
-				.reversed())
-			.limit(limit)
+			.limit(top)
+			.map(row -> new Card(row, posts.get(row.key()).newest(newest)))
 			.toList();
-		return Optional.of(new Card(targets.row(key), newest));
+		return new Day(totals, cards);
+	}
+
+	/**
+	 * One day's overview ({@link #day}).
+	 *
+	 * @param totals the sums of the day's rows
+	 * @param top the first keys of the catalogue's order {@link TargetOrder#POSTS}, as cards
+	 */
+	public record Day(Totals totals, List<Card> top) {
+	}
+
+	/**
+	 * The sums of the rows of a day ({@link #day}).
+	 *
+	 * @param targets the keys: the rows of the day's catalogue
+	 * @param stances the pairs (post, key): the sum of the rows' {@code posts}, so
+	 *     {@code stances = bullish + bearish + other}
+	 * @param bullish the sum of the rows' {@code bullish}
+	 * @param bearish the sum of the rows' {@code bearish}
+	 * @param other the sum of the rows' {@code other}
+	 */
+	public record Totals(long targets, long stances, long bullish, long bearish, long other) {
 	}
 
 	/**
@@ -214,6 +272,43 @@ public final class TargetTally {
 
 	/** The post's {@code published_at} and its targets of a card's key, in the order they came. */
 	private record Keyed(Instant publishedAt, List<KeyTarget> targets) {
+	}
+
+	/** One key's posts with their targets of the key: the posts of a card ({@link #card}, {@link #day}). */
+	private static final class KeyPosts {
+
+		private final Map<UUID, Keyed> posts = new LinkedHashMap<>();
+
+		void add(TargetStance target) {
+			posts.computeIfAbsent(target.postId(), any -> new Keyed(target.publishedAt(), new ArrayList<>()))
+				.targets()
+				.add(new KeyTarget(target.ordinal(), target.direction()));
+		}
+
+		boolean isEmpty() {
+			return posts.isEmpty();
+		}
+
+		/**
+		 * The newest {@code limit} posts: {@code publishedAt} descending, then the post's id descending in Postgres'
+		 * order of a {@code uuid} (its hex text); each post's targets in the order of their {@code ordinal}.
+		 */
+		List<PostTargets> newest(int limit) {
+			return posts.entrySet()
+				.stream()
+				.map(entry -> new PostTargets(entry.getKey(), entry.getValue().publishedAt(),
+						entry.getValue()
+							.targets()
+							.stream()
+							.sorted(Comparator.comparingInt(KeyTarget::ordinal))
+							.toList()))
+				.sorted(Comparator.comparing(PostTargets::publishedAt)
+					.thenComparing(post -> post.postId().toString())
+					.reversed())
+				.limit(limit)
+				.toList();
+		}
+
 	}
 
 	/** A row with its name's collation key, computed once per row rather than at every comparison. */

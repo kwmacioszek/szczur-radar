@@ -1,11 +1,12 @@
 /*
  * Mock /api/* for screenshots of /admin, a run (/admin/runs/:id), the list of posts (/posts), a post in its panel over
- * the list (/posts/:id), the catalogue of targets (/api/targets), a target's card (/api/targets/card) and /activate
+ * the list (/posts/:id), the catalogue of targets (/api/targets), a target's card (/api/targets/card), the day's
+ * overview (/api/overview) and /activate
  * without a running API (playwright-cli run-code), kept for /10x-ui changes and the browser tests. The file is one expression, the function `async (page, modes = {}) => control` (no export, no
  * trailing semicolon, no code outside it): `playwright-cli run-code`, the guard (src/contract/mockApi.ts) and the E2E
  * fixture all evaluate this text.
- * The modes are the keys of `modes`: MODE, NOTIFICATIONS, AUTH, LOGIN, START, ACTIVATION, FRESHNESS, MISSING, QUALITY
- * and FAILED, each with the values below; MODE_VALUES lists them, the first value of each key its default (what
+ * The modes are the keys of `modes`: MODE, NOTIFICATIONS, AUTH, LOGIN, START, ACTIVATION, FRESHNESS, MISSING, QUALITY,
+ * FAILED and OVERVIEW, each with the values below; MODE_VALUES lists them, the first value of each key its default (what
  * `playwright-cli run-code`, which passes `page` alone, gets). An unknown key or a value outside its list throws
  * before any route is registered; src/contract/mockModes.ts (MOCK_MODE_VALUES) is the same table for TypeScript, and
  * the guard compares the two both ways.
@@ -25,9 +26,9 @@
  * MODE: 'data'         runs + failed posts; the feed has 165 posts, 128 of them investment posts (the default scope: 3
  *                      pages of 50; the scope all: 4), each with its page and raw data,
  *       'loading'      admin calls (the notification bell's too), /api/posts, /api/posts/:id (with /raw),
- *                      /api/targets and /api/targets/card hang 60 s,
- *       'error'        admin calls (the bell's too), /api/posts, /api/posts/:id (with /raw), /api/targets and
- *                      /api/targets/card answer 500,
+ *                      /api/targets, /api/targets/card and /api/overview hang 60 s,
+ *       'error'        admin calls (the bell's too), /api/posts, /api/posts/:id (with /raw), /api/targets,
+ *                      /api/targets/card and /api/overview answer 500,
  *       'empty'        no runs, no failed posts, the feed's total is 0, every post id and run id is 404, the catalogue of
  *                      targets has no target and counts no post, every card is a card of zeros,
  *       'loading-next' feed page 0 answers, later pages hang 60 s (admin as in 'data'),
@@ -58,6 +59,12 @@
  *       'nochannel' as 'data', but the targets could not be read: every source's channel is null,
  *       'none'   the window and no source (no attempt in it),
  *       'error'  500.
+ * OVERVIEW (the day's overview, /api/overview; MODE 'loading' and 'error' apply first; a bad request is a 400 before
+ * either), the overview alone — the catalogue and the card of its day answer as MODE says:
+ *       'data'    the overview of the day asked for, the default (a day without data needs no mode: yesterday of the
+ *                 tests' now, 19.10.2026, is one, and its earlierDay is 12.10.2026),
+ *       'loading' it hangs 60 s,
+ *       'error'   500.
  * FAILED (the failed posts, /api/admin/posts/failed; MODE 'empty' gives no post whatever FAILED says, 'loading' and 'error'
  * apply first):
  *       'data' the 4 failed posts below, the default,
@@ -179,10 +186,23 @@
  * no statements (not a 404); a missing or empty key, or one empty or over 100 characters once normalized, or an unknown
  * period or scope is 400 invalid_request, before any mode. Feed post 101 names PGE twice (mixed, and bullish hedged): the
  * one post in the data with two stances on a key — the card of pge has two stances on it, and it counts once, in other.
+ * Both take day (S-59) instead of period: one Warsaw day, yyyy-MM-dd, a real day of a year 0001–9999 (an empty one is
+ * none), whose posts they count as the period's; period is then null and from = to = day. Both given, or a day that is
+ * none, is 400 invalid_request. E.g. /api/targets?day=2026-10-12 (78 posts of the feed, 60 investment ones) or
+ * /api/targets/card?key=orlen&day=2026-10-11; a day without posts (19.10.2026, yesterday of the tests' now) has no target.
+ * /api/overview?day&scope answers like posts/api/OverviewController.java (S-59), from the same tally as the catalogue of
+ * that day: day as the catalogue's (yesterday in Warsaw when absent or empty), scope as /api/posts has it; scopeCounts the
+ * day's posts in both scopes, sources the posts of each source in the scope (a source with one, Wykop before Reddit; they
+ * add up to the scope's count), targets the rows of /api/targets?day, stances, bullish, bearish and other the sums of
+ * their posts and stances (stances = bullish + bearish + other = the sum of the rows' posts), top the first 3 rows of
+ * /api/targets?day (order posts) each with its 3 newest posts as the card gives them, and earlierDay, only for a day
+ * without a post of either scope, the latest earlier Warsaw day with one (else null: the overview of 19.10.2026 has
+ * 2026-10-12). A day that is none or an unknown scope is 400 invalid_request.
  * Only paths starting with /api/ are mocked — a '**\/api/**' glob would also catch Vite's /src/api/*.ts modules.
  * failureClass values are the API's FailureClass (agents/assessor/validation/FailureClass.java), lower case.
- * The app bar of the shell shows "Posty" and "Cele" (/targets, the catalogue of targets) to every account; with AUTH
- * 'admin' also "Panel admina" and the notification bell, on every logged-in view.
+ * The app bar of the shell shows "Przegląd" (/, the day's overview, the start screen), "Posty" and "Cele" (/targets, the
+ * catalogue of targets) to every account; with AUTH 'admin' also "Panel admina" and the notification bell, on every
+ * logged-in view.
  * /kitchen-sink needs no mock: dev only, no session, fixed data.
  *
  *   cd szczur-radar-web && npx vite --port 5173 --strictPort &
@@ -213,6 +233,7 @@ async (page, modes = {}) => {
     MISSING: ['gaps', 'none', 'error'],
     QUALITY: ['data', 'few', 'nolang', 'nochannel', 'none', 'error'],
     FAILED: ['data', 'many'],
+    OVERVIEW: ['data', 'loading', 'error'],
   }
   // An unknown key or value throws before any route is registered, so a typo never runs the default in silence.
   const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/
@@ -239,6 +260,7 @@ async (page, modes = {}) => {
   const MISSING = mode('MISSING')
   const QUALITY = mode('QUALITY')
   const FAILED = mode('FAILED')
+  const OVERVIEW = mode('OVERVIEW')
   // The mock's one clock: stopped at modes.now when given, else the machine's.
   const fixedNow = modes?.now === undefined ? null : Date.parse(modes.now)
   const clock = () => fixedNow ?? Date.now()
@@ -714,6 +736,13 @@ async (page, modes = {}) => {
   // sources) or 1–100 postIds, never both; null = a 400 invalid_request.
   const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
     && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v)
+  // A day of publication as posts/api/PublicationDay reads it: yyyy-MM-dd, a real day, a year 0001–9999 (the feed's from
+  // and to, the catalogue's, the card's and the overview's day).
+  const publicationDay = (v) => isDay(v) && !v.startsWith('0000')
+  // The day after `day` (yyyy-MM-dd), on the calendar.
+  const dayAfter = (day) => new Date(Date.parse(`${day}T00:00:00Z`) + 24 * 60 * MIN).toISOString().slice(0, 10)
+  // The Warsaw day of an instant (ms).
+  const warsawDayOf = (ms) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date(ms))
   const readStart = (body) => {
     if (typeof body !== 'object' || body === null || Array.isArray(body)) return null
     const { from = null, to = null, sources = null, postIds = null } = body
@@ -747,22 +776,35 @@ async (page, modes = {}) => {
   // The most frequent entry of a Map of counts; on a tie the first by `tie`.
   const mostFrequent = (counts, tie) => [...counts.entries()]
     .sort(([a, m], [b, n]) => n - m || tie(a, b))[0][0]
-  // The posts of a period and their targets grouped by key, shared by the catalogue and the card (so a card is a row
-  // of the catalogue): whole Warsaw days ending yesterday, [start of from, start of today). `byKey`: each key's posts
-  // (id → the post's stance on it), its forms and kinds, and its posts' items, in the order the keys came.
-  const periodTally = (period, scope) => {
-    const from = dMinus(PERIOD_DAYS[period])
-    const to = dMinus(1)
+  // The days a catalogue or a card counts, like TargetController.days: `day` alone (one Warsaw day, period null), or the
+  // period (7d when neither is given) ending yesterday; an absent or empty one is none. null = a 400 invalid_request: an
+  // unknown period, a day that is no day of publication, or both.
+  const rangeOf = (url) => {
+    const period = url.searchParams.get('period') || null
+    const day = url.searchParams.get('day') || null
+    if (period !== null && !Object.hasOwn(PERIOD_DAYS, period)) return null
+    if (day !== null) return period === null && publicationDay(day) ? { period: null, from: day, to: day } : null
+    const applied = period ?? '7d'
+    return { period: applied, from: dMinus(PERIOD_DAYS[applied]), to: dMinus(1) }
+  }
+  // Every post of the feed (none in MODE empty).
+  const feedPosts = () => Array.from({ length: MODE === 'empty' ? 0 : FEED_TOTAL }, (_, n) => feedItem(n))
+  // The feed's posts published in the Warsaw days [from, to], both included: [start of from, start of the day after to).
+  const postsOfDays = (from, to) => {
     const start = warsawStart(from)
-    const until = warsawStart(today)
-    const posts = []
-    for (let n = 0; n < (MODE === 'empty' ? 0 : FEED_TOTAL); n++) {
-      const item = feedItem(n)
-      const published = Date.parse(item.publishedAt)
-      if (published >= start && published < until) posts.push(item)
-    }
-    const investment = posts.filter((item) => item.assessment.resultSource !== 'prefilter'
-      && item.assessment.output.relevance !== 'not_investment_related')
+    // The day after 9999-12-31 has no yyyy-MM-dd: no post is past it.
+    const until = to === '9999-12-31' ? Infinity : warsawStart(dayAfter(to))
+    return feedPosts().filter((item) => Date.parse(item.publishedAt) >= start && Date.parse(item.publishedAt) < until)
+  }
+  // Like posts/PostRepository.INVESTMENT: neither the prefilter's nor not investment related.
+  const isInvestment = (item) => item.assessment.resultSource !== 'prefilter'
+    && item.assessment.output.relevance !== 'not_investment_related'
+  // The posts of a range of days and their targets grouped by key, shared by the catalogue, the card and the overview (so
+  // a card is a row of the catalogue, and the overview's first targets its first rows). `byKey`: each key's posts
+  // (id → the post's stance on it), its forms and kinds, and its posts' items, in the order the keys came.
+  const rangeTally = ({ from, to }, scope) => {
+    const posts = postsOfDays(from, to)
+    const investment = posts.filter(isInvestment)
     const byKey = new Map()
     for (const item of scope === 'all' ? posts : investment) {
       for (const t of item.assessment.output.targets) {
@@ -779,7 +821,7 @@ async (page, modes = {}) => {
         entry.kinds.set(t.kind, (entry.kinds.get(t.kind) ?? 0) + 1)
       }
     }
-    return { from, to, posts, investment, byKey }
+    return { posts, investment, byKey }
   }
   // A key's row: its most frequent form and kind, its posts by their stance (posts = bullish + bearish + other).
   const targetRow = (key, entry) => {
@@ -790,69 +832,105 @@ async (page, modes = {}) => {
       posts: entry.stances.size, bullish: count('bullish'), bearish: count('bearish'), other: count('other'),
     }
   }
-  const catalogue = (url) => {
-    const params = pageParams(url, 50)
-    // Like the API: an absent or empty period, scope or order is its default, any other value a contract value.
-    const period = url.searchParams.get('period') || '7d'
-    const scope = url.searchParams.get('scope') || 'investment'
-    const order = url.searchParams.get('order') || 'posts'
-    const rawQ = url.searchParams.get('q')
-    if (params === null || !Object.hasOwn(PERIOD_DAYS, period) || !SCOPES.includes(scope) || !ORDERS.includes(order)
-      || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0')))) return null
-    const { pageNumber, size } = params
-    const { from, to, posts, investment, byKey } = periodTally(period, scope)
-    const rows = [...byKey.entries()].map(([key, entry]) => targetRow(key, entry))
-    // q: a key matches when it contains q normalized as a key; nothing left of it is no condition.
-    const needle = rawQ === null ? '' : targetKey(rawQ)
-    const named = needle === '' ? rows : rows.filter((row) => row.key.includes(needle))
-    const byName = (a, b) => polish.compare(a.name, b.name) || byCodeUnits(a.key, b.key)
-    const sorted = [...named].sort(order === 'name' ? byName : (a, b) => b.posts - a.posts || byName(a, b))
-    // The counts of both scopes: the posts of the period; with q, the posts with a matching target, equal in both.
-    const matching = new Set(needle === '' ? [] : named.flatMap((row) => [...byKey.get(row.key).stances.keys()]))
-    const scopeCounts = needle === '' ? { investment: investment.length, all: posts.length }
-      : { investment: matching.size, all: matching.size }
-    return {
-      items: sorted.slice(pageNumber * size, (pageNumber + 1) * size), page: pageNumber, size, total: sorted.length,
-      period, from, to, order, scope, scopeCounts,
-    }
-  }
-  // A target's card, like posts/api/TargetController.card with TargetCatalog.card: one key of the catalogue's tally —
-  // its row, the key's posts in each scope (equal), and its newest posts (CARD_STATEMENTS), newest first (publishedAt,
-  // then the id, both descending), each with the author's different stances on the key in the order of the assessment's
-  // targets: a direction and whether it is hedged (its assertiveness). A key no post names is a card of zeros named by
-  // the key, without a kind; null = a 400 invalid_request.
-  const CARD_STATEMENTS = 20
-  const card = (url) => {
-    const period = url.searchParams.get('period') || '7d'
-    const scope = url.searchParams.get('scope') || 'investment'
-    const rawKey = url.searchParams.get('key')
-    if (rawKey === null || rawKey.length > 400 || !Object.hasOwn(PERIOD_DAYS, period) || !SCOPES.includes(scope)) {
-      return null
-    }
-    const key = targetKey(rawKey)
-    if (key === '') return null
-    const { from, to, byKey } = periodTally(period, scope)
-    const entry = byKey.get(key)
-    const common = { key, period, from, to, scope }
-    if (entry === undefined) {
-      return { ...common, name: key, kind: null, scopeCounts: { investment: 0, all: 0 }, posts: 0, bullish: 0, bearish: 0,
-        other: 0, statements: [] }
-    }
-    const { name, kind, posts, bullish, bearish, other } = targetRow(key, entry)
+  // The rows in an order of TargetOrder: posts (the most posts first, then by name in Polish, then by key) or name.
+  const byName = (a, b) => polish.compare(a.name, b.name) || byCodeUnits(a.key, b.key)
+  const ordered = (rows, order) => [...rows].sort(order === 'name' ? byName : (a, b) => b.posts - a.posts || byName(a, b))
+  // A key's newest posts (at most `limit`), newest first (publishedAt, then the id, both descending), each with the
+  // author's different stances on the key in the order of the assessment's targets: a direction and whether it is hedged
+  // (its assertiveness), as a card and the overview give them.
+  const statementsOf = (key, entry, limit) => {
     const stancesOf = (item) => {
       const seen = new Set()
       return item.assessment.output.targets.filter((t) => targetKey(t.anchor.quote) === key)
         .map((t) => ({ direction: t.stance.direction, hedged: t.stance.assertiveness === 'hedged' }))
         .filter((s) => !seen.has(`${s.direction}/${s.hedged}`) && seen.add(`${s.direction}/${s.hedged}`))
     }
-    const newest = [...entry.items.values()].sort((a, b) => byCodeUnits(b.publishedAt, a.publishedAt) || byCodeUnits(b.id, a.id))
-      .slice(0, CARD_STATEMENTS)
-    return {
-      ...common, name, kind, scopeCounts: { investment: posts, all: posts }, posts, bullish, bearish, other,
-      statements: newest.map((item) => ({
+    return [...entry.items.values()].sort((a, b) => byCodeUnits(b.publishedAt, a.publishedAt) || byCodeUnits(b.id, a.id))
+      .slice(0, limit)
+      .map((item) => ({
         postId: item.id, source: item.source, channel: item.channel, itemType: item.itemType,
         publishedAt: item.publishedAt, title: item.title, author: item.author, stances: stancesOf(item),
-      })),
+      }))
+  }
+  const catalogue = (url) => {
+    const params = pageParams(url, 50)
+    // Like the API: an absent or empty period, day, scope or order is none (the period's and the order's default), any
+    // other value a contract value.
+    const range = rangeOf(url)
+    const scope = url.searchParams.get('scope') || 'investment'
+    const order = url.searchParams.get('order') || 'posts'
+    const rawQ = url.searchParams.get('q')
+    if (params === null || range === null || !SCOPES.includes(scope) || !ORDERS.includes(order)
+      || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0')))) return null
+    const { pageNumber, size } = params
+    const { posts, investment, byKey } = rangeTally(range, scope)
+    const rows = [...byKey.entries()].map(([key, entry]) => targetRow(key, entry))
+    // q: a key matches when it contains q normalized as a key; nothing left of it is no condition.
+    const needle = rawQ === null ? '' : targetKey(rawQ)
+    const named = needle === '' ? rows : rows.filter((row) => row.key.includes(needle))
+    const sorted = ordered(named, order)
+    // The counts of both scopes: the posts of the days; with q, the posts with a matching target, equal in both.
+    const matching = new Set(needle === '' ? [] : named.flatMap((row) => [...byKey.get(row.key).stances.keys()]))
+    const scopeCounts = needle === '' ? { investment: investment.length, all: posts.length }
+      : { investment: matching.size, all: matching.size }
+    return {
+      items: sorted.slice(pageNumber * size, (pageNumber + 1) * size), page: pageNumber, size, total: sorted.length,
+      period: range.period, from: range.from, to: range.to, order, scope, scopeCounts,
+    }
+  }
+  // A target's card, like posts/api/TargetController.card with TargetCatalog.card: one key of the catalogue's tally —
+  // its row, the key's posts in each scope (equal), and its newest posts (CARD_STATEMENTS). A key no post names is a card
+  // of zeros named by the key, without a kind; null = a 400 invalid_request.
+  const CARD_STATEMENTS = 20
+  const card = (url) => {
+    const range = rangeOf(url)
+    const scope = url.searchParams.get('scope') || 'investment'
+    const rawKey = url.searchParams.get('key')
+    if (rawKey === null || rawKey.length > 400 || range === null || !SCOPES.includes(scope)) return null
+    const key = targetKey(rawKey)
+    if (key === '') return null
+    const { byKey } = rangeTally(range, scope)
+    const entry = byKey.get(key)
+    const common = { key, period: range.period, from: range.from, to: range.to, scope }
+    if (entry === undefined) {
+      return { ...common, name: key, kind: null, scopeCounts: { investment: 0, all: 0 }, posts: 0, bullish: 0, bearish: 0,
+        other: 0, statements: [] }
+    }
+    const { name, kind, posts, bullish, bearish, other } = targetRow(key, entry)
+    return {
+      ...common, name, kind, scopeCounts: { investment: posts, all: posts }, posts, bullish, bearish, other,
+      statements: statementsOf(key, entry, CARD_STATEMENTS),
+    }
+  }
+  // The day's overview, like posts/api/OverviewController with TargetCatalog.day: one Warsaw day (yesterday when not
+  // given) from the same tally as the catalogue of that day — its posts in both scopes and of each source in the scope
+  // (a source with a post, in the order of SOURCES), its targets and the sums of their stances, its first TOP_TARGETS
+  // rows in the order posts with their TOP_STATEMENTS newest posts, and for a day without a post of either scope the
+  // latest earlier Warsaw day with one (else null). null = a 400 invalid_request: a day that is no day of publication, or
+  // an unknown scope.
+  const TOP_TARGETS = 3
+  const TOP_STATEMENTS = 3
+  const overview = (url) => {
+    const rawDay = url.searchParams.get('day') || null
+    const scope = url.searchParams.get('scope') || 'investment'
+    if ((rawDay !== null && !publicationDay(rawDay)) || !SCOPES.includes(scope)) return null
+    const day = rawDay ?? dMinus(1)
+    const { posts, investment, byKey } = rangeTally({ from: day, to: day }, scope)
+    const rows = ordered([...byKey.entries()].map(([key, entry]) => targetRow(key, entry)), 'posts')
+    const scoped = scope === 'all' ? posts : investment
+    const sum = (field) => rows.reduce((total, row) => total + row[field], 0)
+    // Like PostRepository.findLatestPublishedBefore: the latest post (every post of the feed has its facts) before the
+    // day's start, as a Warsaw day.
+    const before = warsawStart(day)
+    const earlier = posts.length > 0 ? [] : feedPosts().map((item) => Date.parse(item.publishedAt)).filter((at) => at < before)
+    return {
+      day, scope, scopeCounts: { investment: investment.length, all: posts.length },
+      sources: SOURCES.map((source) => ({ source, posts: scoped.filter((item) => item.source === source).length }))
+        .filter((source) => source.posts > 0),
+      targets: rows.length, stances: sum('posts'), bullish: sum('bullish'), bearish: sum('bearish'), other: sum('other'),
+      top: rows.slice(0, TOP_TARGETS)
+        .map((row) => ({ ...row, statements: statementsOf(row.key, byKey.get(row.key), TOP_STATEMENTS) })),
+      earlierDay: earlier.length === 0 ? null : warsawDayOf(Math.max(...earlier)),
     }
   }
   await page.unrouteAll().catch(() => {})
@@ -1013,13 +1091,13 @@ async (page, modes = {}) => {
       // Like the API: an empty day is no bound; a day is yyyy-MM-dd of a year 0001–9999, and from comes before to.
       const from = url.searchParams.get('from') || null
       const to = url.searchParams.get('to') || null
-      const feedDay = (v) => isDay(v) && !v.startsWith('0000')
       if ((kind !== null && !KINDS.includes(kind)) || (direction !== null && !DIRECTIONS.includes(direction))
         || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0'))) || !SCOPES.includes(scope)
         || !POST_ORDERS.includes(order)
         || (rawSearch !== null && (rawSearch.length > 100 || rawSearch.includes('\0')
           || searchWords(rawSearch).length > MAX_SEARCH_WORDS))
-        || (from !== null && !feedDay(from)) || (to !== null && !feedDay(to)) || (from !== null && to !== null && from > to)) {
+        || (from !== null && !publicationDay(from)) || (to !== null && !publicationDay(to))
+        || (from !== null && to !== null && from > to)) {
         return invalid(route)
       }
       const words = rawSearch === null ? [] : searchWords(rawSearch)
@@ -1031,7 +1109,7 @@ async (page, modes = {}) => {
       const after = from === null ? null : warsawStart(from)
       // The day after 9999-12-31 has no yyyy-MM-dd: it is past every post, so no bound.
       const before = to === null || to === '9999-12-31' ? null
-        : warsawStart(new Date(Date.parse(`${to}T00:00:00Z`) + 24 * 60 * MIN).toISOString().slice(0, 10))
+        : warsawStart(dayAfter(to))
       const published = after === null && before === null ? all : all.filter((item) => {
         const at = Date.parse(item.publishedAt)
         return (after === null || at >= after) && (before === null || at < before)
@@ -1051,6 +1129,14 @@ async (page, modes = {}) => {
         items, page: pageNumber, size, total: scoped.length, scope, order,
         scopeCounts: { investment: investment.length, all: filtered.length },
       })
+    }
+    if (p === '/api/overview') {
+      // Like the API: a bad parameter is a 400 at once, before any mode; MODE loading and error apply first, then OVERVIEW.
+      const body = overview(url)
+      if (body === null) return invalid(route)
+      if (MODE === 'loading' || OVERVIEW === 'loading') await hang()
+      if (MODE === 'error' || OVERVIEW === 'error') return json(route, { detail: 'internal_error' }, 500)
+      return json(route, body)
     }
     if (p === '/api/targets' || p === '/api/targets/card') {
       // Like the API: a bad parameter is a 400 at once, before the controller (and before any mode).
