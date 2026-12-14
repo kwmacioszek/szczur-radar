@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -63,11 +64,22 @@ public final class TargetTally {
 
 	/** Counts {@code target} under its key; a target whose key is empty is left out. */
 	public void add(TargetStance target) {
+		add(target, (key, counted) -> {
+		});
+	}
+
+	/**
+	 * The one rule of a target's key and row, {@link #add}'s: counts {@code target} under its key and gives
+	 * {@code counted} the key and the target; a target whose key is empty is left out, and {@code counted} is not
+	 * called.
+	 */
+	private void add(TargetStance target, BiConsumer<String, TargetStance> counted) {
 		String key = AnchorText.normalize(target.quote());
 		if (key.isEmpty()) {
 			return;
 		}
 		byKey.computeIfAbsent(key, any -> new Targets()).add(target);
+		counted.accept(key, target);
 	}
 
 	/** One row per key, in the order the keys came. */
@@ -185,14 +197,8 @@ public final class TargetTally {
 	public static Day day(Stream<TargetStance> stances, int top, int newest) {
 		TargetTally tally = new TargetTally();
 		Map<String, KeyPosts> posts = new HashMap<>();
-		stances.forEach(target -> {
-			String key = AnchorText.normalize(target.quote());
-			if (key.isEmpty()) {
-				return;
-			}
-			tally.byKey.computeIfAbsent(key, any -> new Targets()).add(target);
-			posts.computeIfAbsent(key, any -> new KeyPosts()).add(target);
-		});
+		stances.forEach(target -> tally.add(target,
+				(key, counted) -> posts.computeIfAbsent(key, any -> new KeyPosts()).add(counted)));
 		List<TargetRow> rows = tally.rows();
 		Totals totals = new Totals(rows.size(), rows.stream().mapToLong(TargetRow::posts).sum(),
 				rows.stream().mapToLong(TargetRow::bullish).sum(), rows.stream().mapToLong(TargetRow::bearish).sum(),

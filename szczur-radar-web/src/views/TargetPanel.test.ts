@@ -7,6 +7,7 @@ import { type TargetCard, type TargetItem, type TargetStatement, fetchTargetCard
 import { resetSession } from '../auth/session'
 import { first } from '../feedFilter'
 import { createAppRouter } from '../router'
+import type { TargetCardRouteProps } from '../targetCardRoutes'
 import TargetPanel from './TargetPanel.vue'
 
 vi.mock('../api/auth', () => ({ fetchMe: vi.fn(), login: vi.fn(), logout: vi.fn() }))
@@ -558,7 +559,10 @@ describe('TargetPanel', () => {
   })
   describe('over a list of one day', () => {
     const YESTERDAY = '2026-10-19'
-    /** A list of the targets of one day with the card as its child, as the day's overview has: no route of the catalogue. */
+    /**
+     * A list of the targets of one day with the card as its child, under the overview's route names: no route of the
+     * catalogue, and a range of its own (no clock).
+     */
     function dayRouter(): Router {
       const List = { template: '<div />' }
       return createRouter({
@@ -568,18 +572,18 @@ describe('TargetPanel', () => {
           { path: '/posts', name: 'posts', component: List, children: [{ path: ':id', name: 'post', component: List }] },
           {
             path: '/',
-            name: 'day-list',
+            name: 'overview',
             component: List,
             children: [
               {
                 path: 'day/:name',
-                name: 'day-card',
+                name: 'overview-target',
                 component: TargetPanel,
                 props: {
-                  listRoute: 'day-list',
-                  cardRoute: 'day-card',
+                  listRoute: 'overview',
+                  cardRoute: 'overview-target',
                   rangeFromQuery: (query: LocationQuery) => ({ day: first(query.day) ?? YESTERDAY }),
-                },
+                } satisfies TargetCardRouteProps,
               },
             ],
           },
@@ -633,7 +637,7 @@ describe('TargetPanel', () => {
       ) as HTMLButtonElement
       all.click()
       await flushPromises()
-      expect(router.currentRoute.value.name).toBe('day-card')
+      expect(router.currentRoute.value.name).toBe('overview-target')
       expect(router.currentRoute.value.fullPath).toBe('/day/orlen?day=2026-10-11&scope=all')
     })
 

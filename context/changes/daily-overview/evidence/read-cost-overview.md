@@ -92,3 +92,18 @@ Czas sondy: dane 109 s, pomiar 126 s.
 
 - Trzy trasy dnia są w bramce z dużym zapasem: „Katalog, jeden dzień” 16,9 ms, „Karta celu, jeden dzień, częsty cel” 16,2 ms, „Przegląd dnia” 18,4 ms (próg 450 ms). Kryterium 2.5 planu jest spełnione, więc indeks `post_targets (published_at)` nie wchodzi i nie ma migracji `V19`.
 - Sonda jako całość skończyła się czerwono na jednej trasie spoza tej zmiany: „Wyszukiwanie, `jest`, rodzaj i kierunek” (S-56, `SEARCH_TARGET_FEED`), 501,0 ms w planie niestandardowym. Ta sama trasa miała 439,1 ms w raporcie S-56 (`context/archive/2026-12-10-post-content-search/evidence/read-cost-search.md`), tuż pod progiem; jej zapytania ta zmiana nie dotyka (`PostRepository` dostał tylko `SOURCE_COUNTS` i `LATEST_BEFORE`), a pomiar szedł równolegle z budową i testami SPA na tej samej maszynie. Indeks na `published_at` tej trasie by nie pomógł (nie filtruje po dacie). Do decyzji właściciela poza tą zmianą.
+
+## Powtórka po przeglądzie implementacji (F8, 2026-12-14)
+
+Kod: merge `1c5c1e91` (gałąź po merge'u z `main` z S-54) z niezacommitowanymi poprawkami triage przeglądu. Polecenie bez zmian: `./mvnw -B -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450`. W tej sesji nic innego nie działało równolegle. Load average na końcu wynosił 3,0 / 5,7 / 8,5 na 8 procesorach, więc inne sesje na maszynie mogły pracować. Pełny raport sondy leży w logu sesji i nie jest kopiowany w całości.
+
+| Trasa | Plan niestandardowy (mediana / p95) | Plan ogólny (mediana / p95) | Gorsza mediana |
+| --- | --- | --- | --- |
+| Katalog, jeden dzień | 13,9 / 15,2 ms | 14,5 / 14,9 ms | **14,5 ms** |
+| Karta celu, jeden dzień, częsty cel | 14,1 / 14,7 ms | 14,9 / 15,9 ms | **14,9 ms** |
+| Przegląd dnia | 16,9 / 20,0 ms | 16,3 / 16,9 ms | **16,9 ms** |
+| Wyszukiwanie, `jest`, rodzaj i kierunek (S-56) | 604,3 / 696,4 ms | 310,4 / 383,6 ms | **604,3 ms** |
+
+- Trasy dnia (S-59) mieszczą się w bramce z dużym zapasem, tak jak w fazie 2.
+- Sonda jest znowu czerwona na tej samej jednej trasie spoza tej zmiany. Ta trasa ma w kolejnych raportach w planie niestandardowym 439,1 ms (S-56), 405,1 ms (S-54, `context/archive/2026-12-12-post-list-sorting/evidence/read-cost-order.md`), 501,0 ms (faza 2 tej zmiany) i 604,3 ms (ta powtórka). Plan ogólny daje stale ok. 290–310 ms. Wartość skacze więc z wyborem planu niestandardowego `SEARCH_TARGET_FEED`, a nie z obciążeniem maszyny. S-59 nie dotyka tego zapytania.
+- Wniosek, zgodnie z poprawką F8 przeglądu: trasa dalej przekracza 450 ms, więc to osobna zmiana (plan zapytania `SEARCH_TARGET_FEED` z rodzajem i kierunkiem), nie S-59.

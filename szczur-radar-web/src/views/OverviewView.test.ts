@@ -6,6 +6,7 @@ import { type DayOverview, type DayTarget, fetchOverview } from '../api/overview
 import { type TargetItem, type TargetPage, fetchTargets } from '../api/targets'
 import { resetSession } from '../auth/session'
 import type { PanelPosition } from '../panelSteps'
+import { overviewRange } from '../overviewQuery'
 import { createAppRouter } from '../router'
 import OverviewView from './OverviewView.vue'
 
@@ -515,6 +516,39 @@ describe('OverviewView', () => {
     function panel(wrapper: VueWrapper) {
       return wrapper.find('.panel-stub')
     }
+
+    it('counts the day of the table under it after midnight, until the tab becomes visible again', async () => {
+      const { wrapper, router } = await mountOverview('/', document.body)
+      // The tab lives through midnight: 21.10 in Warsaw, while the table still shows 19.10.
+      vi.setSystemTime(new Date('2026-10-21T08:00:00Z'))
+      await rowLink(wrapper, 'orlen').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/day/orlen')
+      expect(overviewRange(router.currentRoute.value.query)).toEqual({ day: YESTERDAY })
+      expect(fetchOverview).toHaveBeenCalledTimes(1)
+      expect(fetchTargets).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the new yesterday, with the card over it, when the tab becomes visible after midnight, keeping the focus', async () => {
+      const { wrapper, router } = await mountOverview('/day/orlen', document.body)
+      button(wrapper, 'Poprzedni dzień').element.focus()
+      vi.setSystemTime(new Date('2026-10-21T08:00:00Z'))
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+      expect(fetchOverview).toHaveBeenLastCalledWith('2026-10-20', 'investment')
+      expect(fetchTargets).toHaveBeenLastCalledWith({ day: '2026-10-20' }, 'investment', '', 'posts', 0, 50)
+      expect(overviewRange(router.currentRoute.value.query)).toEqual({ day: '2026-10-20' })
+      expect(router.currentRoute.value.fullPath).toBe('/day/orlen')
+      expect(document.activeElement).toBe(button(wrapper, 'Poprzedni dzień').element)
+    })
+
+    it('reads nothing again when the tab becomes visible on the same day', async () => {
+      await mountOverview('/')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+      expect(fetchOverview).toHaveBeenCalledTimes(1)
+      expect(fetchTargets).toHaveBeenCalledTimes(1)
+    })
 
     it('draws the card over the overview on a direct entry, with the rows of the page and its place in the table', async () => {
       const { wrapper } = await mountOverview('/day/cdr?day=2026-10-12')

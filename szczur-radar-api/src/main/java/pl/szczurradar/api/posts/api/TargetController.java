@@ -137,7 +137,7 @@ class TargetController {
 			throw new InvalidKeyException();
 		}
 		Days days = days(period, day);
-		TargetCatalogCard found = catalog.card(days.from(), days.to(), PipelineRunService.ZONE, scope, normalized);
+		TargetCatalogCard found = catalog.card(days.from(), days.to(), PipelineRunService.ZONE, normalized);
 		List<TargetStatement> statements = found.statements().stream().map(TargetStatement::of).toList();
 		TargetRow row = found.row();
 		if (row == null) {
@@ -157,7 +157,7 @@ class TargetController {
 	private Days days(@Nullable TargetPeriod period, @Nullable LocalDate day) {
 		if (day != null) {
 			if (period != null || PublicationDay.outOfRange(day)) {
-				throw new InvalidDayException();
+				throw new InvalidDayException("invalid day");
 			}
 			return new Days(null, day, day);
 		}
@@ -171,29 +171,12 @@ class TargetController {
 		return ApiError.response(ErrorCode.INVALID_REQUEST);
 	}
 
-	@ExceptionHandler(InvalidDayException.class)
-	ResponseEntity<ApiError> invalidDay() {
-		return ApiError.response(ErrorCode.INVALID_REQUEST);
-	}
-
 	/**
 	 * The Warsaw days {@code [from, to]} of a request.
 	 *
 	 * @param period the period they are, {@code null} for one {@code day}
 	 */
 	private record Days(@Nullable TargetPeriod period, LocalDate from, LocalDate to) {
-	}
-
-	/**
-	 * A {@code day} with a year outside 1–9999, or given together with {@code period}: a 400
-	 * {@code invalid_request}.
-	 */
-	private static final class InvalidDayException extends RuntimeException {
-
-		InvalidDayException() {
-			super("invalid day");
-		}
-
 	}
 
 	/** A card's {@code key} that is too long, or empty once normalized: a 400 {@code invalid_request}. */

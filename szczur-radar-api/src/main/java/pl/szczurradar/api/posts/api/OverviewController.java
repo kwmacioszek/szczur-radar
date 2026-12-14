@@ -6,15 +6,11 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import pl.szczurradar.api.agents.assessor.contract.TargetKind;
-import pl.szczurradar.api.config.ApiError;
-import pl.szczurradar.api.config.ErrorCode;
 import pl.szczurradar.api.pipeline.PipelineRunService;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.ScopeCounts;
@@ -72,11 +68,11 @@ class OverviewController {
 			@RequestParam(required = false) @DateTimeFormat(pattern = PublicationDay.DAY) @Nullable LocalDate day,
 			@RequestParam(defaultValue = "investment") PostScope scope) {
 		if (PublicationDay.outOfRange(day)) {
-			throw new InvalidDayException();
+			throw new InvalidDayException("invalid day");
 		}
 		LocalDate applied = day == null
 				? LocalDate.ofInstant(clock.instant(), PipelineRunService.ZONE).minusDays(1) : day;
-		TargetCatalogDay found = catalog.day(applied, PipelineRunService.ZONE, scope);
+		TargetCatalogDay found = catalog.day(applied, PipelineRunService.ZONE);
 		List<SourcePosts> sources = found.sources()
 			.stream()
 			.filter(source -> source.counts().of(scope) > 0)
@@ -86,20 +82,6 @@ class OverviewController {
 		List<DayTarget> top = found.top().stream().map(DayTarget::of).toList();
 		return new DayOverview(applied, scope, found.counts(), sources, totals.targets(), totals.stances(),
 				totals.bullish(), totals.bearish(), totals.other(), top, found.earlierDay());
-	}
-
-	@ExceptionHandler(InvalidDayException.class)
-	ResponseEntity<ApiError> invalidDay() {
-		return ApiError.response(ErrorCode.INVALID_REQUEST);
-	}
-
-	/** A {@code day} with a year outside 1–9999: a 400 {@code invalid_request}. */
-	private static final class InvalidDayException extends RuntimeException {
-
-		InvalidDayException() {
-			super("invalid day");
-		}
-
 	}
 
 	/**

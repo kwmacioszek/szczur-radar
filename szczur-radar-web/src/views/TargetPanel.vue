@@ -29,13 +29,14 @@ import TargetCardContent from '../components/TargetCardContent.vue'
 import TargetPanelBar from '../components/TargetPanelBar.vue'
 import { scopeFromQuery, scopeToQuery } from '../feedFilter'
 import { type PanelPosition, type StepDirection, usePanelClose, usePanelSteps } from '../panelSteps'
+import type { TargetCardRoute, TargetListRoute } from '../targetCardRoutes'
 
 const props = withDefaults(
   defineProps<{
     /** The route of the list the card stands over (`targets`), where closing goes. */
-    listRoute: string
+    listRoute: TargetListRoute
     /** The card's own route (`target`), a child of `listRoute` with the key as its `name`. */
-    cardRoute: string
+    cardRoute: TargetCardRoute
     /** The days the list in the address counts (the catalogue's period, the overview's day): the card counts the same. */
     rangeFromQuery: (query: LocationQuery) => TargetRange
     /** The rows of the list's page on screen; empty while it loads or after its error. */

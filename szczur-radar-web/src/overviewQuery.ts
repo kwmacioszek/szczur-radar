@@ -3,6 +3,7 @@
 // after yesterday is yesterday, the latest day the overview shows; the scope and the page of the table of the day's
 // targets as the other lists read them. The defaults (yesterday, `investment`, the first page) write no key, so the
 // overview of yesterday has the address `/`.
+import { type Ref, readonly, ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 import type { PostScope } from './api/posts'
 import type { TargetRange } from './api/targets'
@@ -40,10 +41,24 @@ export function overviewToQuery(state: OverviewQuery, yesterday: string): Record
   return query
 }
 
+const yesterday = ref(warsawYesterday(new Date()))
+
 /**
- * The day the overview in the address shows at `now`, as the days a target's card over it counts (the props of the route
- * `overview-target`, views/TargetPanel.vue).
+ * Yesterday in Warsaw for the overview and a target's card over it: one value for both, so the card counts the day of
+ * the table under it also after midnight. The overview reads it anew when it opens and when its tab becomes visible
+ * again (`refreshOverviewYesterday`), never on a navigation inside the screen, which keeps the day the user sees.
  */
-export function overviewRange(query: LocationQuery, now: Date = new Date()): TargetRange {
-  return { day: overviewFromQuery(query, warsawYesterday(now)).day }
+export const overviewYesterday: Readonly<Ref<string>> = readonly(yesterday)
+
+/** Yesterday in Warsaw at `now`, for the overview and a target's card over it. */
+export function refreshOverviewYesterday(now: Date = new Date()): void {
+  yesterday.value = warsawYesterday(now)
+}
+
+/**
+ * The day the overview in the address shows, as the days a target's card over it counts (the props of the route
+ * `overview-target`, views/TargetPanel.vue): at the overview's own yesterday, `overviewYesterday`.
+ */
+export function overviewRange(query: LocationQuery): TargetRange {
+  return { day: overviewFromQuery(query, yesterday.value).day }
 }

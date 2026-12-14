@@ -118,7 +118,7 @@ public class PostController {
 			@RequestParam(required = false) @Size(max = PostFilter.MAX_QUERY_LENGTH) @Pattern(regexp = "[^\\x00]*") @Nullable String search) {
 		if (PublicationDay.outOfRange(from) || PublicationDay.outOfRange(to)
 				|| (from != null && to != null && from.isAfter(to))) {
-			throw new InvalidDaysException();
+			throw new InvalidDayException("invalid days of publication");
 		}
 		Instant publishedFrom = from == null ? null : from.atStartOfDay(PipelineRunService.ZONE).toInstant();
 		Instant publishedBefore = to == null ? null : to.plusDays(1).atStartOfDay(PipelineRunService.ZONE).toInstant();
@@ -158,11 +158,6 @@ public class PostController {
 		return ApiError.response(ErrorCode.POST_NOT_FOUND);
 	}
 
-	@ExceptionHandler(InvalidDaysException.class)
-	ResponseEntity<ApiError> invalidDays() {
-		return ApiError.response(ErrorCode.INVALID_REQUEST);
-	}
-
 	@ExceptionHandler(TooManySearchWordsException.class)
 	ResponseEntity<ApiError> tooManySearchWords() {
 		return ApiError.response(ErrorCode.INVALID_REQUEST);
@@ -173,18 +168,6 @@ public class PostController {
 		return posts.findById(id)
 			.filter(post -> post.getStage() == PostStage.ASSESSED)
 			.orElseThrow(() -> new PostNotFoundException(id));
-	}
-
-	/**
-	 * The feed's {@code from} or {@code to} with a year outside 1–{@value PublicationDay#MAX_YEAR}, or {@code from} after
-	 * {@code to}: a 400 {@code invalid_request}.
-	 */
-	private static final class InvalidDaysException extends RuntimeException {
-
-		InvalidDaysException() {
-			super("invalid days of publication");
-		}
-
 	}
 
 	/** The feed's {@code search} with more than {@value PostFilter#MAX_SEARCH_WORDS} words: a 400 {@code invalid_request}. */

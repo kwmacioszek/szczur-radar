@@ -111,13 +111,13 @@ public class TargetCatalog {
 	 * is hedged comes from the post's latest {@code ok} assessment ({@link AssessmentRepository#findLatestOk},
 	 * {@link #hedgedAt}), the only read of the assessments. One read-only transaction in {@code REPEATABLE READ}, so
 	 * the facts and the assessments are of one snapshot (the facts are always those of that assessment: a cheap
-	 * safeguard). A key no post of the period names is a card without a row, with zero counts and no statements.
+	 * safeguard). A key no post of the period names is a card without a row, with zero counts and no statements. The
+	 * card is the same in both scopes (above), so it takes none: the route says which one it shows.
 	 *
-	 * @param scope the scope the route shows; the same card in both (above)
 	 * @param key a key: normalized by {@code text/AnchorText.normalize}
 	 */
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-	public TargetCatalogCard card(LocalDate from, LocalDate to, ZoneId zone, PostScope scope, String key) {
+	public TargetCatalogCard card(LocalDate from, LocalDate to, ZoneId zone, String key) {
 		Instant start = AssessmentQuality.startOf(from, zone);
 		Instant until = AssessmentQuality.startOf(to.plusDays(1), zone);
 		Optional<TargetTally.Card> found;
@@ -149,11 +149,11 @@ public class TargetCatalog {
 	 *   <li>only for a day without a post of either scope, the latest earlier post
 	 *       ({@link PostRepository#findLatestPublishedBefore}), whose day in {@code zone} is the earlier day.</li>
 	 * </ol>
-	 *
-	 * @param scope the scope the route shows; the totals, the cards and the counts are the same in both (above)
+	 * <p>The totals, the cards and the counts are the same in both scopes (above), so it takes none: the route chooses
+	 * the scope's counts and sources.
 	 */
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-	public TargetCatalogDay day(LocalDate day, ZoneId zone, PostScope scope) {
+	public TargetCatalogDay day(LocalDate day, ZoneId zone) {
 		Instant start = AssessmentQuality.startOf(day, zone);
 		Instant until = AssessmentQuality.startOf(day.plusDays(1), zone);
 		TargetTally.Day tally;

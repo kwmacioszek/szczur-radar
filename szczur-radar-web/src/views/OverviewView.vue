@@ -11,7 +11,7 @@
 // views/TargetPanel.vue) in a panel over the overview, with its keys kept: the overview stays mounted under it, the
 // open row marked, and neither scrolls nor takes the focus while the panel is open; the card's steps go through the
 // table, across the edge of its page too. When the card closes the focus goes back to the link that opened it.
-import { type ComponentPublicInstance, computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
+import { type ComponentPublicInstance, computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { type DayOverview, fetchOverview } from '../api/overview'
 import type { PostScope, ScopeCounts } from '../api/posts'
@@ -28,10 +28,16 @@ import PagerNav from '../components/PagerNav.vue'
 import ProportionBar from '../components/ProportionBar.vue'
 import ScopeSwitch from '../components/ScopeSwitch.vue'
 import AppIcon from '../components/AppIcon.vue'
-import { shiftDay, warsawYesterday } from '../days'
+import { shiftDay } from '../days'
 import { filterToQuery, isDay, scopeToQuery } from '../feedFilter'
 import { formatCount, formatDay, formatShare, formatWeekdayDate, label, plural } from '../labels'
-import { type OverviewQuery, overviewFromQuery, overviewToQuery } from '../overviewQuery'
+import {
+  type OverviewQuery,
+  overviewFromQuery,
+  overviewToQuery,
+  overviewYesterday,
+  refreshOverviewYesterday,
+} from '../overviewQuery'
 import { useListSteps } from '../panelSteps'
 import { isOverviewScreen } from '../router/screens'
 
@@ -43,11 +49,15 @@ const tableErrorState = useTemplateRef<InstanceType<typeof ErrorState>>('table-e
 const tableHeading = useTemplateRef<HTMLElement>('table-heading')
 const dayField = useTemplateRef<HTMLInputElement>('day-field')
 
-/** The latest day the overview shows: yesterday in Warsaw, when the view opened. */
-const yesterday = warsawYesterday(new Date())
+/**
+ * The latest day the overview shows: yesterday in Warsaw, when the view opened or its tab last became visible. One value
+ * with a target's card over it (overviewQuery.ts), so the card counts the table's day also after midnight.
+ */
+refreshOverviewYesterday()
+const yesterday = overviewYesterday
 
 /** The overview in the address; a day that is none, or after yesterday, is yesterday. */
-const query = computed(() => overviewFromQuery(route.query, yesterday))
+const query = computed(() => overviewFromQuery(route.query, yesterday.value))
 
 /** The day and scope one answer of /api/overview is of. */
 interface DayScope {
@@ -362,7 +372,7 @@ const dayErrorId = `${useId()}-day-error`
 const dayText = ref(query.value.day)
 
 const hasPrevious = computed(() => isDay(shiftDay(query.value.day, -1)))
-const hasNext = computed(() => query.value.day < yesterday)
+const hasNext = computed(() => query.value.day < yesterday.value)
 
 watch(
   () => query.value.day,
@@ -380,7 +390,7 @@ function push(change: Partial<OverviewQuery>, after: After): void {
   // Another day or scope is another table, from its first page.
   if (next.day !== query.value.day || next.scope !== query.value.scope) next.page = change.page ?? 0
   pendingAfter = after
-  void router.push({ name: 'overview', query: overviewToQuery(next, yesterday) })
+  void router.push({ name: 'overview', query: overviewToQuery(next, yesterday.value) })
 }
 
 function changeDay(day: string, after: After = 'heading'): void {
@@ -401,7 +411,7 @@ function onDayChange(event: Event): void {
   const value = field.value
   dayText.value = value
   if (field.validity.badInput || value === '') dayError.value = PARTIAL_ERROR
-  else if (!isDay(value) || value > yesterday) dayError.value = LATER_ERROR
+  else if (!isDay(value) || value > yesterday.value) dayError.value = LATER_ERROR
   else {
     dayError.value = null
     if (value !== query.value.day) changeDay(value, 'none')
@@ -436,7 +446,21 @@ function retryTable(): void {
   void loadTable(query.value, 'retry', 'retry')
 }
 
+/**
+ * Back in the tab: yesterday may be another day now (the tab lived through midnight). An overview of the default day
+ * then shows the new one, and a card over it follows, without moving the focus: the user changed nothing.
+ */
+function refreshWhenVisible(): void {
+  if (document.visibilityState !== 'visible') return
+  const shown = query.value.day
+  refreshOverviewYesterday()
+  if (query.value.day !== shown) pendingAfter = 'none'
+}
+
+onMounted(() => document.addEventListener('visibilitychange', refreshWhenVisible))
+
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', refreshWhenVisible)
   leaving = true
   latestOverview++
   latestTable++

@@ -26,6 +26,7 @@ import AdminPanelView from '../views/admin/AdminPanelView.vue'
 import AdminQualityView from '../views/admin/AdminQualityView.vue'
 import AdminRunsView from '../views/admin/AdminRunsView.vue'
 import { overviewRange } from '../overviewQuery'
+import type { TargetCardRouteProps } from '../targetCardRoutes'
 import { targetsRange } from '../targetsQuery'
 import { scrollBehavior } from './scroll'
 
@@ -75,7 +76,11 @@ export const routes: RouteRecordRaw[] = [
             name: 'overview-target',
             component: TargetPanel,
             meta: { section: 'overview' },
-            props: { listRoute: 'overview', cardRoute: 'overview-target', rangeFromQuery: overviewRange },
+            props: {
+              listRoute: 'overview',
+              cardRoute: 'overview-target',
+              rangeFromQuery: overviewRange,
+            } satisfies TargetCardRouteProps,
           },
         ],
       },
@@ -105,7 +110,7 @@ export const routes: RouteRecordRaw[] = [
             name: 'target',
             component: TargetPanel,
             meta: { section: 'targets' },
-            props: { listRoute: 'targets', cardRoute: 'target', rangeFromQuery: targetsRange },
+            props: { listRoute: 'targets', cardRoute: 'target', rangeFromQuery: targetsRange } satisfies TargetCardRouteProps,
           },
         ],
       },
