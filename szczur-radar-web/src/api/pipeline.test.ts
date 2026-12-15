@@ -98,6 +98,8 @@ describe('pipeline and posts API', () => {
     await fetchPosts(0, 50, { search: '' })
     await fetchPosts(0, 50, { order: 'oldest' })
     await fetchPosts(2, 50, { q: 'cdr', from: '2026-10-11', order: 'oldest' }, 'all')
+    await fetchPosts(0, 50, { search: 'kurs', target: 'usd/pln', q: 'usd', direction: 'bullish', from: '2026-10-12' }, 'all')
+    await fetchPosts(0, 50, { target: '' })
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
       '/api/posts?page=0&size=50&q=%C5%BCabka&kind=company&direction=bullish&scope=investment',
       '/api/posts?page=1&size=50&direction=not_expressed&scope=all',
@@ -110,6 +112,8 @@ describe('pipeline and posts API', () => {
       '/api/posts?page=0&size=50&scope=investment',
       '/api/posts?page=0&size=50&order=oldest&scope=investment',
       '/api/posts?page=2&size=50&q=cdr&from=2026-10-11&order=oldest&scope=all',
+      '/api/posts?page=0&size=50&search=kurs&target=usd%2Fpln&q=usd&direction=bullish&from=2026-10-12&scope=all',
+      '/api/posts?page=0&size=50&scope=investment',
     ])
   })
 

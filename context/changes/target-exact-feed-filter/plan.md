@@ -560,20 +560,20 @@ Projekt UI i jego prototypy dostają nazwę znacznika `q` i znacznik `target`. W
 
 #### Automated
 
-- [x] 2.1 Testy fazy: `PostsApiIT`, `TargetCardApiIT`, `PrEnvScenariosIT`, `PostRepositoryIT`, `ContractRoutesIT`, `AuthorizationCompletenessIT`, `PostFilterTest`, `PostRepositoryQueriesTest` zielone
-- [x] 2.2 Pełna bramka API: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 2.3 Mutacje: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `PostFilter`
-- [x] 2.4 Koszt: `ReadCostProbe` z progiem 450 ms; w `evidence/read-cost-target.md` trasy z warunkiem celu poza #217 ≤ 450 ms, trasa #217 podana z liczbami obu planów
-- [x] 2.5 Celowe złamanie: `quote_lower LIKE` zamiast równości na `target_key` czerwieni `PostsApiIT` i scenariusz karta = lista w `PrEnvScenariosIT`; cofnięte
+- [x] 2.1 Testy fazy: `PostsApiIT`, `TargetCardApiIT`, `PrEnvScenariosIT`, `PostRepositoryIT`, `ContractRoutesIT`, `AuthorizationCompletenessIT`, `PostFilterTest`, `PostRepositoryQueriesTest` zielone — 7130a765
+- [x] 2.2 Pełna bramka API: `cd szczur-radar-api && ./mvnw -B verify` — 7130a765
+- [x] 2.3 Mutacje: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `PostFilter` — 7130a765
+- [x] 2.4 Koszt: `ReadCostProbe` z progiem 450 ms; w `evidence/read-cost-target.md` trasy z warunkiem celu poza #217 ≤ 450 ms, trasa #217 podana z liczbami obu planów — 7130a765
+- [x] 2.5 Celowe złamanie: `quote_lower LIKE` zamiast równości na `target_key` czerwieni `PostsApiIT` i scenariusz karta = lista w `PrEnvScenariosIT`; cofnięte — 7130a765
 
 ### Phase 3: Filtr `target` w SPA
 
 #### Automated
 
-- [ ] 3.1 Testy SPA: `cd szczur-radar-web && npm test`
-- [ ] 3.2 Typy i build: `npm run build`
-- [ ] 3.3 E2E: `npm run e2e`
-- [ ] 3.4 Celowe złamanie: `FeedFilter.submit()` gubiący `target` czerwieni `FeedFilter.test.ts`, `q: key` w `TargetCardContent` czerwieni `TargetPanel.test.ts` i `e2e/target.spec.ts`; cofnięte
+- [x] 3.1 Testy SPA: `cd szczur-radar-web && npm test`
+- [x] 3.2 Typy i build: `npm run build`
+- [x] 3.3 E2E: `npm run e2e`
+- [x] 3.4 Celowe złamanie: `FeedFilter.submit()` gubiący `target` czerwieni `FeedFilter.test.ts`, `q: key` w `TargetCardContent` czerwieni `TargetPanel.test.ts` i `e2e/target.spec.ts`; cofnięte
 
 ### Phase 4: Projekt, wzorce, dokumenty i weryfikacja
 

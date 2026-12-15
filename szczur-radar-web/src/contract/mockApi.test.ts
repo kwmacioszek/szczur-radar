@@ -833,6 +833,17 @@ const ROWS: Row[] = [
     status: 400, detail: 'invalid_request',
   })),
 
+  // a target's key (posts/api/TargetKey): at most limits.targetKeyMaxLength UTF-16 units, no NUL, its key not empty
+  ...['target=orlen', 'target=%23ORLEN', 'target=zzz', `target=${'a'.repeat(rules.limits.targetKeyMaxLength)}`,
+    'target=orlen&q=orl&direction=bullish'].map((query): Row => ({
+    name: `the feed with ${query.slice(0, 24)} is allowed`, method: 'GET', path: `/api/posts?${query}`, status: 200,
+  })),
+  ...['target=', 'target=%20', 'target=%23', 'target=%23%20%23', 'target=or%00len',
+    `target=${'a'.repeat(rules.limits.targetKeyMaxLength + 1)}`].map((query): Row => ({
+    name: `the feed with ${query.slice(0, 24)} is a bad request`, method: 'GET', path: `/api/posts?${query}`,
+    status: 400, detail: 'invalid_request',
+  })),
+
   // the catalogue's parameters: contract values or nothing (posts/TargetPeriod, TargetOrder and PostScope through
   // ContractValueBinding), q as the feed's
   ...['period=yesterday', 'period=7d', 'period=30d', 'period=', 'order=posts', 'order=name', 'order=', 'scope=all',
@@ -1111,6 +1122,27 @@ describe('dev/mock-api.js behaves like the API', () => {
         items: [], scopeCounts: { investment: 128, all: 165 },
       })
     }
+  })
+
+  it('the feed\'s target is a target\'s key exactly, normalized as a key, on the same target as q and direction', async () => {
+    const api = await installMock()
+    type Page = { total: number; items: { assessment: { output: { targets: { anchor: { quote: string }; stance: { direction: string } }[] } } }[] }
+    const feed = async (query: string) => (await ok(api, 'GET', `/api/posts?scope=all&size=100&${query}`)) as Page
+    const orlen = await feed('target=orlen')
+    expect(orlen.total).toBeGreaterThan(0)
+    for (const post of orlen.items) expect(post.assessment.output.targets.some((t) => targetKey(t.anchor.quote) === 'orlen')).toBe(true)
+    // The key of the parameter is normalized as a key: #ORLEN is orlen.
+    expect(await feed('target=%23ORLEN')).toEqual(orlen)
+    expect(await feed('target=%20%23%20Orlen%20')).toEqual(orlen)
+    // Exactly the key, not a part of it: pk is no key, while q finds PKN and PKO.
+    expect((await feed('target=pk')).total).toBe(0)
+    expect((await feed('q=pk')).total).toBeGreaterThan(0)
+    // AND with q and direction on the same target: the posts of orlen name PKN and a bearish ropa too, in other targets.
+    expect(orlen.items.every((post) => post.assessment.output.targets.some((t) => t.stance.direction === 'bearish'))).toBe(true)
+    expect(orlen.items.every((post) => post.assessment.output.targets.some((t) => t.anchor.quote === 'PKN'))).toBe(true)
+    expect((await feed('target=orlen&direction=bearish')).total).toBe(0)
+    expect((await feed('target=orlen&q=pkn')).total).toBe(0)
+    expect(await feed('target=orlen&q=orl&direction=bullish')).toEqual(orlen)
     const empty = await installMock({ MODE: 'empty' })
     expect(await ok(empty, 'GET', '/api/posts?scope=all')).toMatchObject({
       items: [], total: 0, scope: 'all', scopeCounts: { investment: 0, all: 0 },
@@ -1630,11 +1662,11 @@ describe('the mock\'s suspended answers wait 60 s (fake clocks)', () => {
 
 /**
  * A target's key as text/AnchorText.normalize makes it (FR-011a): NFC, white space normalized (contract §10), lower
- * case, every leading # taken off (also with white space between them), white space normalized again.
+ * case, every leading # taken off (also with white space between them), white space normalized again, then NFC again.
  */
 function targetKey(text: string): string {
   const lower = normalizeWhitespace(text.normalize('NFC')).toLowerCase()
-  return normalizeWhitespace(lower.replace(new RegExp(`^[#${WHITE_SPACE}]+`), ''))
+  return normalizeWhitespace(lower.replace(new RegExp(`^[#${WHITE_SPACE}]+`), '')).normalize('NFC')
 }
 
 describe('the mock\'s data is a state the API produces', () => {
@@ -1716,6 +1748,8 @@ describe('the mock\'s data is a state the API produces', () => {
       key: string
       name: string
       kind: string
+      from: string
+      to: string
       scopeCounts: { investment: number; all: number }
       posts: number
       bullish: number
@@ -1736,6 +1770,13 @@ describe('the mock\'s data is a state the API produces', () => {
       // The card is the row of its key, and its key's posts in both scopes
       expect(card, row.key).toMatchObject({ key: row.key, name: row.name, kind: row.kind, posts: row.posts,
         bullish: row.bullish, bearish: row.bearish, other: row.other, scopeCounts: { investment: row.posts, all: row.posts } })
+      // The list of the card's posts ("Wszystkie posty o …": target, the card's days and scope) is the same posts.
+      const list = (await ok(api, 'GET',
+        `/api/posts?target=${encodeURIComponent(row.key)}&from=${card.from}&to=${card.to}&scope=${scope}`)) as {
+        total: number; scopeCounts: { investment: number; all: number }
+      }
+      expect({ total: list.total, scopeCounts: list.scopeCounts }, `${row.key}: the list of the card's posts`)
+        .toEqual({ total: card.posts, scopeCounts: card.scopeCounts })
       // The posts of the key and their stances counted here, by the rule of TargetTally and not by the mock's code: a
       // post is bullish or bearish when every target of the key in it is that direction, otherwise other (any other
       // direction, or targets of the key in different stances).

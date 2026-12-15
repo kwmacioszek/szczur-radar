@@ -114,7 +114,7 @@ test('filtr przy zakresie „Wszystkie” zawęża liczby, a „Wyczyść filtry
   // The scope is no filter: two keys counted, and no marker of its own.
   await expect(filterForm(main).getByRole('button', { name: 'Filtry: 2', exact: true })).toBeVisible()
   const chips = main.getByRole('list', { name: 'Włączone filtry', exact: true })
-  await expect(chips.getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen', 'Stanowisko: wzrostowo'])
+  await expect(chips.getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Spółka lub temat: orlen', 'Stanowisko: wzrostowo'])
 
   await chips.getByRole('button', { name: 'Wyczyść filtry', exact: true }).click()
 

@@ -315,11 +315,19 @@ const activeFilter: PostFilter = {
 }
 
 /**
- * The feed filter of the list's markers: the words of the search, a target and a range of days, as in the design's
- * prototype, and the order "od najstarszych" (S-54), its marker last; neither the search nor the order is counted, so
- * the button says "Filtry: 2".
+ * The feed filter of the list's markers: the words of the search, a target's key from its card ("Cel", exactly) and
+ * the same text typed as a part of a target ("Spółka lub temat"), a range of days, as in the design's prototype, and
+ * the order "od najstarszych" (S-54), its marker last; neither the search, the target's key nor the order is counted,
+ * so the button says "Filtry: 2".
  */
-const twoKeyFilter: PostFilter = { search: 'zabka', q: 'orlen', from: '2026-10-11', to: '2026-10-12', order: 'oldest' }
+const twoKeyFilter: PostFilter = {
+  search: 'zabka',
+  target: 'orlen',
+  q: 'orlen',
+  from: '2026-10-11',
+  to: '2026-10-12',
+  order: 'oldest',
+}
 
 /** The large search field's samples: empty, with words, and with more words than the API takes and its error. */
 const searchSamples = reactive({
@@ -1136,7 +1144,7 @@ function dayPostTo(key: string) {
   return (statement: TargetStatement) => ({
     name: 'post',
     params: { id: statement.postId },
-    query: { q: key, from: '2026-10-12', to: '2026-10-12' },
+    query: { target: key, from: '2026-10-12', to: '2026-10-12' },
   })
 }
 </script>
@@ -1518,8 +1526,8 @@ function dayPostTo(key: string) {
       <ul class="samples">
         <li class="variant">
           <p class="sample-title">
-            Zamknięte, słowa w polu, dwa filtry i kolejność od najstarszych: liczba w przycisku bez wyszukiwania i
-            kolejności, znaczniki nad listą
+            Zamknięte, słowa w polu, cel z karty, dwa filtry i kolejność od najstarszych: liczba w przycisku bez
+            wyszukiwania, celu i kolejności, znaczniki nad listą
           </p>
           <FeedFilter :filter="twoKeyFilter" />
           <FilterChips class="sample-chips" :filter="twoKeyFilter" />

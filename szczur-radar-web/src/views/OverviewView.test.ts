@@ -372,7 +372,7 @@ describe('OverviewView', () => {
     it("leads a post to the list of the target's posts from that day, in the overview's scope", async () => {
       const { wrapper } = await mountOverview('/?day=2026-10-12&scope=all')
       const post = region(wrapper, 'Najczęściej omawiane').get('li a')
-      expect(post.attributes('href')).toBe('/posts/post-orlen?q=orlen&from=2026-10-12&to=2026-10-12&scope=all')
+      expect(post.attributes('href')).toBe('/posts/post-orlen?target=orlen&from=2026-10-12&to=2026-10-12&scope=all')
     })
   })
 

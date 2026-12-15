@@ -926,7 +926,7 @@ describe('FeedView', () => {
       expect(document.activeElement).toBe(search.element)
       expect(wrapper.find('ul[aria-label="Włączone filtry"]').findAll('button').map((chip) => chip.text())).toEqual([
         'Szukaj: zabka',
-        'Cel: orlen',
+        'Spółka lub temat: orlen',
         'Wyczyść filtry',
       ])
       // The search is no key of the panel.
@@ -1047,13 +1047,74 @@ describe('FeedView', () => {
         const { wrapper } = await mountFeed('/posts?q=orlen&direction=bullish')
         const list = chips(wrapper)
         expect(list.findAll('button').map((candidate) => candidate.text())).toEqual([
-          'Cel: orlen',
+          'Spółka lub temat: orlen',
           'Stanowisko: wzrostowo',
           'Wyczyść filtry',
         ])
         expect(wrapper.find('form[role="search"]').element.nextElementSibling).toBe(list.element)
         expect(list.element.nextElementSibling).toBe(wrapper.find('[role="status"]').element)
         expect(filtersButton(wrapper).text()).toBe('Filtry: 2')
+      })
+
+      it('show a target\'s key from its card as "Cel: …", not counted in "Filtry", kept by the rows, pages and the panel', async () => {
+        vi.mocked(fetchPosts).mockImplementation(async (page, _size, _filter, scope) =>
+          scoped([post('1')], { investment: 120, all: 120 }, scope, page),
+        )
+        const { wrapper, router } = await mountFeed(
+          '/posts?target=pkn%20orlen&from=2026-10-12&to=2026-10-12&scope=all',
+          document.body,
+        )
+        const days = { from: '2026-10-12', to: '2026-10-12' }
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { target: 'pkn orlen', ...days }, 'all')
+        expect(chips(wrapper).findAll('button').map((candidate) => candidate.text())).toEqual([
+          'Cel: pkn orlen',
+          '12.10.2026',
+          'Wyczyść filtry',
+        ])
+        // Only the range is a key of the panel; the target has no field there.
+        expect(filtersButton(wrapper).text()).toBe('Filtry: 1')
+        expect(wrapper.find('form [role="group"] input[type="search"]').element).toHaveProperty('value', '')
+        expect(wrapper.find('[role="status"]').text()).toBe('Pasujące do filtra: 120')
+        expect(wrapper.find('ol > li a').attributes('href')).toBe(
+          '/posts/1?target=pkn+orlen&from=2026-10-12&to=2026-10-12&scope=all',
+        )
+
+        await button(wrapper, 'Starsze').trigger('click')
+        await flushPromises()
+        expect(router.currentRoute.value.query).toEqual({ target: 'pkn orlen', ...days, scope: 'all', page: '1' })
+        expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { target: 'pkn orlen', ...days }, 'all')
+
+        // "Filtruj" with the panel open keeps the target, which has no field in it.
+        await filtersButton(wrapper).trigger('click')
+        await wrapper.findAll('form select')[1]!.setValue('bullish')
+        await button(wrapper, 'Filtruj').trigger('click')
+        await flushPromises()
+        expect(router.currentRoute.value.query).toEqual({ target: 'pkn orlen', direction: 'bullish', ...days, scope: 'all' })
+
+        await chip(wrapper, 'Usuń filtr: Cel: pkn orlen').trigger('click')
+        await flushPromises()
+        expect(router.currentRoute.value.query).toEqual({ direction: 'bullish', ...days, scope: 'all' })
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { direction: 'bullish', ...days }, 'all')
+        expect(document.activeElement).toBe(chip(wrapper, 'Usuń filtr: Stanowisko: wzrostowo').element)
+      })
+
+      it('"Wyczyść filtry" takes a target\'s key off with the rest and keeps the scope', async () => {
+        vi.mocked(fetchPosts).mockImplementation(async (page, _size, _filter, scope) =>
+          scoped([post('1')], { investment: 3, all: 3 }, scope, page),
+        )
+        const { wrapper, router } = await mountFeed('/posts?target=orlen&q=orl&scope=all', document.body)
+        expect(chips(wrapper).findAll('button').map((candidate) => candidate.text())).toEqual([
+          'Cel: orlen',
+          'Spółka lub temat: orl',
+          'Wyczyść filtry',
+        ])
+
+        await chips(wrapper).findAll('button').at(-1)!.trigger('click')
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/posts?scope=all')
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'all')
+        expect(chips(wrapper).exists()).toBe(false)
       })
 
       it('are not there without a filter', async () => {
@@ -1073,7 +1134,7 @@ describe('FeedView', () => {
         expect(router.currentRoute.value.query).toEqual({ q: 'orlen', direction: 'bullish' })
         expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'orlen', direction: 'bullish' }, 'investment')
         expect(chips(wrapper).findAll('button').map((candidate) => candidate.text())).toEqual([
-          'Cel: orlen',
+          'Spółka lub temat: orlen',
           'Stanowisko: wzrostowo',
           'Wyczyść filtry',
         ])
@@ -1091,7 +1152,7 @@ describe('FeedView', () => {
         expect(router.currentRoute.value.query).toEqual({ q: 'orlen' })
         expect(document.activeElement).toBe(filtersButton(wrapper).element)
 
-        await chip(wrapper, 'Usuń filtr: Cel: orlen').trigger('click')
+        await chip(wrapper, 'Usuń filtr: Spółka lub temat: orlen').trigger('click')
         await flushPromises()
 
         expect(router.currentRoute.value.fullPath).toBe('/posts')

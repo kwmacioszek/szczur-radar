@@ -17,6 +17,7 @@ import {
   withoutFilterKey,
 } from './feedFilter'
 import { MAX_PAGE } from './api/posts'
+import { TARGET_KEY_MAX_LENGTH } from './api/targets'
 
 describe('feed filter in the address', () => {
   it('reads the known values', () => {
@@ -386,5 +387,52 @@ describe('order of the list in the address (S-54)', () => {
     expect(withoutFilterKey({ order: 'oldest' }, 'order')).toEqual({})
     expect(withoutFilterKey({ q: 'cdr', order: 'oldest' }, 'q')).toEqual({ order: 'oldest' })
     expect(withoutFilterKey({ from: '2026-10-11', order: 'oldest' }, 'date')).toEqual({ order: 'oldest' })
+  })
+})
+
+describe('a target\'s key in the address (target, exactly)', () => {
+  it('reads the key target as it is, not normalized (the API does that), and writes it back', () => {
+    expect(filterFromQuery({ target: 'orlen' })).toEqual({ target: 'orlen' })
+    expect(filterFromQuery({ target: '#ORLEN' })).toEqual({ target: '#ORLEN' })
+    expect(filterFromQuery({ target: ' pkn  orlen ' })).toEqual({ target: ' pkn  orlen ' })
+    expect(filterFromQuery({ target: ['usd/pln', 'cdr'] })).toEqual({ target: 'usd/pln' })
+    expect(filterToQuery({ target: 'usd/pln', q: 'usd' })).toEqual({ target: 'usd/pln', q: 'usd' })
+    const filter = { search: 'kurs', target: 'usd/pln', q: 'usd', from: '2026-10-11', to: '2026-10-12' }
+    expect(filterFromQuery(filterToQuery(filter))).toEqual(filter)
+  })
+
+  it('drops a key the API would refuse with a 400: blank once the §10 white space goes, with a NUL, or too long', () => {
+    expect(filterFromQuery({ target: '' })).toEqual({})
+    expect(filterFromQuery({ target: null })).toEqual({})
+    expect(filterFromQuery({ target: ' \u00A0\u3000\u0085' })).toEqual({})
+    expect(filterFromQuery({ target: 'or\u0000len', q: 'cdr' })).toEqual({ q: 'cdr' })
+    expect(filterFromQuery({ target: 'a'.repeat(TARGET_KEY_MAX_LENGTH) })).toEqual({ target: 'a'.repeat(TARGET_KEY_MAX_LENGTH) })
+    expect(filterFromQuery({ target: 'a'.repeat(TARGET_KEY_MAX_LENGTH + 1) })).toEqual({})
+    // U+FEFF is no white space of §10: the API keeps it, a key of its own. `#` alone is the API's 400, sent as it is.
+    expect(filterFromQuery({ target: '\uFEFF' })).toEqual({ target: '\uFEFF' })
+    expect(filterFromQuery({ target: '#' })).toEqual({ target: '#' })
+  })
+
+  it('is a condition: active, its marker after the words and before the rest, and the filters differ by it alone', () => {
+    expect(isFilterActive({ target: 'orlen' })).toBe(true)
+    expect(isFilterActive({ target: '' })).toBe(false)
+    expect(activeFilterKeys({ order: 'oldest', to: '2026-10-12', direction: 'bullish', q: 'orl', target: 'orlen', search: 'zabka' }))
+      .toEqual(['search', 'target', 'q', 'direction', 'date', 'order'])
+    expect(sameFilter({ target: 'orlen' }, {})).toBe(false)
+    expect(sameFilter({ target: 'orlen' }, { target: 'pkn orlen' })).toBe(false)
+    expect(sameFilter({ target: 'orlen' }, { q: 'orlen' })).toBe(false)
+    expect(sameFilter({ target: 'orlen', q: 'orl' }, { q: 'orl', target: 'orlen' })).toBe(true)
+    expect(sameFilter({ target: '' }, {})).toBe(true)
+  })
+
+  it('is no key of the panel: "Filtry: N" counts the other keys only', () => {
+    expect(panelFilterKeys({ target: 'orlen' })).toEqual([])
+    expect(panelFilterKeys({ target: 'orlen', q: 'orl', from: '2026-10-11', order: 'oldest' })).toEqual(['q', 'date'])
+  })
+
+  it('goes alone when its marker goes, and stays when another key goes', () => {
+    expect(withoutFilterKey({ target: 'orlen', q: 'orl', from: '2026-10-11' }, 'target')).toEqual({ q: 'orl', from: '2026-10-11' })
+    expect(withoutFilterKey({ target: 'orlen', q: 'orl' }, 'q')).toEqual({ target: 'orlen' })
+    expect(withoutFilterKey({ target: 'orlen', from: '2026-10-11', to: '2026-10-11' }, 'date')).toEqual({ target: 'orlen' })
   })
 })

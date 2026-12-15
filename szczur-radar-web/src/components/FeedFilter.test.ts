@@ -541,6 +541,38 @@ describe('FeedFilter', () => {
     expect((text.element as HTMLInputElement).value).toBe('xt')
   })
 
+  describe('a target\'s key from a card (target), no field of the panel', () => {
+    it('is not counted in the button, and the field "Spółka lub temat" shows only q', async () => {
+      expect(toggle(mountFilter({ target: 'orlen' })).text()).toBe('Filtry')
+      expect(toggle(mountFilter({ target: 'orlen', q: 'orl', from: '2026-10-11' })).text()).toBe('Filtry: 2')
+      const wrapper = mountFilter({ target: 'orlen' })
+      await openPanel(wrapper)
+      expect(value(fields(wrapper).text)).toBe('')
+      expect(value(searchField(wrapper))).toBe('')
+    })
+
+    it('stays with the draft when "Filtruj" applies the open panel', async () => {
+      const wrapper = mountFilter({ target: 'pkn orlen', q: 'orl', from: '2026-10-11' }, document.body)
+      await openPanel(wrapper)
+      expect(value(fields(wrapper).text)).toBe('orl')
+      await fields(wrapper).text.setValue('')
+      await fields(wrapper).direction.setValue('bullish')
+      await button(wrapper, 'Filtruj').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('apply')).toEqual([[{ target: 'pkn orlen', direction: 'bullish', from: '2026-10-11' }]])
+    })
+
+    it('stays when the words apply with the panel closed', async () => {
+      const wrapper = mountFilter({ target: 'orlen', order: 'oldest' }, document.body)
+      await searchField(wrapper).setValue('buyback')
+      await button(wrapper, 'Szukaj').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('apply')).toEqual([[{ search: 'buyback', target: 'orlen', order: 'oldest' }]])
+    })
+  })
+
   describe('the search over the panel', () => {
     it('applies the applied filter with the words on Enter with the panel closed, the focus staying on the field', async () => {
       const wrapper = mountFilter({ q: 'orlen', from: '2026-10-11' }, document.body)
