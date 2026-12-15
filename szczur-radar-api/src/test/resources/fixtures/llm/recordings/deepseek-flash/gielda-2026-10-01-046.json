@@ -10,14 +10,19 @@
   "outputMode" : "json_mode",
   "promptVersion" : "v2.5",
   "contractVersion" : "V2",
-  "recordedAt" : "2026-10-05T18:42:38.264246Z",
-  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"sector\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"pamięciorzach\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Ale zmyłkę z---------ł na pamięciorzach grubasek xD\"},\"statement\":\"Ktoś („grubasek”) zrobił zmyłkę na pamięciorzach.\"}],\"flags\":[\"missing_context\"]}",
+  "recordedAt" : "2026-12-10T07:09:54.187397Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"sector\",\"anchor\":\"pamięciorzach\",\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Ale zmyłkę z---------ł na pamięciorzach grubasek xD\"},\"statement\":\"Duży gracz zrobił zmyłkę (podstęp) na producentach pamięci.\"}],\"flags\":[\"possible_sarcasm\"]}",
   "inputTokens" : 3655,
-  "outputTokens" : 172,
+  "outputTokens" : 162,
   "cachedTokens" : 3456,
-  "durationMs" : 1083,
+  "durationMs" : 1052,
   "attempts" : 1,
-  "status" : "ok",
-  "failureClass" : null,
-  "violations" : [ ]
+  "status" : "failed",
+  "failureClass" : "schema_violation",
+  "violations" : [ {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[0].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  } ]
 }

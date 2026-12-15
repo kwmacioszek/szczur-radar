@@ -10,14 +10,24 @@
   "outputMode" : "json_mode",
   "promptVersion" : "v2.5",
   "contractVersion" : "V2",
-  "recordedAt" : "2026-10-05T18:43:48.379863Z",
-  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"stópki\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Pompujemy\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Mało pracy, bezrobocie rośnie? Ty no To stópki pójdą w dół!!!\"},\"statement\":\"Słabe dane z rynku pracy i rosnące bezrobocie sprawią, że stopy pójdą w dół.\"},{\"id\":\"c2\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Pompujemy\"},\"statement\":\"Rynek będzie rósł (pompujemy).\"}],\"flags\":[\"possible_sarcasm\"]}",
+  "recordedAt" : "2026-12-10T07:11:41.034412Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":\"stópki\",\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":\"Pompujemy\",\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Mało pracy, bezrobocie rośnie? Ty no To stópki pójdą w dół!!!\"},\"statement\":\"Słabe dane z rynku pracy i rosnące bezrobocie sugerują, że stopy pójdą w dół, mimo że niedawno wzrosły.\"},{\"id\":\"c2\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Pompujemy\"},\"statement\":\"Autor sugeruje wzrosty na giełdzie („pompujemy”).\"}],\"flags\":[]}",
   "inputTokens" : 3691,
-  "outputTokens" : 298,
+  "outputTokens" : 286,
   "cachedTokens" : 3456,
-  "durationMs" : 1691,
+  "durationMs" : 2504,
   "attempts" : 1,
-  "status" : "ok",
-  "failureClass" : null,
-  "violations" : [ ]
+  "status" : "failed",
+  "failureClass" : "schema_violation",
+  "violations" : [ {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[0].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[1].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  } ]
 }

@@ -10,14 +10,24 @@
   "outputMode" : "json_mode",
   "promptVersion" : "v2.5",
   "contractVersion" : "V2",
-  "recordedAt" : "2026-10-05T18:41:44.214493Z",
-  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"ropy\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"nasdaq\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[\"t1\",\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"o c--j chodzi z wzrostem ropy i spadek nasdaq\"},\"statement\":\"Autor pyta, o co chodzi ze wzrostem ropy i spadkiem Nasdaq.\"}],\"flags\":[]}",
+  "recordedAt" : "2026-12-10T07:08:51.319215Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":\"ropy\",\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"asset\",\"anchor\":\"nasdaq\",\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[\"t1\",\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"o c--j chodzi z wzrostem ropy i spadek nasdaq\"},\"statement\":\"Autor pyta o przyczynę wzrostu ropy i spadku nasdaq.\"}],\"flags\":[]}",
   "inputTokens" : 3651,
-  "outputTokens" : 211,
+  "outputTokens" : 185,
   "cachedTokens" : 3456,
-  "durationMs" : 1177,
+  "durationMs" : 1528,
   "attempts" : 1,
-  "status" : "ok",
-  "failureClass" : null,
-  "violations" : [ ]
+  "status" : "failed",
+  "failureClass" : "schema_violation",
+  "violations" : [ {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[0].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[1].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  } ]
 }

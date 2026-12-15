@@ -10,19 +10,74 @@
   "outputMode" : "json_mode",
   "promptVersion" : "v2.5",
   "contractVersion" : "V2",
-  "recordedAt" : "2026-10-05T18:44:05.156753Z",
-  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Amazon, Google, Meta i Microsoft\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Visa i Mastercard\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t3\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Cyfrowe euro\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t4\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Amazona\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t5\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Paramount i Warner Bros.\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t6\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Target\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t7\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Rynek pracy\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t8\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Nike\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"},{\"id\":\"t9\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"OpenAI i SpaceX\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t8\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Akcje firmy Nike gwałtownie spadły po opublikowaniu raportu wskazującego na 4-procentowy spadek przychodów oraz planów zwolnień\"},\"statement\":\"Akcje Nike gwałtownie spadły po raporcie o 4-procentowym spadku przychodów i planach zwolnień.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Senator Elizabeth Warren bada znaczące ulgi podatkowe, z których skorzystały duże firmy technologiczne – Amazon, Google, Meta i Microsoft – które łącznie uzyskały prawie 19 miliardów dolarów ulg podatkowych związanych z inwestycjami w sztuczną inteligencję\"},\"statement\":\"Elizabeth Warren bada ulgi podatkowe o wartości prawie 19 mld dolarów, z których skorzystały Amazon, Google, Meta i Microsoft.\"},{\"id\":\"c3\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t2\",\"t3\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Europejski Bank Centralny uruchomi w 2027 r. pilotażowy program cyfrowego euro, aby zmniejszyć zależność Europy od zdominowanych przez Stany Zjednoczone systemów płatniczych, takich jak Visa i Mastercard, które w 2025 r. obsłużyły 47% płatności kartowych w strefie euro.\"},\"statement\":\"EBC uruchomi w 2027 r. pilotaż cyfrowego euro, by zmniejszyć zależność od systemów płatniczych takich jak Visa i Mastercard, które obsłużyły 47% płatności kartowych w strefie euro.\"},{\"id\":\"c4\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t4\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"ugoda Amazona z Federalną Komisją Handlu (FTC) opiewająca na 2,5 miliarda dolarów w związku z praktykami dotyczącymi anulowania subskrypcji\"},\"statement\":\"Amazon zawarł ugodę z FTC na 2,5 mld dolarów w związku z praktykami anulowania subskrypcji.\"},{\"id\":\"c5\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t5\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Mark Ruffalo potępił fuzję Paramount i Warner Bros. o wartości 111 miliardów dolarów\"},\"statement\":\"Mark Ruffalo potępił fuzję Paramount i Warner Bros. o wartości 111 mld dolarów.\"},{\"id\":\"c6\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t6\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Sieć Target spotkała się z zarzutami dotyczącymi stosowania dynamicznych i algorytmicznych cen\"},\"statement\":\"Target spotkał się z zarzutami stosowania dynamicznych i algorytmicznych cen.\"},{\"id\":\"c7\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t7\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"We wrześniu amerykański rynek pracy wykazał nieoczekiwaną słabość – przybyło zaledwie 29 000 miejsc pracy, a stopa bezrobocia wzrosła do 4,2%\"},\"statement\":\"We wrześniu amerykański rynek pracy był słaby: przybyło 29 000 miejsc pracy, a stopa bezrobocia wzrosła do 4,2%.\"},{\"id\":\"c8\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t9\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"SEC postawiła zarzuty doradcom funduszy prywatnych w związku z oszukaniem inwestorów poprzez fałszywe twierdzenia o oferowaniu akcji przed debiutem giełdowym (pre-IPO) takich spółek jak OpenAI i SpaceX\"},\"statement\":\"SEC postawiła zarzuty doradcom funduszy prywatnych za oszukiwanie inwestorów fałszywymi twierdzeniami o oferowaniu akcji pre-IPO takich spółek jak OpenAI i SpaceX.\"}],\"flags\":[]}",
+  "recordedAt" : "2026-12-10T07:12:00.374224Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":\"Amazon\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"company\",\"anchor\":\"Google\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t3\",\"kind\":\"company\",\"anchor\":\"Meta\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t4\",\"kind\":\"company\",\"anchor\":\"Microsoft\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t5\",\"kind\":\"company\",\"anchor\":\"Visa\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t6\",\"kind\":\"company\",\"anchor\":\"Mastercard\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t7\",\"kind\":\"company\",\"anchor\":\"Paramount\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t8\",\"kind\":\"company\",\"anchor\":\"Warner Bros.\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t9\",\"kind\":\"company\",\"anchor\":\"Target\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t10\",\"kind\":\"company\",\"anchor\":\"Nike\",\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"},{\"id\":\"t11\",\"kind\":\"company\",\"anchor\":\"OpenAI\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t12\",\"kind\":\"company\",\"anchor\":\"SpaceX\",\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t10\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Akcje Nike spadły o 10% po ogłoszeniu słabych prognoz dotyczących przychodów i planów zwolnień\"},\"statement\":\"Akcje Nike spadły o 10% po ogłoszeniu słabych prognoz przychodów i planów zwolnień.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\",\"t2\",\"t3\",\"t4\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Senator Elizabeth Warren bada znaczące ulgi podatkowe, z których skorzystały duże firmy technologiczne – Amazon, Google, Meta i Microsoft – które łącznie uzyskały prawie 19 miliardów dolarów ulg podatkowych związanych z inwestycjami w sztuczną inteligencję\"},\"statement\":\"Elizabeth Warren bada ulgi podatkowe dla Amazon, Google, Meta i Microsoft o łącznej wartości prawie 19 mld dolarów.\"},{\"id\":\"c3\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t5\",\"t6\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Visa i Mastercard obsługują prawie połowę europejskich płatności kartowych. Cyfrowe euro ma to zmienić\"},\"statement\":\"Visa i Mastercard obsługują prawie połowę europejskich płatności kartowych, a cyfrowe euro ma to zmienić.\"},{\"id\":\"c4\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t7\",\"t8\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Mark Ruffalo potępił fuzję Paramount i Warner Bros. o wartości 111 miliardów dolarów\"},\"statement\":\"Mark Ruffalo potępił fuzję Paramount i Warner Bros. o wartości 111 mld dolarów.\"},{\"id\":\"c5\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t9\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Sieć Target spotkała się z zarzutami dotyczącymi stosowania dynamicznych i algorytmicznych cen\"},\"statement\":\"Target spotkał się z zarzutami stosowania dynamicznych i algorytmicznych cen.\"},{\"id\":\"c6\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t11\",\"t12\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"SEC postawiła zarzuty doradcom funduszy prywatnych w związku z oszukaniem inwestorów poprzez fałszywe twierdzenia o oferowaniu akcji przed debiutem giełdowym (pre-IPO) takich spółek jak OpenAI i SpaceX\"},\"statement\":\"SEC postawiła zarzuty doradcom za fałszywe twierdzenia o oferowaniu akcji pre-IPO OpenAI i SpaceX.\"}],\"flags\":[]}",
   "inputTokens" : 5827,
-  "outputTokens" : 1564,
+  "outputTokens" : 1200,
   "cachedTokens" : 3584,
-  "durationMs" : 5089,
+  "durationMs" : 4542,
   "attempts" : 1,
   "status" : "failed",
-  "failureClass" : "fabricated_evidence",
+  "failureClass" : "schema_violation",
   "violations" : [ {
-    "failureClass" : "fabricated_evidence",
-    "rule" : "D6",
-    "path" : "$.claims[7].evidence.quote",
-    "message" : "quote is not a fragment of item.body"
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[0].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[1].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[2].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[3].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[4].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[5].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[6].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[7].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[8].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[9].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[10].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:type",
+    "path" : "$.targets[11].anchor",
+    "message" : "Znaleziono string, oczekiwano object"
   } ]
 }
