@@ -35,6 +35,26 @@ describe('PagerNav', () => {
     expect(next.text()).toBe('Następne')
   })
 
+  it('takes "Starsze" back and "Nowsze" on for a list in time from the oldest', () => {
+    const wrapper = mount(PagerNav, { props: { page: 0, pages: 3, labels: 'time-ascending' } })
+    const [previous, next] = buttons(wrapper)
+    expect(previous.text()).toBe('Starsze')
+    expect(next.text()).toBe('Nowsze')
+    // The first page has the oldest posts: there is nothing older.
+    expect(previous.attributes('disabled')).toBeDefined()
+    expect(next.attributes('disabled')).toBeUndefined()
+    expect(previous.find('use').attributes('href')).toBe('#i-chevron-left')
+    expect(next.find('use').attributes('href')).toBe('#i-chevron-right')
+
+    // The next page loading is the newer one: its button is busy, the other stays "Starsze".
+    const [back, on] = buttons(mount(PagerNav, { props: { page: 1, pages: 3, labels: 'time-ascending', busy: 'next' } }))
+    expect(on.attributes('aria-busy')).toBe('true')
+    expect(on.text()).toBe('Wczytywanie…')
+    expect(back.text()).toBe('Starsze')
+    const [, idle] = buttons(mount(PagerNav, { props: { page: 1, pages: 3, labels: 'time-ascending', busy: 'previous' } }))
+    expect(idle.text()).toBe('Nowsze')
+  })
+
   it('disables the previous button on the first page', () => {
     const [previous, next] = buttons(mount(PagerNav, { props: { page: 0, pages: 7 } }))
     expect(previous.attributes('disabled')).toBeDefined()

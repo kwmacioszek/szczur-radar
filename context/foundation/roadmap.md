@@ -3,7 +3,7 @@ project: "Szczur Radar"
 version: 6
 status: draft # draft | active | locked
 created: 2026-09-27
-updated: 2026-12-09
+updated: 2026-12-14
 prd_version: 4
 main_goal: quality
 top_blocker: capacity # 19 pozycji, jeden recenzent i osoba mergująca; fundament UI dotyka wspólnych plików (tokeny, komponenty, router), więc pierwsze fale są sekwencyjne; darmowe runnery GitHuba muszą zmieścić testy w przeglądarce i zrzuty
@@ -128,12 +128,12 @@ Na Wykopie (#gielda) i Reddicie codziennie pojawiają się setki postów o inwes
 | S-51 | stream-and-inspector          | użytkownik przegląda zwartą listę postów i czyta ocenę wybranego posta w panelu wysuwanym z prawej | S-48          | FR-006, FR-007, FR-009, FR-010, FR-011a | done |
 | S-52 | investment-posts-by-default   | użytkownik widzi domyślnie tylko posty inwestycyjne, a przełącznik „Inwestycyjne N / Wszystkie M” pokazuje resztę | S-51          | FR-007 (doprecyzowanie v4) | done |
 | S-53 | reader-quote-highlighting     | użytkownik widzi w panelu posta podświetlone fragmenty, na których oparto ocenę, i przechodzi do poprzedniego i następnego posta | S-51          | FR-009 (doprecyzowanie v4) | done |
-| S-54 | post-list-sorting             | użytkownik ustawia kolejność listy postów w panelu filtrów (data, źródło, pola oceny) | S-51          | FR-008, FR-011b | proposed |
+| S-54 | post-list-sorting             | użytkownik ustawia kolejność listy postów w panelu filtrów: od najnowszych albo od najstarszych (źródło i pola oceny w `## Parked`) | S-51          | FR-008, FR-011b | done |
 | S-55 | publication-date-filter       | użytkownik zawęża listę do dnia albo zakresu dat publikacji polami „Od” i „Do” w panelu filtrów | S-51          | FR-035 | done |
-| S-56 | post-content-search           | użytkownik wyszukuje posty po słowach w tytule i treści w polu „Szukaj w postach” nad listą | S-51          | FR-036 | proposed |
+| S-56 | post-content-search           | użytkownik wyszukuje posty po słowach w tytule i treści w polu „Szukaj w postach” nad listą | S-51          | FR-036 | done |
 | S-57 | target-catalog                | użytkownik widzi katalog celów z liczbą postów i udziałem stanowisk i przechodzi do postów wybranego celu | S-52          | FR-037, FR-038, FR-011a (doprecyzowanie v4) | done        |
-| S-58 | target-card-stance-shares     | użytkownik otwiera kartę celu w panelu na ekranie katalogu: proporcje stanowisk autorów i wypowiedzi o tym celu | S-57          | FR-038 | proposed |
-| S-59 | daily-overview                | użytkownik widzi po zalogowaniu przegląd dnia: pięć liczb dnia, trzy najczęściej omawiane cele i tabelę celów dnia | S-55, S-58    | FR-039 | proposed |
+| S-58 | target-card-stance-shares     | użytkownik otwiera kartę celu w panelu na ekranie katalogu: proporcje stanowisk autorów i wypowiedzi o tym celu | S-57          | FR-038 | done |
+| S-59 | daily-overview                | użytkownik widzi po zalogowaniu przegląd dnia: pięć liczb dnia, trzy najczęściej omawiane cele i tabelę celów dnia | S-55, S-58    | FR-039 | done        |
 | S-60 | channel-as-target-quality     | operator widzi udział celów równych kanałowi posta per źródło (noc i część „Jakość ocen”) i dostaje sygnał po przekroczeniu progu | S-50          | FR-033 (doprecyzowanie v4) | done |
 
 ## Streams
@@ -334,7 +334,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 
 ### S-54: Sortowanie listy
 
-- **Outcome:** użytkownik ustawia kolejność listy postów polem „Kolejność” w panelu filtrów: po dacie i źródle oraz po wybranych polach oceny; domyślnym porządkiem zostaje chronologia od najnowszych.
+- **Outcome:** użytkownik ustawia kolejność listy postów polem „Kolejność” w panelu filtrów: „od najnowszych” (domyślna, chronologia z FR-007) albo „od najstarszych”; inny porządek niż domyślny jest w adresie i w znaczniku nad listą, a stronicowanie i kroki panelu posta idą w wybranym porządku. Sortowanie po źródle i po polach oceny jest odłożone (`## Parked`).
 - **Change ID:** post-list-sorting
 - **PRD refs:** FR-008, FR-011b
 - **Prototypy:** `posts-filters` (pole „Kolejność”; prototyp pokazuje tylko „od najnowszych” i „od najstarszych”).
@@ -342,9 +342,9 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Parallel with:** S-52, S-53, S-55, S-56, S-50
 - **Blockers:** —
 - **Unknowns:**
-  - Po których polach oceny sortować (np. liczba celów, liczba tez, trafność), skoro kontrakt nie ma miary „ważności” (FR-007, Socrates)? Projekt nie rozstrzyga; pokazuje tylko kolejność po dacie. — Owner: user. Block: no.
+  - Po których polach oceny sortować (np. liczba celów, liczba tez, trafność), skoro kontrakt nie ma miary „ważności” (FR-007, Socrates)? Projekt nie rozstrzyga; pokazuje tylko kolejność po dacie. — Owner: user. Block: no. Rozstrzygnięte 2026-12-12 (decyzja właściciela po badaniu `post-list-sorting`): S-54 daje dwa porządki daty, „od najnowszych” i „od najstarszych”; sortowanie po źródle (reszta FR-008) i po polach oceny (FR-011b) jest odłożone z kosztem w `## Parked`, a PRD ma doprecyzowania przy obu wymaganiach.
 - **Risk:** jedyny nice-to-have w M-5 (wybór właściciela); sortowanie po polach JSONB oceny może wymagać innego zapytania niż dzisiejsza stała kolejność; dzieli panel filtrów z S-55 i S-56.
-- **Status:** proposed
+- **Status:** done
 
 ### S-55: Filtr po dacie publikacji
 
@@ -371,7 +371,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Unknowns:**
   - Dopasowanie „zawiera” jak dziś dla celu czy wyszukiwanie pełnotekstowe; polskie znaki bez `unaccent` („zabka” nie znajduje „ŻABKA”, audyt, sekcja 2)? — Owner: team (`/10x-plan`). Block: no.
 - **Risk:** pełne skanowanie treści przy rosnącej bazie (wpis Parked o wydajności filtra feedu); dziś ~10 tys. postów; dzieli panel filtrów z S-54 i S-55.
-- **Status:** proposed
+- **Status:** done
 
 ### S-57: Katalog celów
 
@@ -397,8 +397,8 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Parallel with:** S-53, S-54, S-55, S-56, S-50
 - **Blockers:** —
 - **Unknowns:** —
-- **Risk:** dzieli ekran z katalogiem (S-57) i wzorzec panelu z postem (S-51), więc idzie po nich; proporcje liczy API, nie SPA; „teza z wypowiedzi” z makiety nie jest wybierana automatycznie (Non-Goals). Od `target-projection` (2026-12-09) cele posta, ich rodzaj i kierunek stanowiska oraz zakres postów to fakty najnowszej oceny `ok` (`post_targets` z kopią `published_at`, `posts.investment`), z których katalog liczy proporcje (`TargetTally`); karta czyta je tak samo, nie JSON ocen. Miarą jej trasy jest doprecyzowanie PRD pod NFR o czasie odpowiedzi (ok. 1 s czasu serwera na rozgrzanym API, także przy ok. 200 tys. ocenionych postów, mierzone sondą `ReadCostProbe`), nie własny próg. Odczyt `post_targets` to dziś jedno przejście całej tabeli (bez indeksu na `published_at`), więc rośnie z historią także dla krótkiego okresu; gdy sonda pokaże wzrost czasów, pierwszym krokiem jest indeks (BRIN albo btree) na `post_targets (published_at)` (przegląd implementacji `target-projection`, F3).
-- **Status:** proposed
+- **Risk:** dzieli ekran z katalogiem (S-57) i wzorzec panelu z postem (S-51), więc idzie po nich; proporcje liczy API, nie SPA; „teza z wypowiedzi” z makiety nie jest wybierana automatycznie (Non-Goals). Od `target-projection` (2026-12-09) cele posta, ich rodzaj i kierunek stanowiska oraz zakres postów to fakty najnowszej oceny `ok` (`post_targets` z kopią `published_at`, `posts.investment`), z których katalog liczy proporcje (`TargetTally`); karta czyta z nich proporcje, liczby i listę wypowiedzi tak samo jak katalog, a jedynym odczytem JSON ocen jest „(ostrożnie)” (`stance.assertiveness`, którego fakty nie mają) z najnowszych ocen `ok` co najwyżej 20 pokazanych postów (`AssessmentRepository.findLatestOk`, przegląd planu F4). Miarą jej trasy jest doprecyzowanie PRD pod NFR o czasie odpowiedzi (ok. 1 s czasu serwera na rozgrzanym API, także przy ok. 200 tys. ocenionych postów, mierzone sondą `ReadCostProbe`), nie własny próg. Odczyt `post_targets` to dziś jedno przejście całej tabeli (bez indeksu na `published_at`), więc rośnie z historią także dla krótkiego okresu; gdy sonda pokaże wzrost czasów, pierwszym krokiem jest indeks (BRIN albo btree) na `post_targets (published_at)` (przegląd implementacji `target-projection`, F3).
+- **Status:** done
 
 ### S-59: Przegląd dnia
 
@@ -411,7 +411,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** zamyka M-5, bo składa się z filtra dnia (S-55) i proporcji (S-58); klocki udziału stanowisk to migawka jednego dnia, nie trend (prośba właściciela z 2026-11-20, doprecyzowanie FR-039 w PRD z 2026-11-21); zmiana ekranu startowego przepina testy wejścia do aplikacji; „Warto przeczytać” i „Wątek dnia” z makiety nie wchodzą, więc nie wolno przemycić oceny wartości (`prd.md:311`). Od `target-projection` (2026-12-09) liczby dnia, jego cele i ich stanowiska czytają fakty najnowszej oceny `ok` (`posts.investment`, `post_targets` z kopią `published_at`), jak lista i katalog, a nie JSON ocen. Miarą trasy przeglądu jest doprecyzowanie PRD pod NFR o czasie odpowiedzi (ok. 1 s czasu serwera na rozgrzanym API, także przy ok. 200 tys. ocenionych postów, mierzone sondą `ReadCostProbe`), nie własny próg. Odczyt `post_targets` to dziś jedno przejście całej tabeli (bez indeksu na `published_at`), więc rośnie z historią także dla krótkiego okresu; gdy sonda pokaże wzrost czasów, pierwszym krokiem jest indeks (BRIN albo btree) na `post_targets (published_at)` (przegląd implementacji `target-projection`, F3).
-- **Status:** proposed
+- **Status:** done
 
 ### S-60: Miara „kanał jako cel”
 
@@ -469,6 +469,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **FR-024 / FR-025 — wykres giełdowy z trendem sygnałów i powiadomienia o trendzie** — Why parked: nice-to-have, poza MVP; wymaga integracji danych giełdowych, rozpoznawania spółek i rozstrzygnięcia Open Question 4.
 - **FR-029 — automatyczne wygasanie krótkich sesji** — Why parked: nice-to-have; krótki timeout uciążliwy przy czytaniu. F-03 stosuje 30 dni bezczynności z odnawianiem ciasteczka; krótsze limity pozostają odroczone.
 - **FR-031 — eksport widocznej listy do CSV/JSON** — Why parked: nice-to-have, nie blokuje głównego przepływu. Poza M-5 decyzją właściciela z 2026-11-15; kandydat na M-6.
+- **FR-008 (źródło) i FR-011b — sortowanie po źródle i po polach oceny** — Why parked: decyzja właściciela z 2026-12-12 po badaniu S-54 (`context/changes/post-list-sorting/research.md`, po archiwizacji w `context/archive/`); S-54 dał tylko dwa porządki daty, które czytają istniejący indeks `ix_posts_stage_published` (wprost albo wstecz). Koszt odłożonych: porządek po źródle wymaga indeksu `(stage, source, published_at DESC, id DESC) INCLUDE (investment)` w nowej migracji (`V19`), a na liście z warunkiem na cel złączenia z `posts` albo kopii `source` w `post_targets` z backfillem; liczba celów i liczba tez nie są zapisane przy poście, więc każda wymaga kolumny faktu (`posts.*_count`) zapisywanej przez `PostFacts`, backfillu z zamrożoną kopią reguły i testem jak `V17BackfillIT`, wykrywania postów bez nowej kolumny i indeksu; trafność nic nie dodaje do przełącznika zakresu (S-52), a kontrakt nie ma miary „ważności”. Każdy porządek inny niż data wymaga też innego rysowania listy: płaskiej, bez nagłówków dni (dni powtarzałyby się na stronie), z nowymi wzorcami F-06. Przy dwóch źródłach porządek po źródle to dwa bloki, więc lepiej może służyć filtr po źródle (osobne wymaganie). Kandydat na M-6.
 - **FR-032 — „Ask szczur” (pytanie do LLM o wybrany sygnał)** — Why parked: nice-to-have; dodatkowy koszt LLM wbrew guardrailowi kosztów.
 - **Przetwarzanie komentarzy pod postami** — Why parked: PRD §Non-Goals (kontrakt V2 zachowuje typ `comment` i kontekst rodzica w kształcie wejścia — gotowe na przyszłość, nieużywane w MVP).
 - **Rozpoznawanie spółek, automatyczna decyzja „wartościowy sygnał”, nowość informacji, trend, zaangażowanie, raporty** — Why parked: PRD v2 §Non-Goals; kontrakt V2 §15 umieszcza je poza oceną LLM jako osobne, dalsze etapy.
@@ -579,3 +580,7 @@ Wycinki niżej zakładają te warstwy i ich nie budują od nowa.
 - **S-60: operator widzi osobno dla każdego źródła udział celów, których anchor równa się kanałowi posta, w oknie 7 dni w podsumowaniu nocy i w części „Jakość ocen” panelu admina, w tym samym wzorze miary co pozostałe, i dostaje sygnał przy przejściu progu tym samym kanałem co pozostałe miary jakości.** — Archived 2026-12-04 → `context/archive/2026-12-02-channel-as-target-quality/`. Lesson: —.
 - **S-55: użytkownik zawęża listę do dnia albo zakresu dat publikacji (kalendarz warszawski) polami „Od” i „Do” w panelu filtrów, także razem z pozostałymi filtrami; wybrany zakres widać jako znacznik nad listą, a lista nie ma ukrytego domyślnego okresu.** — Archived 2026-12-08 → `context/archive/2026-12-07-publication-date-filter/`. Lesson: —.
 - **S-57: użytkownik widzi katalog celów z postów z wybranego okresu jako tabelę: nazwa celu, liczba postów i udział stanowisk (wzrostowe, spadkowe, pozostałe); filtruje go po nazwie, zmienia okres i zakres postów i przechodzi do postów wybranego celu; cele są grupowane po znormalizowanym tekście `anchor`, bez rozpoznawania spółek; w nawigacji pojawia się „Cele”.** — Archived 2026-12-09 → `context/archive/2026-12-07-target-catalog/`. Lesson: —.
+- **S-56: użytkownik wyszukuje posty po słowach w tytule i treści w dużym polu „Szukaj w postach” nad listą; filtr po celu („Spółka lub temat”) zostaje osobnym polem w panelu filtrów, więc jedno pole nie znaczy dwóch rzeczy.** — Archived 2026-12-12 → `context/archive/2026-12-10-post-content-search/`. Lesson: —.
+- **S-58: użytkownik otwiera kartę celu w panelu z prawej na ekranie katalogu, pod własnym adresem celu i w tym samym wzorcu co panel posta: proporcje stanowisk autorów (wzrostowe, spadkowe, pozostałe) liczone ze stanowisk wobec tego celu w postach z wybranego okresu, jako migawka bez trendu, przełącznik zakresu postów oraz wypowiedzi o tym celu ze źródłem, czasem i stanowiskiem, z przejściem do posta.** — Archived 2026-12-12 → `context/archive/2026-12-10-target-card-stance-shares/`. Lesson: —.
+- **S-54: użytkownik ustawia kolejność listy postów polem „Kolejność” w panelu filtrów: „od najnowszych” (domyślna, chronologia z FR-007) albo „od najstarszych”; inny porządek niż domyślny jest w adresie i w znaczniku nad listą, a stronicowanie i kroki panelu posta idą w wybranym porządku. Sortowanie po źródle i po polach oceny jest odłożone (`## Parked`).** — Archived 2026-12-14 → `context/archive/2026-12-12-post-list-sorting/`. Lesson: —.
+- **S-59: użytkownik widzi po zalogowaniu przegląd wybranego dnia: pięć klocków liczb (posty ze źródłami, cele ze stanowiskiem oraz udział stanowisk wzrostowych, spadkowych i pozostałych w tym dniu), trzy najczęściej omawiane cele z proporcjami i najnowszymi postami oraz tabelę wszystkich celów dnia, z wyborem dnia i przełącznikiem zakresu postów; wszystkie wybory są jawnie liczbowe; przegląd staje się ekranem startowym, a w nawigacji pojawia się „Przegląd”.** — Archived 2026-12-14 → `context/archive/2026-12-12-daily-overview/`. Lesson: —.

@@ -40,7 +40,7 @@ export const POSTS_SHOWN_ROWS = 6
 
 // dev/mock-api.js: of the 165 posts, 24 of variant 5 have the target "Orlen", bullish: 27, less the 3 that are instead
 // not investment related (e2e/feed.spec.ts). All 24 are from 11 and 12 October, so the range of those two days keeps
-// them.
+// them, and every one of them has "Zarząd" in its body, so the search "zarzad" keeps them too.
 const ORLEN_BULLISH_POSTS = 24
 
 // The scope "Wszystkie" on the same page: post 4 (the 5th row) is the prefilter's and post 7 (the 8th) the first not
@@ -59,6 +59,30 @@ const TARGETS_30D = 11
 /** The links of the catalogue's targets: each the header of its row. */
 function targetLinks(main: Locator): Locator {
   return main.getByRole('table').getByRole('rowheader').getByRole('link')
+}
+
+// dev/mock-api.js with the stopped clock (FIXED_NOW, 20.10.2026; e2e/overview.spec.ts): yesterday, 19.10, the
+// overview's default day, has no posts and 12.10 as its earlier day with posts; 12.10 has 60 investment posts of 78
+// (Wykop 36, Reddit 24), 11 targets on one page of the table and 131 stances, the most discussed banki, CDR and PKO
+// (13 posts each, all bullish; the name decides).
+const OVERVIEW_DAY = '2026-10-12'
+const OVERVIEW_TARGETS = 11
+
+/** A region of the day's overview by its heading. */
+function overviewRegion(main: Locator, name: string): Locator {
+  return main.getByRole('region', { name, exact: true })
+}
+
+/** The links of the targets' names in the overview's table: each the header of its row. */
+function overviewRowLinks(main: Locator): Locator {
+  return overviewRegion(main, 'Wszystkie cele dnia').getByRole('rowheader').getByRole('link')
+}
+
+/** The overview's own content of 12.10 is there: the day in words, the counts of the switch and the table's rows. */
+async function overviewTableLoaded(main: Locator): Promise<void> {
+  await expect(main.getByRole('heading', { level: 1, name: 'Przegląd dnia', exact: true })).toBeVisible()
+  await expect(main.getByText('poniedziałek, 12 października 2026', { exact: true })).toBeVisible()
+  await expect(overviewRowLinks(main)).toHaveCount(OVERVIEW_TARGETS)
 }
 
 /** The rows of the list of posts: each row is one link in an item of its day's list. */
@@ -179,6 +203,101 @@ export const VIEWS: readonly View[] = [
     },
   },
   {
+    name: 'view-overview',
+    risk: 'przegląd dnia z klockami liczb, kartami celów dnia i tabelą nie zmienia wyglądu i nie łamie dostępności',
+    path: `/?day=${OVERVIEW_DAY}`,
+    modes: { AUTH: 'user' },
+    // The first entry takes no focus (OverviewView.vue): nothing is focused on the screenshot.
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await overviewTableLoaded(main)
+      await expect(feedScopeOption(main, 'Inwestycyjne 60')).toHaveAttribute('aria-pressed', 'true')
+      await expect(feedScopeOption(main, 'Wszystkie 78')).toBeVisible()
+      await expect(main.getByRole('definition').first()).toContainText('Wykop 36, Reddit 24')
+      await expect(main.getByRole('definition').nth(1)).toContainText('131 stanowisk autorów')
+      await expect(overviewRegion(main, 'Najczęściej omawiane').getByRole('heading', { level: 3 })).toHaveText([
+        'banki',
+        'CDR',
+        'PKO',
+      ])
+      await expect(main.getByRole('button', { name: 'Następny dzień', exact: true })).toBeEnabled()
+      await expect(main.getByText('Wczytywanie…', { exact: true })).toHaveCount(0)
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-overview-empty',
+    risk: 'pusty dzień przeglądu z „Pokaż ostatni dzień z danymi” nie zmienia wyglądu i nie łamie dostępności',
+    path: '/',
+    modes: { AUTH: 'user' },
+    // The default day, yesterday (19.10), has no posts: the empty state with the way to 12.10, no table, and "Następny
+    // dzień" off on yesterday.
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await expect(main.getByText('poniedziałek, 19 października 2026', { exact: true })).toBeVisible()
+      await expect(main.getByRole('heading', { level: 2, name: 'Brak postów z tego dnia', exact: true })).toBeVisible()
+      await expect(main.getByRole('button', { name: 'Pokaż ostatni dzień z danymi', exact: true })).toBeVisible()
+      await expect(main.getByRole('button', { name: 'Następny dzień', exact: true })).toBeDisabled()
+      await expect(feedScopeOption(main, 'Inwestycyjne 0')).toBeEnabled()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-overview-loading',
+    risk: 'szkielet ładowania przeglądu dnia nie zmienia wyglądu i nie łamie dostępności',
+    path: `/?day=${OVERVIEW_DAY}`,
+    modes: { AUTH: 'user', OVERVIEW: 'loading' },
+    // Only the overview's answer hangs in this mode: the tiles and the cards of the day are skeletons, the table has its
+    // rows.
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await overviewTableLoaded(main)
+      await expect(main.getByRole('term')).toHaveText(['Posty', 'Cele ze stanowiskiem', 'Wzrostowe', 'Spadkowe', 'Pozostałe'])
+      await expect(overviewRegion(main, 'Najczęściej omawiane')).toHaveAttribute('aria-busy', 'true')
+      // The switch has no counts until the overview is there.
+      await expect(feedScopeOption(main, 'Inwestycyjne')).toBeDisabled()
+      await expect(feedScopeOption(main, 'Wszystkie')).toBeDisabled()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-overview-error',
+    risk: 'błąd przeglądu dnia z ponowieniem przy działającej tabeli nie zmienia wyglądu i nie łamie dostępności',
+    path: `/?day=${OVERVIEW_DAY}`,
+    modes: { AUTH: 'user', OVERVIEW: 'error' },
+    ready: async (page) => {
+      const main = page.getByRole('main')
+      await overviewTableLoaded(main)
+      await expect(
+        main.getByRole('alert').getByRole('heading', { level: 2, name: 'Nie udało się wczytać przeglądu dnia', exact: true }),
+      ).toBeVisible()
+      await freshnessLoaded(page)
+    },
+  },
+  {
+    name: 'view-overview-target',
+    risk: 'karta celu dnia nad przeglądem nie zmienia wyglądu i nie łamie dostępności',
+    path: `/day/banki?day=${OVERVIEW_DAY}`,
+    modes: { AUTH: 'user' },
+    // The card of the day's most discussed target (e2e/overview.spec.ts): the panel over the overview with the row
+    // selected. The table under it is loaded too, so the bar has the target's place in it ("1 z 11", "Poprzedni cel"
+    // off) and the day, and the panel has the focus on its name.
+    ready: async (page) => {
+      const dialog = page.getByRole('dialog', { name: 'banki', exact: true })
+      await expect(dialog.getByRole('heading', { level: 2, name: 'banki', exact: true })).toBeFocused()
+      await expect(dialog.getByRole('img', { name: 'Stanowiska wobec banki: 13 wzrostowych, 0 spadkowych, 0 pozostałych', exact: true }))
+        .toBeVisible()
+      await expect(dialog.getByText(`Cel 1 z ${OVERVIEW_TARGETS}`, { exact: true })).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Poprzedni cel', exact: true })).toBeDisabled()
+      await expect(dialog.getByText('Pokazano 13 z 13 z tego dnia', { exact: true })).toBeVisible()
+      const main = page.getByRole('main')
+      await expect(overviewRowLinks(main)).toHaveCount(OVERVIEW_TARGETS)
+      await expect(overviewRowLinks(main).filter({ hasText: 'banki' })).toHaveAttribute('aria-current', 'true')
+      await freshnessLoaded(page)
+    },
+    viewportOnly: true,
+  },
+  {
     name: 'view-posts',
     risk: 'lista postów nie zmienia wyglądu i nie łamie dostępności',
     path: '/posts',
@@ -239,19 +358,23 @@ export const VIEWS: readonly View[] = [
   },
   {
     name: 'view-posts-filters',
-    risk: 'otwarty panel filtrów z zakresem dat i znacznikami nie zmienia wyglądu i nie łamie dostępności',
-    path: '/posts?q=orlen&from=2026-10-11&to=2026-10-12',
+    risk: 'pole wyszukiwania ze słowami i otwarty panel filtrów z zakresem dat, kolejnością i znacznikami nie zmienia wyglądu i nie łamie dostępności',
+    path: '/posts?search=zarzad&q=orlen&from=2026-10-11&to=2026-10-12&order=oldest',
     modes: { AUTH: 'user' },
-    // The filter in the address (a target and a range of days, as in the design's prototype), its markers over the list,
-    // and the panel opened by a click on "Filtry: 2": the pointer then leaves for the window's corner, so no hover is on
-    // the screenshot (and a click gives no focus ring).
+    // The filter in the address (the words of the search, a target and a range of days, as in the design's prototype,
+    // and the order "od najstarszych", S-54), the words in the search field, the markers over the list, and the panel
+    // opened by a click on "Filtry: 2" (neither the search nor the order is counted): the pointer then leaves for the
+    // window's corner, so no hover is on the screenshot (and a click gives no focus ring).
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
       await expect(feedScopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeEnabled()
+      await expect(main.getByRole('searchbox', { name: 'Szukaj w postach', exact: true })).toHaveValue('zarzad')
       await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
+        'Szukaj: zarzad',
         'Cel: orlen',
         '11.10–12.10.2026',
+        'Kolejność: od najstarszych',
       ])
       await freshnessLoaded(page)
       await waitForFonts(page)
@@ -263,6 +386,7 @@ export const VIEWS: readonly View[] = [
       await expect(panel.getByLabel('Spółka lub temat', { exact: true })).toHaveValue('orlen')
       await expect(panel.getByLabel('Od', { exact: true })).toHaveValue('2026-10-11')
       await expect(panel.getByLabel('Do', { exact: true })).toHaveValue('2026-10-12')
+      await expect(panel.getByRole('combobox', { name: 'Kolejność', exact: true })).toHaveValue('oldest')
       await expect(panel.getByRole('button', { name: 'Filtruj', exact: true })).toBeVisible()
     },
     viewportOnly: true,
@@ -315,6 +439,27 @@ export const VIEWS: readonly View[] = [
       await expect(main.getByText(`${TARGETS_30D} celów w postach z ostatnich 30 dni`, { exact: true })).toBeVisible()
       await freshnessLoaded(page)
     },
+  },
+  {
+    name: 'view-target',
+    risk: 'karta celu nad katalogiem nie zmienia wyglądu i nie łamie dostępności',
+    path: '/targets/orlen?period=30d',
+    modes: { AUTH: 'user' },
+    // The card of Orlen (e2e/target.spec.ts): the panel over the catalogue with the row selected. The catalogue under it
+    // is loaded too, so the bar has the target's place in it ("7 z 11"), and the panel has the focus on its name.
+    ready: async (page) => {
+      const dialog = page.getByRole('dialog', { name: 'Orlen', exact: true })
+      await expect(dialog.getByRole('heading', { level: 2, name: 'Orlen', exact: true })).toBeFocused()
+      await expect(dialog.getByRole('img', { name: 'Stanowiska wobec Orlen: 24 wzrostowe, 0 spadkowych, 0 pozostałych', exact: true }))
+        .toBeVisible()
+      await expect(dialog.getByText(`Cel 7 z ${TARGETS_30D}`, { exact: true })).toBeVisible()
+      await expect(dialog.getByText('Pokazano 20 z 24', { exact: true })).toBeVisible()
+      const main = page.getByRole('main')
+      await expect(targetLinks(main)).toHaveCount(TARGETS_30D)
+      await expect(targetLinks(main).filter({ hasText: 'Orlen' })).toHaveAttribute('aria-current', 'true')
+      await freshnessLoaded(page)
+    },
+    viewportOnly: true,
   },
   {
     name: 'view-targets-empty',
@@ -596,6 +741,17 @@ function scopeOption(region: Locator): Locator {
 }
 
 /**
+ * The button „Szukaj” of the closed filter without a filter (the variant „Zamknięte, bez filtrów” of „Filtry”): every
+ * sample of the section has its own, so the sample is found by its title.
+ */
+function searchButton(region: Locator): Locator {
+  return region
+    .getByRole('listitem')
+    .filter({ hasText: 'Zamknięte, bez filtrów' })
+    .getByRole('button', { name: 'Szukaj', exact: true })
+}
+
+/**
  * The option not chosen in the working group of „Grupa opcji”: the section's groups share their option names, so the
  * group is found by its own name.
  */
@@ -615,7 +771,8 @@ function runRowCell(region: Locator): Locator {
 
 // The catalogue gives each control of a state its own accessible name within its region (no `nth`): the primary and the
 // plain button, the icon-only one, the link, the e-mail and search fields, the theme toggle and (below) the scope
-// switch's option, the option group's option, the bar's link, the admin panel's parts and a cell of a table's row.
+// switch's option, the option group's option, the button „Szukaj” of the filter, the bar's link, the admin panel's parts
+// and a cell of a table's row.
 export const STATES: readonly State[] = [
   {
     name: 'state-przycisk-primary-hover',
@@ -744,6 +901,13 @@ export const STATES: readonly State[] = [
     region: 'Filtry',
     control: (region) => region.getByRole('button', { name: 'Filtry', exact: true }),
     state: 'hover',
+  },
+  {
+    name: 'state-filtry-szukaj-focus',
+    risk: 'pierścień fokusu przycisku „Szukaj” obok dużego pola nie zmienia wyglądu',
+    region: 'Filtry',
+    control: searchButton,
+    state: 'focus',
   },
   {
     name: 'state-filtry-znacznik-focus',

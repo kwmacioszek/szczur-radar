@@ -1,30 +1,52 @@
 <script setup lang="ts">
-// The feed filter (FR-011a): text in a target's quote, the target's kind and the author's stance on that same target,
-// and the range of days of publication (FR-035, "Od" and "Do", each optional), under the button "Filtry" (ui-design.md,
-// "Filtry"). `filter` is the applied one (from the address); the button says how many of its keys are set ("Filtry: 2",
-// the range counted once). The fields are a draft until "Filtruj" or Enter; they follow `filter` whenever it changes
-// (back/forward, clearing) and are set to it again each time the panel opens. A day it cannot use is
-// never applied: a year past 9999, which the browser's date field takes, and a date typed only in part are errors on
-// their own field, a reversed range one on "Do"; "Filtruj" then leaves the panel open with the focus on the first field
-// in error, until a day changes or the panel closes. The form is `novalidate`: the panel says it, not the browser.
+// The feed filter: the search in the title and body (FR-036) in the large field "Szukaj w postach" with its button
+// "Szukaj", then text in a target's quote, the target's kind and the author's stance on that same target, the range
+// of days of publication (FR-035, "Od" and "Do", each optional) and the order of the list (FR-008, "Kolejność": the
+// newest or the oldest first, S-54), under the button "Filtry" (ui-design.md, "Filtry").
+// `filter` is the applied one (from the address); the button says how many of its panel's keys are set ("Filtry: 2",
+// the range counted once, the search never: it has its own field and its marker; the order never: it narrows nothing).
+// The fields are a draft until applied; they follow `filter` whenever it changes (back/forward, clearing, a marker taken
+// off), and the panel's fields are set to it again each time the panel opens (the search field is not: words typed in
+// it stay).
+// Applying is the form's submission: Enter in any field, "Szukaj" or "Filtruj". With the panel closed it applies the
+// applied filter with the field's words, not the panel's draft (a draft left by Escape may be stale, and a bad day in a
+// hidden field would block the search), and the focus stays where it is, on the field or on "Szukaj". With the panel
+// open it applies the whole draft with the words (the default order as no key), closes the panel and gives the focus
+// back to "Filtry". More words than the API takes (MAX_SEARCH_WORDS) are an error under the field and apply nothing,
+// with the focus on the field, until the field changes. A day it cannot use is never applied either: a year past 9999,
+// which the browser's date field takes, and a date typed only in part are errors on their own field, a reversed range
+// one on "Do"; "Filtruj" then leaves the panel open with the focus on the first field in error, until a day changes or
+// the panel closes. The form is `novalidate`: the form says what is wrong, not the browser.
 // A disclosure, not a dialog: the panel stands in the document right after its button, Tab goes on into it. "Filtruj"
 // and "Wyczyść filtry" close it; Escape, "Zamknij filtry" and a click outside the form close it without applying the
 // draft. The focus goes back to the button (after a click outside only when it would be left nowhere, as in
 // NotificationMenu.vue).
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
-import { DIRECTIONS, type Direction, type PostFilter, TARGET_KINDS, type TargetKind } from '../api/posts'
+import {
+  DIRECTIONS,
+  type Direction,
+  POST_ORDERS,
+  type PostFilter,
+  type PostOrder,
+  TARGET_KINDS,
+  type TargetKind,
+} from '../api/posts'
 import {
   DAY_MAX_YEAR,
   MAX_QUERY_LENGTH,
-  activeFilterKeys,
+  MAX_SEARCH_WORDS,
   dateRangeError,
   isDay,
   normalizeQuery,
+  panelFilterKeys,
   sameFilter,
+  searchWords,
+  withoutFilterKey,
 } from '../feedFilter'
 import { label } from '../labels'
 import AppButton from './AppButton.vue'
 import FormField from './FormField.vue'
+import SearchField from './SearchField.vue'
 
 const props = defineProps<{ filter: PostFilter }>()
 
@@ -38,6 +60,7 @@ const emit = defineEmits<{
 const open = defineModel<boolean>('open', { default: false })
 
 const root = useTemplateRef<HTMLFormElement>('root')
+const searchField = useTemplateRef<InstanceType<typeof SearchField>>('search-field')
 const toggle = useTemplateRef<InstanceType<typeof AppButton>>('toggle')
 const fromField = useTemplateRef<HTMLInputElement>('from-field')
 const toField = useTemplateRef<HTMLInputElement>('to-field')
@@ -45,12 +68,14 @@ const id = useId()
 const panelId = `${id}-panel`
 const titleId = `${id}-title`
 
-/** "Filtry", or with the number of the applied filter's keys: "Filtry: 2". */
+/** "Filtry", or with the number of the applied filter's keys of the panel: "Filtry: 2". */
 const toggleText = computed(() => {
-  const count = activeFilterKeys(props.filter).length
+  const count = panelFilterKeys(props.filter).length
   return count > 0 ? `Filtry: ${count}` : 'Filtry'
 })
 
+/** The words of the search, in the field over the panel. */
+const search = ref('')
 const text = ref('')
 /** '' = any. */
 const kind = ref<TargetKind | ''>('')
@@ -58,6 +83,8 @@ const direction = ref<Direction | ''>('')
 /** Days `yyyy-MM-dd`; '' = no bound, or a day the browser's field holds only in part (its `validity.badInput`). */
 const from = ref('')
 const to = ref('')
+/** The order of the list; no key in the filter is the default, the newest first. */
+const order = ref<PostOrder>('newest')
 
 /** The error of "Do" after "Filtruj" with a reversed range. */
 const RANGE_ERROR = '„Do” nie może być wcześniej niż „Od”.'
@@ -68,6 +95,9 @@ const PARTIAL_ERROR = 'Wpisz pełną datę.'
 /** Each date field's error after "Filtruj"; null without one. */
 const fromError = ref<string | null>(null)
 const toError = ref<string | null>(null)
+/** The error of the search field: more words than the API takes. */
+const SEARCH_ERROR = `Wpisz najwyżej ${MAX_SEARCH_WORDS} słów.`
+const searchError = ref<string | null>(null)
 
 /** The error of a field's day: none when empty (no bound) or a day. */
 function dayError(value: string, field: HTMLInputElement | null): string | null {
@@ -75,13 +105,14 @@ function dayError(value: string, field: HTMLInputElement | null): string | null 
   return value === '' || isDay(value) ? null : YEAR_ERROR
 }
 
-/** The fields show the applied filter. */
+/** The panel's fields show the applied filter. */
 function resetDraft(filter: PostFilter): void {
   text.value = filter.q ?? ''
   kind.value = filter.kind ?? ''
   direction.value = filter.direction ?? ''
   from.value = filter.from ?? ''
   to.value = filter.to ?? ''
+  order.value = filter.order ?? 'newest'
 }
 
 // An error belongs to the pair it was found in: another day of either field takes both off.
@@ -90,11 +121,18 @@ watch([from, to], () => {
   toError.value = null
 })
 
+// The search's error is about the words it was found in: another text takes it off.
+watch(search, () => {
+  searchError.value = null
+})
+
+// Another applied filter: every field shows it, the search field too.
 watch(
   () => props.filter,
   (next, previous) => {
     if (previous && sameFilter(next, previous)) return
     resetDraft(next)
+    search.value = next.search ?? ''
   },
   { immediate: true },
 )
@@ -110,30 +148,51 @@ function close(): void {
 }
 
 async function submit(): Promise<void> {
+  const words = normalizeQuery(search.value)
+  searchError.value = searchWords(words ?? '').length > MAX_SEARCH_WORDS ? SEARCH_ERROR : null
+  if (!open.value) {
+    if (searchError.value) {
+      await nextTick()
+      searchField.value?.focus()
+      return
+    }
+    // The applied filter with the field's words; the panel's draft stays out and the focus where it is.
+    search.value = words ?? ''
+    const filter = withoutFilterKey(props.filter, 'search')
+    emit('apply', words ? { search: words, ...filter } : filter)
+    return
+  }
   // A day's own error first; only a pair of two days can be reversed.
   fromError.value = dayError(from.value, fromField.value)
   toError.value =
     dayError(to.value, toField.value) ??
     (dateRangeError(from.value || undefined, to.value || undefined) === 'reversed' ? RANGE_ERROR : null)
-  if (fromError.value || toError.value) {
-    // Once the field is described by its error and marked invalid, so the focus announces both.
+  if (searchError.value || fromError.value || toError.value) {
+    // Once the field is described by its error and marked invalid, so the focus announces both; the first field in
+    // error takes it.
     await nextTick()
-    ;(fromError.value ? fromField : toField).value?.focus()
+    if (searchError.value) searchField.value?.focus()
+    else (fromError.value ? fromField : toField).value?.focus()
     return
   }
+  search.value = words ?? ''
   const q = normalizeQuery(text.value)
   text.value = q ?? ''
   const filter: PostFilter = {}
+  if (words) filter.search = words
   if (q) filter.q = q
   if (kind.value) filter.kind = kind.value
   if (direction.value) filter.direction = direction.value
   if (isDay(from.value)) filter.from = from.value
   if (isDay(to.value)) filter.to = to.value
+  if (order.value === 'oldest') filter.order = 'oldest'
   close()
   emit('apply', filter)
 }
 
+/** The whole filter goes, the words in the search field too, also those not applied yet. */
 function clear(): void {
+  search.value = ''
   close()
   emit('clear')
 }
@@ -188,6 +247,16 @@ defineExpose({ focusToggle, dismiss })
 
 <template>
   <form ref="root" class="feed-filter" role="search" aria-label="Filtr postów" novalidate @submit.prevent="submit">
+    <SearchField
+      ref="search-field"
+      v-model="search"
+      class="search"
+      label="Szukaj w postach"
+      placeholder="Szukaj w tytule i treści"
+      :maxlength="MAX_QUERY_LENGTH"
+      :error="searchError"
+    />
+    <AppButton type="submit" size="lg">Szukaj</AppButton>
     <AppButton
       ref="toggle"
       class="toggle"
@@ -228,6 +297,12 @@ defineExpose({ focusToggle, dismiss })
           <FormField v-slot="{ fieldProps }" label="Do" :error="toError">
             <input ref="to-field" v-bind="fieldProps" v-model="to" type="date" />
           </FormField>
+          <!-- The order of the list, the last field across the row, as in the prototype (ui-design.md, "Filtry"). -->
+          <FormField v-slot="{ fieldProps }" class="wide" label="Kolejność">
+            <select v-bind="fieldProps" v-model="order">
+              <option v-for="value in POST_ORDERS" :key="value" :value="value">{{ label('postOrder', value) }}</option>
+            </select>
+          </FormField>
         </div>
         <div class="actions">
           <AppButton @click="clear">Wyczyść filtry</AppButton>
@@ -239,11 +314,18 @@ defineExpose({ focusToggle, dismiss })
 </template>
 
 <style scoped>
-/* The button at the end of its row; the panel opens below it, over the list, aligned to its right edge. */
+/* The search field takes the row, "Szukaj" and "Filtry" stand after it; the panel opens below them, over the list,
+   aligned to the form's right edge. */
 .feed-filter {
   position: relative;
   display: flex;
-  justify-content: flex-end;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
 }
 
 .panel {
@@ -279,8 +361,8 @@ defineExpose({ focusToggle, dismiss })
   padding: var(--space-4);
 }
 
-/* Two columns: the text field takes the whole row, then kind and stance, then "Od" and "Do". The fields keep the global
-   look of style.css. */
+/* Two columns: the text field takes the whole row, then kind and stance, then "Od" and "Do", then the order across the
+   row. The fields keep the global look of style.css. */
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -299,11 +381,15 @@ defineExpose({ focusToggle, dismiss })
   margin-top: var(--space-4);
 }
 
-/* Below 900 px the button stands at the start of its own row and the panel below it takes the column's width, each
-   field a row of its own. */
+/* Below 900 px the search field takes a whole row and the buttons stand under it, at its start; the panel below them
+   takes the column's width, each field a row of its own. */
 @media (max-width: 899px) {
   .feed-filter {
-    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .search {
+    flex: 1 0 100%;
   }
 
   .panel {

@@ -401,6 +401,7 @@ describe('NotificationBell', () => {
       const { router } = await mountBell()
       expect(fetchNotifications).toHaveBeenCalledTimes(1)
 
+      // To the day's overview, within the freshness of the list.
       await router.push('/')
       await flushPromises()
       expect(fetchNotifications).toHaveBeenCalledTimes(1)
@@ -415,21 +416,31 @@ describe('NotificationBell', () => {
       const { router } = await mountBell({ path: '/' })
       expect(fetchNotifications).toHaveBeenCalledTimes(1)
 
-      // The list of posts and a post over it: no reads on a timer, so an open tab lets the API sleep.
+      // The day's overview and a target's card over it: no reads on a timer, so an open tab lets the API sleep.
       await vi.advanceTimersByTimeAsync(180_000)
       expect(fetchNotifications).toHaveBeenCalledTimes(1)
-      await router.push('/posts/p1')
+      await router.push('/day/orlen')
       await flushPromises()
       await vi.advanceTimersByTimeAsync(180_000)
       expect(fetchNotifications).toHaveBeenCalledTimes(1)
 
+      // The list of posts and a post over it: read on the way in (another screen), then no reads on a timer.
+      await router.push('/posts')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(180_000)
+      await router.push('/posts/p1')
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(180_000)
+      expect(fetchNotifications).toHaveBeenCalledTimes(2)
+
       // A run's page: read on the way in, then every 60 s.
       await router.push('/admin/runs/r1')
       await flushPromises()
-      expect(fetchNotifications).toHaveBeenCalledTimes(2)
+      expect(fetchNotifications).toHaveBeenCalledTimes(3)
       await vi.advanceTimersByTimeAsync(60_000)
       await flushPromises()
-      expect(fetchNotifications).toHaveBeenCalledTimes(3)
+      expect(fetchNotifications).toHaveBeenCalledTimes(4)
     })
 
     it('does not read the list again when a post opens over the list of posts or closes, in either direction', async () => {
@@ -476,6 +487,68 @@ describe('NotificationBell', () => {
       await router.push('/posts')
       await flushPromises()
       expect(fetchNotifications).toHaveBeenCalledTimes(2)
+    })
+
+    it("does not read the list again when a target's card opens over the catalogue, steps, changes its keys or closes", async () => {
+      const { router } = await mountBell({ path: '/targets?period=30d' })
+      expect(fetchNotifications).toHaveBeenCalledTimes(1)
+
+      // Past the freshness of the list: any other page change would read it.
+      await vi.advanceTimersByTimeAsync(10_000)
+      await router.push('/targets/orlen?period=30d')
+      await flushPromises()
+      await router.replace('/targets/pge?period=30d')
+      await flushPromises()
+      await router.replace('/targets/pge?period=30d&page=1')
+      await flushPromises()
+      await router.push('/targets/pge?period=30d&page=1&scope=all')
+      await flushPromises()
+      await router.replace('/targets?period=30d&page=1&scope=all')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(1)
+
+      // Leaving the card for a post reads it.
+      await router.push('/targets/pge?period=30d')
+      await flushPromises()
+      await router.push('/posts/p1?q=pge')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(2)
+    })
+
+    it("does not read the list again when a target's card of the day opens over the overview, steps or closes, nor when the overview changes its keys", async () => {
+      const { router } = await mountBell({ path: '/?day=2026-10-12' })
+      expect(fetchNotifications).toHaveBeenCalledTimes(1)
+
+      // Past the freshness of the list: any other page change would read it.
+      await vi.advanceTimersByTimeAsync(10_000)
+      await router.push('/?day=2026-10-11')
+      await flushPromises()
+      await router.push('/?day=2026-10-11&scope=all&page=1')
+      await flushPromises()
+      await router.push('/day/orlen?day=2026-10-11&scope=all&page=1')
+      await flushPromises()
+      await router.replace('/day/pge?day=2026-10-11&scope=all&page=1')
+      await flushPromises()
+      await router.replace('/day/pge?day=2026-10-11&page=1')
+      await flushPromises()
+      await router.replace('/?day=2026-10-11&page=1')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(1)
+
+      // A card of the day and a card of the catalogue are two screens; a post from the card is another one.
+      await router.push('/day/pge?day=2026-10-11')
+      await flushPromises()
+      await router.push('/targets/pge')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(10_000)
+      await router.push('/day/pge?day=2026-10-11')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(3)
+      await vi.advanceTimersByTimeAsync(10_000)
+      await router.push('/posts/p1?q=pge&from=2026-10-11&to=2026-10-11')
+      await flushPromises()
+      expect(fetchNotifications).toHaveBeenCalledTimes(4)
     })
 
     it('reads the list again when the tab becomes visible, unless it is fresh', async () => {

@@ -175,13 +175,19 @@ export interface FailedPost {
  * contained in the target's quote (case-insensitive, at most 100 characters); an absent key is no condition.
  * `from` and `to` (FR-035) are days of publication in the Warsaw calendar (`yyyy-MM-dd`), both inclusive, each
  * optional: the post's `publishedAt` falls on one of the days from `from` to `to`.
+ * `search` (FR-036) is the words of the search in the title and body: the post holds every word as a fragment of its title
+ * or body, whatever the case and the Polish letters, at most 10 words and 100 characters; blank is no condition. It is
+ * a field of the request only, never of an answer.
+ * `order` (FR-008) is the order of the list when it is not the default: only `oldest` has a value, no key is `newest`.
  */
 export interface PostFilter {
+  search?: string
   q?: string
   kind?: TargetKind
   direction?: Direction
   from?: string
   to?: string
+  order?: Exclude<PostOrder, 'newest'>
 }
 
 /**
@@ -190,21 +196,34 @@ export interface PostFilter {
  */
 export type PostScope = 'investment' | 'all'
 
+/**
+ * The order of the feed (FR-008) — szczur-radar-api posts/PostOrder: `newest` (the default) the newest first, `oldest`
+ * the oldest first, equal times by the id in the same direction; the counts are the same in both.
+ */
+export type PostOrder = 'newest' | 'oldest'
+
+/** The orders of the feed, in the API's order; the default first. */
+export const POST_ORDERS = ['newest', 'oldest'] as const satisfies readonly PostOrder[]
+
 /** How many posts each scope has after the same filter — szczur-radar-api posts/ScopeCounts. */
 export interface ScopeCounts {
   investment: number
   all: number
 }
 
-/** A page of the feed: `total` counts the posts of `scope`, `scopeCounts` those of both scopes. */
+/**
+ * A page of the feed: `total` counts the posts of `scope`, `scopeCounts` those of both scopes; `order` is the order
+ * applied (an older API, during a deploy, answers without it, so the SPA never draws from it).
+ */
 export interface PostPage extends Page<PostItem> {
   scope: PostScope
+  order: PostOrder
   scopeCounts: ScopeCounts
 }
 
 /**
- * The feed: assessed posts of `scope`, newest first. `page` from 0; only the given keys of `filter` are sent, and
- * the scope always.
+ * The feed: assessed posts of `scope`, newest first, or oldest first with `filter.order`. `page` from 0; only the given
+ * keys of `filter` are sent (the default order none, so its request is as without an order), and the scope always.
  */
 export function fetchPosts(
   page: number,
@@ -213,11 +232,13 @@ export function fetchPosts(
   scope: PostScope = 'investment',
 ): Promise<PostPage> {
   const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (filter.search) params.set('search', filter.search)
   if (filter.q) params.set('q', filter.q)
   if (filter.kind) params.set('kind', filter.kind)
   if (filter.direction) params.set('direction', filter.direction)
   if (filter.from) params.set('from', filter.from)
   if (filter.to) params.set('to', filter.to)
+  if (filter.order) params.set('order', filter.order)
   params.set('scope', scope)
   return apiFetch<PostPage>(`/api/posts?${params}`)
 }

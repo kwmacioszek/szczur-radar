@@ -14,6 +14,7 @@ export const MOCK_MODE_VALUES = {
   MISSING: ['gaps', 'none', 'error'],
   QUALITY: ['data', 'few', 'nolang', 'nochannel', 'none', 'error'],
   FAILED: ['data', 'many'],
+  OVERVIEW: ['data', 'loading', 'error'],
 } as const
 
 /** The second parameter of the mock: a value per mode (absent = its default) and `now`, an ISO instant that stops its clock. */

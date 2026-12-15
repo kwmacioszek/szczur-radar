@@ -9,10 +9,11 @@ import type { ActivationLookup } from '../api/activation'
 import type { User } from '../api/auth'
 import type { Freshness } from '../api/freshness'
 import type { NotificationList } from '../api/notifications'
+import type { DayOverview } from '../api/overview'
 import type { MissingDays, Run, SourceState } from '../api/pipeline'
 import type { FailedPost, Page, PostItem, PostPage, RestoreResult } from '../api/posts'
 import type { QualityWindow } from '../api/quality'
-import type { TargetPage } from '../api/targets'
+import type { TargetCard, TargetPage } from '../api/targets'
 
 /** A range run of the daily cron that ended partial: one source failed, elements were skipped, a post died. */
 export const sampleRun: Run = {
@@ -328,7 +329,8 @@ export const sampleStartedRuns: Run[] = [
 ]
 
 /**
- * A page of the feed in the scope all (GET /api/posts?page=0&size=10&scope=all), newest first: a model's assessment
+ * A page of the feed in the scope all (GET /api/posts?page=0&size=10&scope=all), in the default order, newest first
+ * (`order` `newest`): a model's assessment
  * with a modifier and a flag, a comment without a title, an author or an address, a post the model found not
  * investment related, and a Reddit link without a body that the prefilter assessed.
  */
@@ -539,6 +541,7 @@ export const samplePostsPage: PostPage = {
   size: 10,
   total: 4,
   scope: 'all',
+  order: 'newest',
   scopeCounts: {
     investment: 2,
     all: 4,
@@ -1094,6 +1097,253 @@ export const sampleTargetsPage: TargetPage = {
   scopeCounts: { investment: 4, all: 6 },
 }
 
+/**
+ * The card of Orlen for 7 days in the investment scope: a Reddit post with a title, bullish hedged and bearish (two
+ * stances, so other), a Wykop entry without a title or an author, bullish, and a Wykop entry mixed.
+ */
+export const sampleTargetCard: TargetCard = {
+  key: 'orlen',
+  name: 'Orlen',
+  kind: 'company',
+  period: '7d',
+  from: '2026-10-13',
+  to: '2026-10-19',
+  scope: 'investment',
+  scopeCounts: { investment: 3, all: 3 },
+  posts: 3,
+  bullish: 1,
+  bearish: 0,
+  other: 2,
+  statements: [
+    {
+      postId: '<uuid>',
+      source: 'reddit',
+      channel: 'stocks',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: 'Orlen po wynikach',
+      author: 'uzytkownik1',
+      stances: [
+        { direction: 'bullish', hedged: true },
+        { direction: 'bearish', hedged: false },
+      ],
+    },
+    {
+      postId: '<uuid>',
+      source: 'wykop',
+      channel: 'gielda',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: null,
+      author: null,
+      stances: [{ direction: 'bullish', hedged: false }],
+    },
+    {
+      postId: '<uuid>',
+      source: 'wykop',
+      channel: 'gielda',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: null,
+      author: 'uzytkownik1',
+      stances: [{ direction: 'mixed', hedged: false }],
+    },
+  ],
+}
+
+/** The card of a key no post of the period names: zeros, named by the key, without a kind or statements. */
+export const sampleTargetCardEmpty: TargetCard = {
+  key: 'kghm',
+  name: 'kghm',
+  kind: null,
+  period: '7d',
+  from: '2026-10-13',
+  to: '2026-10-19',
+  scope: 'investment',
+  scopeCounts: { investment: 0, all: 0 },
+  posts: 0,
+  bullish: 0,
+  bearish: 0,
+  other: 0,
+  statements: [],
+}
+
+/**
+ * A page of the catalogue of one day (S-59), 15 October in the investment scope: XTB bullish and mixed, CDR bearish;
+ * no period, the day both first and last; a post outside the investment scope counted only in all.
+ */
+export const sampleTargetsPageDay: TargetPage = {
+  items: [
+    { key: 'xtb', name: 'XTB', kind: 'company', posts: 2, bullish: 1, bearish: 0, other: 1 },
+    { key: 'cdr', name: 'CDR', kind: 'company', posts: 1, bullish: 0, bearish: 1, other: 0 },
+  ],
+  page: 0,
+  size: 50,
+  total: 2,
+  period: null,
+  from: '2026-10-15',
+  to: '2026-10-15',
+  order: 'posts',
+  scope: 'investment',
+  scopeCounts: { investment: 2, all: 3 },
+}
+
+/**
+ * The card of Orlen for one day (S-59), 16 October in the investment scope: a Reddit post bullish hedged and a Wykop
+ * entry bearish; no period, the day both first and last.
+ */
+export const sampleTargetCardDay: TargetCard = {
+  key: 'orlen',
+  name: 'Orlen',
+  kind: 'company',
+  period: null,
+  from: '2026-10-16',
+  to: '2026-10-16',
+  scope: 'investment',
+  scopeCounts: { investment: 2, all: 2 },
+  posts: 2,
+  bullish: 1,
+  bearish: 1,
+  other: 0,
+  statements: [
+    {
+      postId: '<uuid>',
+      source: 'reddit',
+      channel: 'stocks',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: 'Orlen po wynikach',
+      author: 'uzytkownik1',
+      stances: [{ direction: 'bullish', hedged: true }],
+    },
+    {
+      postId: '<uuid>',
+      source: 'wykop',
+      channel: 'gielda',
+      itemType: 'post',
+      publishedAt: '<instant>',
+      title: null,
+      author: 'uzytkownik1',
+      stances: [{ direction: 'bearish', hedged: false }],
+    },
+  ],
+}
+
+/**
+ * The overview of one day (S-59), 16 October in the investment scope: XTB in a Wykop entry and a Reddit post, both
+ * bullish; CDR bearish in the entry; Orlen in the Reddit post bullish hedged and bearish, so one other stance shown as
+ * two. A post found not investment related and a prefiltered one count only in all. The day has posts, so no earlier
+ * day.
+ */
+export const sampleOverview: DayOverview = {
+  day: '2026-10-16',
+  scope: 'investment',
+  scopeCounts: { investment: 2, all: 4 },
+  sources: [
+    { source: 'wykop', posts: 1 },
+    { source: 'reddit', posts: 1 },
+  ],
+  targets: 3,
+  stances: 4,
+  bullish: 2,
+  bearish: 1,
+  other: 1,
+  top: [
+    {
+      key: 'xtb',
+      name: 'XTB',
+      kind: 'company',
+      posts: 2,
+      bullish: 2,
+      bearish: 0,
+      other: 0,
+      statements: [
+        {
+          postId: '<uuid>',
+          source: 'wykop',
+          channel: 'gielda',
+          itemType: 'post',
+          publishedAt: '<instant>',
+          title: null,
+          author: 'uzytkownik1',
+          stances: [{ direction: 'bullish', hedged: false }],
+        },
+        {
+          postId: '<uuid>',
+          source: 'reddit',
+          channel: 'stocks',
+          itemType: 'post',
+          publishedAt: '<instant>',
+          title: 'Orlen po wynikach',
+          author: 'uzytkownik1',
+          stances: [{ direction: 'bullish', hedged: false }],
+        },
+      ],
+    },
+    {
+      key: 'cdr',
+      name: 'CDR',
+      kind: 'company',
+      posts: 1,
+      bullish: 0,
+      bearish: 1,
+      other: 0,
+      statements: [
+        {
+          postId: '<uuid>',
+          source: 'wykop',
+          channel: 'gielda',
+          itemType: 'post',
+          publishedAt: '<instant>',
+          title: null,
+          author: 'uzytkownik1',
+          stances: [{ direction: 'bearish', hedged: false }],
+        },
+      ],
+    },
+    {
+      key: 'orlen',
+      name: 'Orlen',
+      kind: 'company',
+      posts: 1,
+      bullish: 0,
+      bearish: 0,
+      other: 1,
+      statements: [
+        {
+          postId: '<uuid>',
+          source: 'reddit',
+          channel: 'stocks',
+          itemType: 'post',
+          publishedAt: '<instant>',
+          title: 'Orlen po wynikach',
+          author: 'uzytkownik1',
+          stances: [
+            { direction: 'bullish', hedged: true },
+            { direction: 'bearish', hedged: false },
+          ],
+        },
+      ],
+    },
+  ],
+  earlierDay: null,
+}
+
+/** The overview of a day without posts (S-59), 18 October: zeros, and the latest earlier day with a post. */
+export const sampleOverviewEmpty: DayOverview = {
+  day: '2026-10-18',
+  scope: 'investment',
+  scopeCounts: { investment: 0, all: 0 },
+  sources: [],
+  targets: 0,
+  stances: 0,
+  bullish: 0,
+  bearish: 0,
+  other: 0,
+  top: [],
+  earlierDay: '2026-10-16',
+}
+
 /** Every contract file (its name next to this one) with its sample; shapes.test.ts requires one for each file. */
 export const SAMPLES: Record<string, unknown> = {
   'run.json': sampleRun,
@@ -1115,4 +1365,10 @@ export const SAMPLES: Record<string, unknown> = {
   'assessment-quality-language-unavailable.json': sampleAssessmentQualityLanguageUnavailable,
   'assessment-quality-channel-unavailable.json': sampleAssessmentQualityChannelUnavailable,
   'targets-page.json': sampleTargetsPage,
+  'target-card.json': sampleTargetCard,
+  'target-card-empty.json': sampleTargetCardEmpty,
+  'targets-page-day.json': sampleTargetsPageDay,
+  'target-card-day.json': sampleTargetCardDay,
+  'overview.json': sampleOverview,
+  'overview-empty.json': sampleOverviewEmpty,
 }

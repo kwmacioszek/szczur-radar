@@ -3,13 +3,27 @@ package pl.szczurradar.api.posts;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
+import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +32,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import pl.szczurradar.api.TestcontainersConfiguration;
 import pl.szczurradar.api.agents.assessor.AssessmentResult;
@@ -42,7 +58,7 @@ import pl.szczurradar.api.user.UserRepository;
 
 /**
  * The queries of {@link PostRepository} and {@link AssessmentRepository} on Postgres: dedup keys,
- * leftovers (without posts on hold), the feed's newest-first pages with both scopes' counts, its publication
+ * leftovers (without posts on hold), the feed's pages newest and oldest first with both scopes' counts, its publication
  * bounds, and the latest attempt with its tie rule; and the
  * conditional writes of {@link PostTransitions}: taking a post, putting a run's posts or orphans back, the
  * technical failures counted on a post, restoring a dead post. Each test rolls back.
@@ -52,8 +68,14 @@ import pl.szczurradar.api.user.UserRepository;
 @Transactional
 class PostRepositoryIT {
 
+	/** The registry of the rules the SPA copies, relative to the module directory, where Maven runs the tests. */
+	private static final Path RULES = Path.of("../szczur-radar-web/src/contract/rules.json");
+
 	@Autowired
 	PostRepository posts;
+
+	@Autowired
+	DataSource dataSource;
 
 	@Autowired
 	AssessmentRepository assessments;
@@ -358,11 +380,11 @@ class PostRepositoryIT {
 		List.of(older, tieA, tieB).forEach(post -> assess(post, ok(at)));
 		assess(prefiltered, prefiltered(at));
 		List<UUID> ties = greater(tieA, tieB) == tieA ? List.of(tieA, tieB) : List.of(tieB, tieA);
-		PostFilter none = new PostFilter(null, null, null, null, null);
+		PostFilter none = new PostFilter(null, null, null, null, null, null);
 
-		FeedPage first = posts.findAssessedPage(none, PostScope.INVESTMENT, 0, 2);
-		FeedPage second = posts.findAssessedPage(none, PostScope.INVESTMENT, 1, 2);
-		FeedPage all = posts.findAssessedPage(none, PostScope.ALL, 0, 2);
+		FeedPage first = posts.findAssessedPage(none, PostScope.INVESTMENT, PostOrder.NEWEST, 0, 2);
+		FeedPage second = posts.findAssessedPage(none, PostScope.INVESTMENT, PostOrder.NEWEST, 1, 2);
+		FeedPage all = posts.findAssessedPage(none, PostScope.ALL, PostOrder.NEWEST, 0, 2);
 
 		assertThat(first.counts()).isEqualTo(new ScopeCounts(3, 4));
 		assertThat(first.posts()).extracting(Post::getId).containsExactlyElementsOf(ties);
@@ -370,6 +392,56 @@ class PostRepositoryIT {
 		assertThat(second.counts()).isEqualTo(first.counts());
 		assertThat(all.posts()).extracting(Post::getId).containsExactly(prefiltered, ties.getFirst());
 		assertThat(all.counts()).isEqualTo(first.counts());
+	}
+
+	/**
+	 * FR-008 (S-54): oldest first is the reverse of newest first — equal times by the smallest id — with a target
+	 * condition ({@link PostRepository#TARGET_FEED_PAGE_OLDEST}) and without ({@link PostRepository#FEED_PAGE_OLDEST}),
+	 * in both scopes; its pages never overlap, and the counts are those of newest first.
+	 */
+	@Test
+	void aFeedPageOldestFirstIsTheReverseWithTiesByTheSmallestIdAndTheSameCounts() {
+		Instant at = Instant.parse("2026-10-06T10:00:00Z");
+		UUID older = stage(post(ItemType.POST, "80231", "2026-10-01T08:00:00Z"), PostStage.ASSESSED, 0);
+		UUID tieA = stage(post(ItemType.POST, "80232", "2026-10-01T09:00:00Z"), PostStage.ASSESSED, 0);
+		UUID tieB = stage(post(ItemType.LINK, "80233", "2026-10-01T09:00:00Z"), PostStage.ASSESSED, 0);
+		UUID prefiltered = stage(post(ItemType.POST, "80234", "2026-10-01T10:00:00Z"), PostStage.ASSESSED, 0);
+		UUID newer = stage(post(ItemType.POST, "80235", "2026-10-01T11:00:00Z"), PostStage.ASSESSED, 0);
+		// Assessed, but without an ok assessment: in no scope; and one never assessed.
+		stage(post(ItemType.POST, "80236", "2026-10-01T07:00:00Z"), PostStage.ASSESSED, 0);
+		post(ItemType.POST, "80237", "2026-10-01T06:00:00Z");
+		List.of(older, tieA, tieB, newer).forEach(post -> assess(post, ok(at)));
+		assess(prefiltered, prefiltered(at));
+		UUID tieFirst = greater(tieA, tieB) == tieA ? tieB : tieA;
+		UUID tieSecond = tieFirst == tieA ? tieB : tieA;
+		PostFilter none = new PostFilter(null, null, null, null, null, null);
+		// validOutput(): every investment post has the target XTB, the prefiltered one none.
+		PostFilter xtb = new PostFilter("xtb", null, null, null, null, null);
+		Map<PostScope, List<UUID>> oldestWithout = Map.of(PostScope.INVESTMENT,
+				List.of(older, tieFirst, tieSecond, newer), PostScope.ALL,
+				List.of(older, tieFirst, tieSecond, prefiltered, newer));
+		List<UUID> oldestWithXtb = List.of(older, tieFirst, tieSecond, newer);
+
+		for (PostFilter filter : List.of(none, xtb)) {
+			for (PostScope scope : PostScope.values()) {
+				List<UUID> expected = filter == none ? oldestWithout.get(scope) : oldestWithXtb;
+				FeedPage newest = posts.findAssessedPage(filter, scope, PostOrder.NEWEST, 0, 10);
+				List<UUID> pages = new ArrayList<>();
+				for (int page = 0; page <= 2; page++) {
+					FeedPage found = posts.findAssessedPage(filter, scope, PostOrder.OLDEST, page, 2);
+					assertThat(found.counts()).as("%s %s page %d", filter, scope, page).isEqualTo(newest.counts());
+					found.posts().forEach(post -> pages.add(post.getId()));
+				}
+				assertThat(pages).as("%s %s", filter, scope).containsExactlyElementsOf(expected);
+				assertThat(newest.posts()).as("%s %s newest", filter, scope)
+					.extracting(Post::getId)
+					.containsExactlyElementsOf(expected.reversed());
+			}
+		}
+		assertThat(posts.findAssessedPage(none, PostScope.INVESTMENT, PostOrder.OLDEST, 0, 10).counts())
+			.isEqualTo(new ScopeCounts(4, 5));
+		assertThat(posts.findAssessedPage(xtb, PostScope.ALL, PostOrder.OLDEST, 0, 10).counts())
+			.isEqualTo(new ScopeCounts(4, 4));
 	}
 
 	/**
@@ -389,11 +461,11 @@ class PostRepositoryIT {
 		List.of(justBefore, atFrom, lastIn, atBefore).forEach(post -> assess(post, ok(at)));
 		assess(prefiltered, prefiltered(at));
 
-		FeedPage both = posts.findAssessedPage(bounds(from, before), PostScope.INVESTMENT, 0, 10);
-		FeedPage bothAll = posts.findAssessedPage(bounds(from, before), PostScope.ALL, 0, 10);
-		FeedPage onlyFrom = posts.findAssessedPage(bounds(from, null), PostScope.ALL, 0, 10);
-		FeedPage onlyBefore = posts.findAssessedPage(bounds(null, before), PostScope.ALL, 0, 10);
-		FeedPage neither = posts.findAssessedPage(bounds(null, null), PostScope.ALL, 0, 10);
+		FeedPage both = posts.findAssessedPage(bounds(from, before), PostScope.INVESTMENT, PostOrder.NEWEST, 0, 10);
+		FeedPage bothAll = posts.findAssessedPage(bounds(from, before), PostScope.ALL, PostOrder.NEWEST, 0, 10);
+		FeedPage onlyFrom = posts.findAssessedPage(bounds(from, null), PostScope.ALL, PostOrder.NEWEST, 0, 10);
+		FeedPage onlyBefore = posts.findAssessedPage(bounds(null, before), PostScope.ALL, PostOrder.NEWEST, 0, 10);
+		FeedPage neither = posts.findAssessedPage(bounds(null, null), PostScope.ALL, PostOrder.NEWEST, 0, 10);
 
 		assertThat(both.posts()).extracting(Post::getId).containsExactly(lastIn, atFrom);
 		assertThat(both.counts()).isEqualTo(new ScopeCounts(2, 3));
@@ -422,11 +494,11 @@ class PostRepositoryIT {
 		Instant from = Instant.parse("2026-10-01T00:00:00Z");
 		Instant until = Instant.parse("2026-10-02T00:00:00Z");
 
-		for (PostFilter filter : List.of(new PostFilter(null, null, null, null, null),
-				new PostFilter("xtb", null, null, null, null),
-				new PostFilter(null, null, Direction.BULLISH, from, until))) {
+		for (PostFilter filter : List.of(new PostFilter(null, null, null, null, null, null),
+				new PostFilter("xtb", null, null, null, null, null),
+				new PostFilter(null, null, Direction.BULLISH, from, until, null))) {
 			for (PostScope scope : PostScope.values()) {
-				FeedPage page = posts.findAssessedPage(filter, scope, 0, 10);
+				FeedPage page = posts.findAssessedPage(filter, scope, PostOrder.NEWEST, 0, 10);
 				assertThat(page.posts()).as("%s %s", filter, scope).extracting(Post::getId).containsExactly(withFacts);
 				assertThat(page.counts()).as("%s %s", filter, scope).isEqualTo(new ScopeCounts(1, 1));
 			}
@@ -435,6 +507,150 @@ class PostRepositoryIT {
 		try (Stream<TargetStance> targets = posts.findTargetStances(from, until)) {
 			assertThat(targets.map(TargetStance::postId).distinct()).containsExactly(withFacts);
 		}
+	}
+
+	/**
+	 * FR-036: each of the three texts of a search ({@link PostRepository#SEARCH_FEED_INDEXED},
+	 * {@link PostRepository#SEARCH_FEED_SCANNED}, {@link PostRepository#SEARCH_TARGET_FEED}) gives the page newest
+	 * first, equal times by the greatest id, and both counts as counted here in Java over the same posts; and each
+	 * text oldest first (S-54, the same names {@code _OLDEST}) the page oldest first, equal times by the smallest id,
+	 * with the same counts.
+	 */
+	@Test
+	void eachSearchTextGivesThePageAndTheCountsOfThePostsWithEveryWord() {
+		Instant at = Instant.parse("2026-10-06T10:00:00Z");
+		List<Searched> seeded = List.of(searched("80601", "2026-10-01T08:00:00Z", true, "Żabka", "rośnie"),
+				searched("80602", "2026-10-01T09:00:00Z", true, null, "ŻABKA spada, AI"),
+				searched("80603", "2026-10-01T09:00:00Z", true, null, "zabka i ai"),
+				searched("80604", "2026-10-01T10:00:00Z", false, null, "Żabka AI"),
+				searched("80605", "2026-10-01T11:00:00Z", true, null, "Orlen"),
+				searched("80606", "2026-10-01T12:00:00Z", false, null, "orlen ai"));
+		for (Searched post : seeded) {
+			assess(post.id(), post.investment() ? ok(at) : prefiltered(at));
+		}
+		Map<String, String> fold = searchFold();
+
+		for (PostFilter filter : List.of(search(null, "zabka"), search(null, "ai"), search(null, "ŻABKA ai"),
+				search(null, "orlen"), search(null, "nikt"), search("xtb", "zabka"), search("xtb", "ai"),
+				search("cdr", "orlen"))) {
+			List<Searched> matching = seeded.stream()
+				.filter(post -> filter.searchWords()
+					.stream()
+					.allMatch(word -> fold(post.text(), fold).contains(fold(word, fold))))
+				// validOutput(): every investment post has the targets XTB and CDR, a hidden one none.
+				.filter(post -> !filter.hasTargetCondition() || post.investment())
+				.sorted(Comparator.comparing(Searched::publishedAt).thenComparing(post -> post.id().toString()))
+				.toList();
+			long investment = matching.stream().filter(Searched::investment).count();
+			ScopeCounts expected = filter.hasTargetCondition() ? new ScopeCounts(matching.size(), matching.size())
+					: new ScopeCounts(investment, matching.size());
+			for (PostScope scope : PostScope.values()) {
+				List<UUID> oldestFirst = matching.stream()
+					.filter(post -> scope == PostScope.ALL || post.investment())
+					.map(Searched::id)
+					.toList();
+				for (PostOrder order : PostOrder.values()) {
+					List<UUID> inScope = order == PostOrder.OLDEST ? oldestFirst : oldestFirst.reversed();
+					for (int page = 0; page <= 2; page++) {
+						FeedPage found = posts.findAssessedPage(filter, scope, order, page, 2);
+						assertThat(found.counts()).as("%s %s %s page %d", filter, scope, order, page).isEqualTo(expected);
+						assertThat(found.posts()).as("%s %s %s page %d", filter, scope, order, page)
+							.extracting(Post::getId)
+							.containsExactlyElementsOf(inScope.subList(Math.min(page * 2, inScope.size()),
+									Math.min(page * 2 + 2, inScope.size())));
+					}
+				}
+			}
+		}
+		// The words of the filters above take each of the three texts.
+		assertThat(search(null, "zabka").searchPattern()).isNotNull();
+		assertThat(search(null, "ai").searchPattern()).isNull();
+		assertThat(search("xtb", "zabka").hasTargetCondition()).isTrue();
+	}
+
+	/** The rule of folding is one, the database's: the SPA's copy in {@code rules.json} is what it does. */
+	@Test
+	void searchFoldIsTheMapOfTheRulesRegistry() {
+		Map<String, String> fold = searchFold();
+
+		assertThat(jdbc.queryForObject("SELECT search_fold(?)", String.class, fold.get("from")))
+			.isEqualTo(fold.get("to"));
+		assertThat(jdbc.queryForObject("SELECT search_fold(?)", String.class, "Zażółć GĘŚLĄ Jaźń 50% A_b!"))
+			.isEqualTo("zazolc gesla jazn 50% a_b!");
+	}
+
+	/**
+	 * The fold does not lean on the database's locale: in a database of the locale C (restore-check.sh restores in
+	 * C.UTF-8) lower() leaves the Polish capitals as they are, so only the map's own capitals fold them. The function
+	 * is created there from the text of V18 itself, on a connection of its own (this class's tests run in a
+	 * transaction, and CREATE DATABASE cannot).
+	 */
+	@Test
+	void searchFoldFoldsThePolishCapitalsInTheLocaleC() throws Exception {
+		String migration = Files.readString(Path.of("src/main/resources/db/migration/V18__post_search_text.sql"));
+		Matcher function = Pattern.compile("(?s)CREATE FUNCTION search_fold.*?;").matcher(migration);
+		assertThat(function.find()).isTrue();
+		HikariDataSource source = (HikariDataSource) dataSource;
+		String url = source.getJdbcUrl();
+		String database = "fold_locale_c_" + UUID.randomUUID().toString().replace("-", "");
+		String other = url.replaceFirst("/[^/?]+(?=\\?|$)", "/" + database);
+		Map<String, String> fold = searchFold();
+		try (Connection server = DriverManager.getConnection(url, source.getUsername(), source.getPassword());
+				Statement admin = server.createStatement()) {
+			admin.execute("CREATE DATABASE " + database + " TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C'");
+			try (Connection c = DriverManager.getConnection(other, source.getUsername(), source.getPassword());
+					Statement statement = c.createStatement()) {
+				statement.execute(function.group());
+				try (ResultSet lowered = statement.executeQuery("SELECT lower('ĄŻ')")) {
+					lowered.next();
+					assertThat(lowered.getString(1)).as("lower() in the locale C").isEqualTo("ĄŻ");
+				}
+				try (PreparedStatement folded = c.prepareStatement("SELECT search_fold(?)")) {
+					folded.setString(1, fold.get("from"));
+					try (ResultSet result = folded.executeQuery()) {
+						result.next();
+						assertThat(result.getString(1)).isEqualTo(fold.get("to"));
+					}
+				}
+			}
+			finally {
+				admin.execute("DROP DATABASE IF EXISTS " + database);
+			}
+		}
+	}
+
+	/** A searched post: its id, publication time, scope and the text of its title and body. */
+	private record Searched(UUID id, Instant publishedAt, boolean investment, String text) {
+	}
+
+	/** An assessed post with {@code title} and {@code body}; {@link #assess} gives it its facts. */
+	private Searched searched(String sourceItemId, String publishedAt, boolean investment, @Nullable String title,
+			String body) {
+		UUID id = stage(post(ItemType.POST, sourceItemId, publishedAt), PostStage.ASSESSED, 0);
+		jdbc.update("UPDATE posts SET title = ?, body = ? WHERE id = ?", title, body, id);
+		return new Searched(id, Instant.parse(publishedAt), investment, (title == null ? "" : title) + " " + body);
+	}
+
+	/** A filter of {@code search} and the target text {@code quote} alone. */
+	private static PostFilter search(@Nullable String quote, String search) {
+		return new PostFilter(quote, null, null, null, null, search);
+	}
+
+	/** {@code searchFold} of {@code rules.json}: {@code from} and {@code to}. */
+	private static Map<String, String> searchFold() {
+		JsonNode fold = JsonMapper.builder().build().readTree(RULES).get("searchFold");
+		return Map.of("from", fold.get("from").asString(), "to", fold.get("to").asString());
+	}
+
+	/** {@code text} lower-cased, then each character of the map's {@code from} as its {@code to}. */
+	private static String fold(String text, Map<String, String> map) {
+		String folded = text.toLowerCase(Locale.ROOT);
+		String from = map.get("from");
+		String to = map.get("to");
+		for (int i = 0; i < from.length(); i++) {
+			folded = folded.replace(from.charAt(i), to.charAt(i));
+		}
+		return folded;
 	}
 
 	@Test
@@ -504,7 +720,7 @@ class PostRepositoryIT {
 
 	/** A filter of publication bounds alone. */
 	private static PostFilter bounds(@Nullable Instant publishedFrom, @Nullable Instant publishedBefore) {
-		return new PostFilter(null, null, null, publishedFrom, publishedBefore);
+		return new PostFilter(null, null, null, publishedFrom, publishedBefore, null);
 	}
 
 	private UUID post(ItemType itemType, String sourceItemId, String publishedAt) {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_PAGE } from './api/posts'
-import { type TargetsQuery, sameTargetsList, targetsFromQuery, targetsToQuery, withTargets } from './targetsQuery'
+import {
+  type TargetsQuery,
+  sameTargetsList,
+  targetsFromQuery,
+  targetsRange,
+  targetsToQuery,
+  withTargets,
+} from './targetsQuery'
 
 const DEFAULTS: TargetsQuery = { period: '7d', scope: 'investment', q: undefined, order: 'posts', page: 0 }
 
@@ -21,6 +28,12 @@ describe('the catalogue of targets in the address', () => {
 
   it.each(['yesterday', '7d', '30d'] as const)('reads the period %s', (period) => {
     expect(targetsFromQuery({ period }).period).toBe(period)
+  })
+
+  it("gives a target's card the catalogue's period: its default too, and never a day", () => {
+    expect(targetsRange({ period: '30d', scope: 'all', page: '2' })).toEqual({ period: '30d' })
+    expect(targetsRange({})).toEqual({ period: '7d' })
+    expect(targetsRange({ day: '2026-10-12' })).toEqual({ period: '7d' })
   })
 
   it('reads an unknown period or order as the default instead of sending it', () => {

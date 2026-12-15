@@ -3118,6 +3118,206 @@ This step is optional, at the owner's decision. It needs no merge, and it change
   - Assessments stored while the old code runs have no facts. When the new code returns, its first start writes them (the WARN of step 7).
 - **The columns and the table stay** (fix-forward). Dropping them is a new migration in a change of its own.
 
+## S-56: wyszukiwanie w treści (post-content-search)
+
+**Status:** delivered by PR #213; production verification and closure in issue #188.
+
+Change: `post-content-search` (its folder moves to `context/archive/` when the change is archived). Until S-56 the list `/posts` could be narrowed by a target, a day and a scope, but never by what a post says. S-56 adds the search in a post's title and body (PRD: FR-036, must-have): the field "Szukaj w postach" with the button "Szukaj" over the list, kept in the address as `search` and shown as one marker without a count (`context/foundation/ui-design.md`, "Filtry"). One migration (`V18__post_search_text.sql`), no new variable, no IaC change, no change to the pipeline, the crons or the answer's shape (`posts-page.json`).
+
+### What changes
+
+- **Schema `V18__post_search_text.sql`**, in one transaction:
+  - `CREATE EXTENSION IF NOT EXISTS pg_trgm` (a trusted extension; the migration's role needs no superuser);
+  - the function `search_fold(text)`: SQL, `IMMUTABLE`, lower case, then the Polish letters (capitals too) without their marks. It is the one rule of folding: the column and every word of a search are folded by it, in the database;
+  - `posts.search_text`, `search_fold(title || ' ' || body)` (each `NULL` as `''`), `GENERATED … STORED` (a virtual column cannot be indexed). The entity `Post` does not map it;
+  - the GIN index `ix_posts_search_trgm` on it (`gin_trgm_ops`).
+- **`GET /api/posts?search=<words>`.** The posts whose title or body contains every word, each as a part of a word or more, ignoring case and Polish letters (`zabka` finds `ŻABKA`). It holds together with every other condition. At most 100 characters without a NUL and at most 10 words, more is 400 `invalid_request`. The answer's shape is unchanged.
+- **Three texts of the query** (`PostRepository.findSearchedPage`), each one pass that reads the texts once for the page's ids and both scope counts: `SEARCH_FEED_INDEXED` (a word with a run of three letters or digits: the index finds the posts, then every word is checked), `SEARCH_FEED_SCANNED` (no such word, e.g. `ai`, `s&p`: every text of the filter's posts is read) and `SEARCH_TARGET_FEED` (with a target condition).
+- **The SPA.** The field and "Szukaj" stand over "Filtry"; the words are not counted in "Filtry: N" and have their own marker ("Usuń filtr: Szukaj: zabka"); "Wyczyść filtry" takes them off with the rest. More than 10 words are the error „Wpisz najwyżej 10 słów.” under the field, with nothing applied.
+- **The cost.** `measurement/ReadCostProbe` on a 1-CPU Postgres 18 with about 204 000 posts and real, anonymized texts (`context/changes/post-content-search/evidence/read-cost-search.md`). Every route in the gate is under the threshold of 450 ms (the PRD's 1 s divided by 2.21): from 1.3 ms (no hit) and 4.8 ms (a rare word) to 349 ms for ten words and 439 ms for a frequent word with a kind and a direction. That last route (`SEARCH_TARGET_FEED`: the words checked on the matching targets' posts without the trigram index) is the closest to the gate; the implementation review (F1, 2026-12-11) measured a fourth text with the index in it and rejected it (399.5 ms there, but a rare `q` 97.6 → 222.9 ms), and the probe's `README.md` names the next step if it turns red.
+- **Outside the gate**, by the owner's decision of 2026-12-10: the three routes without a word for the index read the texts of all the filter's posts, so their cost grows linearly with the posts, not with the hits. Measured, worse median of the custom and the generic plan: `s&p` 308.4 ms, `ai` 346.8 ms, `na` 313.3 ms (204 000 posts; about 0.6–1.0 s on production in a year, by the same factor). When they near the PRD's 1 s, the next step is a change of its own (a trigram index cannot help a word shorter than three letters).
+- **Writes.** The GIN index slows an update of a `posts` row (480 posts in the probe: about 210 instead of 30 ms), which the night's run does not feel.
+- **The fold and the database's collation.** `search_fold` is `IMMUTABLE`, but its `lower()` follows the database's collation for the letters outside its Polish map (`Ü`, `Š`, Cyrillic); the Polish ones fold the same in every locale (`PostRepositoryIT.searchFoldFoldsThePolishCapitalsInTheLocaleC`). A restore recomputes `search_text`; an in-place change of the collation, glibc or the OS of production's database does not. After such a change, if a search for a letter outside the map stops finding its posts, rewrite the column and the index once: `UPDATE posts SET title = title;` (every row; a stored generated column is computed again on any update).
+
+### Size
+
+Index `ix_posts_search_trgm`: about 16 MB at about 25 000 posts (production's size now), about 118 MB at 200 000 (`evidence/search-25k-two-pass-E-F.md`, `evidence/search-200k-two-pass-E-F.md`); the column adds about 7 MB now. The probe's texts (55 million characters, eight times production's) gave an index of 170 MB. The backup's dump has the extension and the function; the column is generated, so a restore fills it. `db-backup-test` restores the migrated schema.
+
+### Deploy window
+
+- **The migration.**
+  - V18 runs in the API's pre-deploy `migrate`, in one transaction, while the old instance still serves.
+  - `ADD COLUMN … STORED` rewrites `posts` under an `ACCESS EXCLUSIVE` lock until the commit, and the index is built in the same transaction. Requests that touch `posts` (the list, the catalogue, a post's page, a run's writes) wait: a few seconds at about 25 000 posts, with no error.
+  - A failed migration stops the deploy. Flyway rolls it back, and the old code keeps running on V17.
+- **The old code on V18.** It does not read the new column. An old instance with the list's `SELECT p.*` prepared on the server may fail one request with "cached plan must not change result type" once; the next request prepares the statement again.
+- **The web does not change its contract.** The API and the web deploy apart, from the same commit. A new SPA on the old API sends `search`, which the old API ignores: the marker shows the words over an unfiltered list until the API is deployed (a reload after both deploys fixes it). An old SPA on the new API has no field and changes nothing.
+
+### Runbook — after the merge (owner / agent; tracked in issue #188, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, not while the 02:00 UTC backup runs, and not while a run is `RUNNING` (the migration's lock on `posts` would hold its writes). A busy database would also skew the times of step 3.
+1. **CI on `main`** green; `railway-config` plans no change on production (no new variable). The API's pre-deploy `migrate` log has `Migrating schema "public" to version "18 - post search text"` and ends without an error; the API's start log has no ERROR, and `/api/ready` answers 200.
+2. **The data, read-only.** Open psql with `railway connect postgres -e production`, then run:
+
+   ```sql
+   BEGIN READ ONLY;
+
+   SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1;
+
+   \dx pg_trgm
+
+   SELECT count(*) AS posts, count(*) FILTER (WHERE search_text IS NOT NULL) AS with_text FROM posts;
+
+   SELECT pg_size_pretty(pg_relation_size('ix_posts_search_trgm')) AS index_size;
+
+   ROLLBACK;
+   ```
+
+   Read the result: the latest migration is `18`, `post search text`, `t`; `pg_trgm` is listed; `posts` equals `with_text`; the index is of the order of the size above (about 16 MB, with production's posts today).
+3. **The cost on production's data, read-only.** Pick a rare word of a post (a name that stands in a few posts, typed without Polish letters if it has them), and run the repository's `SEARCH_FEED_INDEXED` with the values the API binds written in (the other nine word slots are `''` and fold away). Run it three times and take the last `Execution Time` (warm cache). The plan must show `Bitmap Index Scan on ix_posts_search_trgm`; a `Seq Scan on posts` means the planner chose to read the table (check `ANALYZE posts` and the word's frequency first).
+
+   ```sql
+   BEGIN READ ONLY;
+
+   \set word '<rare word without Polish letters>'
+   \set pattern '%<rare word without Polish letters>%'
+
+   -- the list's search with an index word (PostRepository.SEARCH_FEED_INDEXED), the investment scope, first page
+   EXPLAIN (ANALYZE, BUFFERS)
+   WITH matching AS MATERIALIZED (
+     SELECT p.id, p.published_at, p.investment FROM posts p
+       WHERE p.stage = 'assessed' AND p.investment IS NOT NULL
+       AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at >= CAST(NULL AS timestamptz))
+       AND (CAST(NULL AS timestamptz) IS NULL OR p.published_at < CAST(NULL AS timestamptz))
+       AND p.search_text LIKE search_fold(CAST(:'pattern' AS text)) ESCAPE '!'
+       AND (CAST(:'word' AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:'word' AS text)))) > 0)),
+   counts AS (SELECT count(*) FILTER (WHERE investment) AS investment, count(*) AS all_posts FROM matching),
+   page AS (SELECT id, published_at FROM matching WHERE investment OR NOT CAST(true AS boolean)
+     ORDER BY published_at DESC, id DESC LIMIT 50 OFFSET 0)
+   SELECT c.investment, c.all_posts, page.id FROM counts c LEFT JOIN page ON true
+     ORDER BY page.published_at DESC, page.id DESC;
+
+   ROLLBACK;
+   ```
+
+   The database's `Execution Time` is a few milliseconds for a rare word. The API's pooled connections may run the generic plan, so the plan shows where the time goes, and the route's time is read in step 4.
+4. **The screen and the route, logged in, on the public address** (the agent through `playwright-cli`, the owner logging in in its window; `lessons.md`; the password and the session cookie never pass through the agent). On `/posts` the agent notes the switch's counts, then types the word of step 3 without Polish letters into "Szukaj w postach" and presses "Szukaj" (or Enter):
+   - the address has `?search=<word>`, the marker "Usuń filtr: Szukaj: <word>" stands over the list, "Filtry" says nothing of it (no "Filtry: 1"), and the list has at least the post the word was taken from;
+   - both counts are lower than without the search; "Usuń filtr: Szukaj: …" gives them back.
+
+   Load the search three times and read the last answer's time of `GET /api/posts?search=<word>` (the browser's network panel or `playwright-cli`). It includes the network, so it is an upper bound of the server's side; the HTTP log of `szczur-radar-web` in Railway gives that side. **At or under about 1 s:** nothing is to be done. Also try one word outside the gate (`ai`) and note its time: it reads every text, so it is the route that grows with the posts. **Above:** comment on #188 with the numbers and the plans' top nodes, and plan a change of its own (the roadmap's parked item on the feed's performance, `context/foundation/roadmap.md`, `## Parked`). Nothing to roll back: the search still works, only slower.
+5. **Record and close.** Comment on issue #188 with:
+   - the merge commit and the deployment IDs;
+   - the result of step 2, including the index's size;
+   - the plan's top node and `Execution Time` of step 3;
+   - the word's counts and the routes' times of step 4 (numbers only: no post content besides the word, and no session cookie).
+
+   Close #188 only after this verification.
+
+### Rollback
+
+- **No reverse migration.** The old code runs on V18 (deploy window above): it neither reads nor writes `search_text`, and the column fills itself from `title` and `body`.
+- **Back to the old image.** Prefer a revert in a PR, which goes through CI, the deploy guard and Wait for CI like any merge. A rollback in Railway's dashboard skips them (section S-14). It is safe for the schema: the old image's `migrate` ignores the applied V18, a migration newer than any it knows (Flyway's default `ignoreMigrationPatterns` `*:future`).
+  - The revert keeps `V18__post_search_text.sql` in the tree (`migrate` refuses an applied migration it cannot find below a later one, section S-27, "Rollback") and what guards V18's schema, or CI goes red and Wait for CI holds the rollback: `MigrationsIT` (the versions up to "18" and `ix_posts_search_trgm` among the indexes) and `pipeline/state/PostColumnsIT` (`search_text` among the columns of `posts`).
+- **The column, the function, the extension and the index stay** (fix-forward). Dropping them is a new migration in a change of its own.
+
+## S-58: karta celu (target-card-stance-shares)
+
+**Status:** delivered by PR #212; production verification and closure in issue #190.
+
+Change: `target-card-stance-shares` (its folder moves to `context/archive/` when the change is archived). Until S-58 a target's name in the catalogue `/targets` led to the list `/posts?q=<key>`. S-58 opens the target's card instead: a panel over the catalogue at `/targets/<key>` with the share of the authors' stances on the target, the scope switch, its newest statements and the way to all its posts (PRD: FR-038, FR-011a and FR-007 with their v4 clarifications). No migration, no new variable, no IaC change, no change to the pipeline, the crons or the existing answers: `GET /api/targets` and its counts stay as they are (its query reads two more columns of `post_targets`, `ordinal` and `published_at`, which the catalogue does not use).
+
+### What changes
+
+- **`GET /api/targets/card?key&period&scope`** (any logged-in user; `posts/api/TargetController.card`). `key` is required and normalized as a target's key (`text/AnchorText.normalize`: `#ORLEN` is `orlen`); over 400 UTF-16 units before that (`TargetCatalog.MAX_KEY_LENGTH`, loose: an anchor's 100 code points may grow in normalizing) or empty after it is 400 `invalid_request`, as is an unknown `period` or `scope`, whose defaults are the catalogue's (`7d`, `investment`). The answer is the key's row of the catalogue in that period (name, kind, `posts = bullish + bearish + other`), the key's posts in both scopes (`scopeCounts`, equal: targets come only from investment posts, contract-v2.md D15), the period's days `from` and `to`, and the key's 20 newest posts (`publishedAt`, then the id, both descending), each with its source, channel, type, title, author and the author's different stances on the key (a direction with `hedged`). A key no post of the period names is 200 with zeros, the key as its name, `kind` `null` and no statements, not a 404.
+- **How it is computed.** One read-only transaction in `REPEATABLE READ` (`posts/TargetCatalog.card`): the catalogue's stream of the period's targets (`PostRepository.TARGET_STANCES`, from `post_targets`) goes into `TargetTally.card`, which holds only the key's targets and counts them by the catalogue's rules, so the card's numbers are the catalogue's row; then the shown posts' details in one query (`PostRepository.CARD_POSTS`) and their latest `ok` assessments in one more (`AssessmentRepository.findLatestOk`), the only read of the assessments' JSON: whether a stance is hedged (`targets[ordinal - 1].stance.assertiveness`) is not in the facts. No index, projection or stored state.
+- **The SPA.** A target's name in the catalogue opens the card as a dialog over it, with the catalogue's keys kept in the address (`/targets/orlen?period=30d&scope=all…`). The bar has „Cel”, the target's kind and the period, its place „N z M” in the catalogue's order with „Poprzedni cel” and „Następny cel” (across the edge of the catalogue's page too) and „Zamknij cel”. Under the name: the large bar of the stances with their numbers as text, the group „Zakres postów o celu”, „Wypowiedzi” with „od najnowszych” — each statement the post's source and channel, its day and hour, every different stance and the post's title leading to the post on the list, filtered by the target and the card's days — and „Pokazano N z M” with „Wszystkie posty o …”, the list of the target's posts in those days and the same scope. A statement shows no thesis or quote: no assessment field says which claim sums the post up.
+- **The cost.** `measurement/ReadCostProbe` on a 1-CPU Postgres 18 container with about 204 000 posts shaped as production's (`context/changes/target-card-stance-shares/evidence/read-cost-card.md`): the card of a frequent target over 30 days took **45.1 ms**, of a rare one over 7 days **20.2 ms** (worse median of the custom and the generic plan); the catalogue's 30 days took 74.2 ms against 71.0 ms before its two more columns. The threshold is 450 ms (the PRD's about 1 s a route divided by the factor 2.21 production/probe; section `target-projection`). The card reads the same stream as the catalogue, so it grows with the targets of the period; when the probe's times grow, an index on `post_targets (published_at)` is the first step (roadmap, S-58's risk).
+
+### Deploy window
+
+The API and the web deploy apart, from the same commit. A new SPA on the old API opens the card, but the old API has no `/api/targets/card`, so the card says „Nie udało się wczytać celu” until the API is deployed; the catalogue works, and „Spróbuj ponownie” or a reload after both deploys fixes it. An old SPA on the new API keeps leading a target's name to `/posts?q=<key>` until it is reloaded; nothing else changes.
+
+### Runbook — after the merge (owner / agent; tracked in issue #190, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, not while the 02:00 UTC backup runs, and not while a run is `RUNNING`. A busy database would also skew the time of step 3.
+1. **CI on `main`** green; `railway-config` plans no change on production (no new variable). The API's start log has no ERROR, and `/api/ready` answers 200.
+2. **The screen, logged in, on the public address** (the agent through `playwright-cli`, the owner logging in in its window; `lessons.md`): `/targets?period=30d`, then the name of a frequent target (the first rows) opens its dialog at `/targets/<key>?period=30d` with the row selected; the card's numbers equal the row's („Posty” is the sum of the three stances), the bar says „N z M” and „Następny cel” shows the next row's target. A statement's title opens the post's panel over the list with the markers „Cel: <key>” and the period's days; „Wszystkie posty o …” opens the list with the same markers, and its „Inwestycyjne N” is at least the card's count: the list's filter by target matches every target that contains the key (`q`, as in S-57), so `pkn orlen` is in the list of `orlen` but not on its card; a larger number is expected, not a finding. At 375 px the card fills the screen and „wstecz” closes it.
+3. **The route's time against the PRD's measure.** With the API awake (not the first request after a sleep), load the card of step 2's frequent target three times and read the last answer's time of `GET /api/targets/card?key=<key>&period=30d` (the browser's network panel or `playwright-cli`; the browser's time includes the network, so it is an upper bound of the server's). **At or under about 1 s:** nothing is to be done; expect much less (the probe's 45 ms is about 100 ms with the factor 2.21, at far more posts than production has). **Above:** comment on #190 with the number and plan the index on `post_targets (published_at)` as a change of its own, with this number and the probe's report as its reason. Nothing to roll back: the card still works, only slower.
+4. **Record and close.** Comment on issue #190: the merge commit, the deployment IDs, the result of step 2 and the route's time of step 3 against about 1 s (numbers only: no post content and no session cookie). Close #190 only after this verification.
+
+### Rollback
+
+Revert the change: there is no migration and no data step, nothing in the database changes. The deploy window above applies in reverse: an open new SPA on the reverted API shows „Nie udało się wczytać celu” on a card until it is reloaded, after which a target's name leads to the list of its posts again.
+
+## S-54: sortowanie listy (post-list-sorting)
+
+**Status:** delivered by PR #216; production verification and closure in issue #186.
+
+Change: `post-list-sorting` (its folder moves to `context/archive/` when the change is archived). Until S-54 the list `/posts` had one fixed order, the newest first. S-54 adds the field "Kolejność" in the panel "Filtry" with two orders by the time of publication, "od najnowszych" (the default, the order before) and "od najstarszych" (PRD: FR-008, nice-to-have). The order by source (the rest of FR-008) and by the assessment's fields (FR-011b) is parked by the owner's decision of 2026-12-12, with its cost (`context/foundation/roadmap.md`, `## Parked`; PRD clarifications under both). No migration, no new index, no new variable, no IaC change, no change to the pipeline or the crons; the answer of `GET /api/posts` gains one key, `order`.
+
+### What changes
+
+- **`GET /api/posts?order=newest|oldest`** (`posts/PostOrder`). No parameter (or an empty one) is `newest`, `published_at DESC, id DESC`, with the same SQL texts as before, byte for byte. `oldest` is `published_at ASC, id ASC` on every path (without a target condition, with one, and the three texts of the search): each has a second text, chosen in Java, that reads the index `ix_posts_stage_published` backwards. Any other value (`OLDEST`, `zzz`) is 400 `invalid_request`. The answer echoes `order`; `total` and both `scopeCounts` are the same in both orders.
+- **The SPA.** "Kolejność" is the panel's last field; "Filtruj" puts `order=oldest` into the address (the default writes no key). The order other than the default has the last marker over the list, "Usuń filtr: Kolejność: od najstarszych", which gives the default back; it is not counted in "Filtry: N", as it narrows nothing, and "Wyczyść filtry" gives the default back too, leaving the scope. A change of order starts the list from page 1; the pager, the scope switch, opening and closing a post and "Poprzedni"/"Następny post" (across a page's edge too) keep it. Shown oldest first, the pager says "Starsze" back and "Nowsze" on. A hand-made link with an unknown order shows the list newest first with no marker.
+- **The cost.** `measurement/ReadCostProbe` on a 1-CPU Postgres 18 with about 204 000 posts (`context/changes/post-list-sorting/evidence/read-cost-order.md`): every route oldest first costs what its newest-first route does, worse median of the custom and the generic plan — the list without a filter 198.6 ms (newest 195.2 ms), its far page 2000 220.9 ms (249.4 ms), kind and direction 98.6 ms (100.7 ms), a frequent search word 67.2 ms (67.3 ms) and its far page 67.9 ms (66.9 ms) — all under the gate of 450 ms (the PRD's about 1 s a route divided by 2.21, section `target-projection`).
+
+### Deploy window
+
+The API and the web deploy apart, from the same commit:
+
+- An old SPA in an open tab, reading the new API, sends no `order` and gets `newest`, as before; it ignores the answer's extra key `order`.
+- A new SPA, reading the old API, sends `order=oldest`, which the old API does not know: Spring ignores the unknown parameter and the answer is newest first, without the key `order`. The SPA draws the order from the address, not from the answer, so its field and marker say "od najstarszych" over a list newest first until the API is deployed. A reload after both deploys fixes it.
+
+### Runbook — after the merge (agent via `playwright-cli`, the owner logs in in the agent's window; tracked in issue #186, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, not while the 02:00 UTC backup runs, and not while a run is `RUNNING`. No migration.
+1. **CI on `main`** green; `railway-config` plans no change on production (no new variable). The API's start log has no ERROR, and `/api/ready` answers 200.
+2. **The order on production's posts.** The agent opens a visible browser with an in-memory profile (`playwright-cli -s=<name> open --headed --browser=chromium <web-url>`) and the owner logs in in that window; the password and the session cookie never pass through the agent. On `/posts` without a filter the agent notes the switch's counts ("Inwestycyjne N", "Wszystkie M") and the first day's heading. Then `/posts?order=oldest`:
+   - the first day's heading is the oldest day of production's posts, its first row the oldest post, and the switch's counts are the same as without the order;
+   - the button says "Filtry" with no number, and the one marker over the list is "Usuń filtr: Kolejność: od najstarszych";
+   - `GET /api/posts?…&order=oldest` answers with `"order":"oldest"` (the browser's network panel or `playwright-cli`).
+
+   The marker "Usuń filtr: Kolejność: od najstarszych" leads back to `/posts` with the newest day on top. The agent closes the browser.
+3. **Record and close.** Comment on issue #186: the merge commit, the deployment IDs, the first day with each order and the counts with and without the order (numbers and days only, no post content). Close #186 only after this verification.
+
+### Rollback
+
+Revert the change: there is no migration and no data step, nothing in the database changes. In the deploy window of a revert, an open new SPA on the reverted API shows "od najstarszych" in its field and marker over a list newest first until it is reloaded, after which the field is gone.
+
+## S-59: przegląd dnia (daily-overview)
+
+**Status:** delivered by PR #215; production verification and closure in issue #191.
+
+Change: `daily-overview` (its folder moves to `context/archive/` when the change is archived). Until S-59 `/` redirected to the list `/posts`. S-59 puts the day's overview there, the start screen after signing in: one Warsaw day at a glance, by default yesterday — five numbers of the day, its three most discussed targets and the table of all its targets (PRD: FR-039 with its clarification of 2026-11-21, FR-038, FR-035, FR-007). No migration (the probe stayed far under its threshold, below), no new variable, no IaC change, no change to the pipeline, the crons or the existing answers of a period.
+
+### What changes
+
+- **`GET /api/overview?day&scope`** (any logged-in user; `posts/api/OverviewController`). `day` is one Warsaw day, `yyyy-MM-dd` with a year 1–9999 (`posts/api/PublicationDay`, the one rule of a day, also the feed's `from`/`to`), by default yesterday in Warsaw; `scope` is `investment` (default) or `all`. The answer: the day's posts in both scopes (`scopeCounts`) and of each source in the scope (`sources`), the number of targets and of stances (`stances = bullish + bearish + other`, the pairs (post, target), the sum of the day's catalogue's `posts`), the first three rows of the day's catalogue in its order `posts` (`top`, a tie broken by the name), each with its three newest posts and their authors' stances, and, only for a day without posts, the latest earlier day with some (`earlierDay`). A bad `day` or `scope` is 400 `invalid_request`; a day to come gives zeros.
+- **`day` in `GET /api/targets` and `GET /api/targets/card`** instead of `period`: `from` = `to` = that day and `period` `null` in the answer, everything else (the rows, `q`, `order`, `scope`, pages, the card's statements) the period's. Neither parameter is `7d` as before; both together is 400 `invalid_request`. The overview's table and a target's card over the overview are these routes with `day`.
+- **How it is computed.** `posts/TargetCatalog.day`, one read-only transaction in `REPEATABLE READ`, so the sources add up to the scope's count and the cards to the numbers: one pass of the catalogue's stream over the day's targets (`PostRepository.TARGET_STANCES`) into `TargetTally.day` (the same rules as the catalogue and the card), the scopes' counts (`PERIOD_COUNTS`), the sources' counts (`SOURCE_COUNTS`), the cards' posts in one `CARD_POSTS` and their latest `ok` assessments in one `findLatestOk`, and `LATEST_BEFORE` (on the index `ix_posts_stage_published`) only for a day without posts. No index, projection or stored state.
+- **The SPA.** `/` is the overview („Przegląd dnia”), the first item „Przegląd” of the navigation and where signing in, a refused role and the app's mark lead. Its day, scope and page of the table are in the address (`?day=2026-10-12&scope=all&page=1`; yesterday, „Inwestycyjne” and the first page write no key), with „Poprzedni dzień”, the field „Dzień” and „Następny dzień” (off on yesterday; a day after yesterday or typed in part is an error under the field). A target's name — on a card of the day or in a row — opens its card over the overview at `/day/<key>` with the overview's keys kept, stepping through the table; a post of a card of the day opens over the list of that target's posts from that day. An empty day says „Brak postów z tego dnia” with „Pokaż ostatni dzień z danymi”. Bookmarks of the old list address `/?q=…` now open yesterday's overview (the list is `/posts` since S-51); no redirect.
+- **The cost.** `measurement/ReadCostProbe` on a 1-CPU Postgres 18 container with about 204 000 posts shaped as production's, 480 a day (`context/changes/daily-overview/evidence/read-cost-overview.md`): the catalogue of one day **16.9 ms**, the card of a frequent target of one day **16.2 ms**, the overview **18.4 ms** (worse median of the custom and the generic plan; threshold 450 ms, the PRD's about 1 s a route divided by the factor 2.21 production/probe, section `target-projection`). So no index on `post_targets (published_at)` and no migration. The run was red on one route outside this change, the S-56 search „`jest`, rodzaj i kierunek” (`SEARCH_TARGET_FEED`, 501 ms against 439 ms in S-56's report, with the SPA's build and tests on the same machine); this change does not touch its query, and its follow-up is the owner's decision outside S-59.
+
+### Deploy window
+
+The API and the web deploy apart, from the same commit. The web usually finishes first: the API waits for its pre-deploy `migrate` (no new migration, but it still runs).
+
+- **A new SPA on the old API** (until the API's deploy ends): the overview says „Nie udało się wczytać przeglądu dnia”, because the old API has no `/api/overview` (404). Its table and a target's card answer 200, but the old API ignores the unknown `day` and takes its default `period=7d`, so they show **seven days' targets under the heading of one day**. The window is short; judge the overview only after the new API has started (runbook, step 1), and a reload after both deploys fixes an open page.
+- **An old SPA on the new API** keeps redirecting `/` to `/posts` until it is reloaded; its catalogue and cards send `period` as before, so nothing else changes.
+- No migration, so no extra rule beyond the standing ones (no merge between about 00:30 and 01:30 UTC, nor while a run is `RUNNING`, sections S-05, S-14).
+
+### Runbook — after the merge (owner / agent; tracked in issue #191, not in the plan's Progress)
+
+0. **Standing rules** (sections S-05, S-14, S-15): not between about 00:30 and 01:30 UTC, not while the 02:00 UTC backup runs, and not while a run is `RUNNING`. A busy database would also skew the time of step 3.
+1. **CI on `main`** green; `railway-config` plans no change on production (no new variable). The API's start log has no ERROR, and `/api/ready` answers 200. Only then judge the overview (deploy window above).
+2. **The screen, logged in, on the public address** (the agent through `playwright-cli`, the owner logging in in its window; `lessons.md`; the password and the session cookie never pass through the agent): signing in leads to `/` with „Przegląd dnia” and the day in words, „Przegląd” current in the navigation. Yesterday's numbers are there („Posty” with its sources, „Cele ze stanowiskiem”, the three shares adding up to about 100%), three cards under „Najczęściej omawiane” and the table „Wszystkie cele dnia”, whose first three rows are the cards' targets with the same numbers. „Poprzedni dzień” changes the numbers and puts `?day=` into the address; a target's name opens its card at `/day/<key>` with the day in its bar and „N z M”; a post of a card of the day opens over the list with the markers „Cel: <key>” and the day. At 375 px nothing scrolls sideways.
+3. **The route's time against the PRD's measure.** With the API awake (not the first request after a sleep), load the overview three times and read the last answer's time of `GET /api/overview` for yesterday (the browser's network panel or `playwright-cli`; it includes the network, so it is an upper bound of the server's). **At or under about 1 s:** nothing is to be done; expect much less (the probe's 18 ms is about 40 ms with the factor 2.21). **Above:** comment on #191 with the number and plan the index on `post_targets (published_at)` as a change of its own, with this number and the probe's report as its reason. Nothing to roll back: the overview still works, only slower.
+4. **Record and close.** Comment on issue #191: the merge commit, the deployment IDs, the result of step 2 and the route's time of step 3 against about 1 s (numbers only: no post content and no session cookie). Close #191 only after this verification.
+
+### Rollback
+
+Revert the change: there is no migration and no data step, nothing in the database changes (an index on `post_targets (published_at)` added by a later change would stay as harmless). The deploy window above applies in reverse: an open new SPA on the reverted API shows „Nie udało się wczytać przeglądu dnia” and seven days' targets in its table until it is reloaded, after which `/` leads to the list of posts again.
+
 ## Phases
 
 > Historical (state of 2026-09-26 – 2026-09-27, FastAPI backend); current: the Java API in section F-03, its image in section `api-docker-image`, the pipeline in sections `first-assessed-wykop-feed` and S-05, the database backup in section F-01, CI and the deploy gate in section S-14.

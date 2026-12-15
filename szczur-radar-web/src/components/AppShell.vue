@@ -1,13 +1,16 @@
 <script setup lang="ts">
-// The shell of the logged-in pages, the parent route of the list of posts (with a post over it), the targets, /admin and a run
-// (router/index.ts): it is mounted once and stays while the child pages change, so the bar does not blink and keeps its
-// data. It joins the session, the router and /api/freshness to AppBar and gives the page its column.
+// The shell of the logged-in pages, the parent route of the day's overview (with a target's card over it), the list of
+// posts (with a post over it), the targets (with a target's card over them), /admin and a run (router/index.ts): it is
+// mounted once and stays while the child pages change, so the bar does not blink and keeps its data. It joins the
+// session, the router and /api/freshness to AppBar and gives the page its column.
 // The main navigation's item is the page's section (`meta.section`), not the exact address: a run's page is still
 // "Panel admina". The date of the data is read on mount, after every page change and when the tab becomes visible,
 // unless the last read is fresher than FRESHNESS_FRESH_MS (no polling in the background: an idle tab lets the API
-// sleep). Opening or closing a post over the list is no page change (router/screens.ts): the list stays on the screen,
-// and so does the date over it; nor is another period, scope, name, order or page of the catalogue of targets. While it is read again the previous date stays, so the height of the bar does not
-// change under the list.
+// sleep). Moving within one screen is no page change (router/screens.ts): opening or closing a post over the list,
+// opening, closing or stepping a target's card over the catalogue of targets or over the day's overview, and another
+// period, scope, name, order or page of the catalogue, or another day, scope or page of the overview, under a card too;
+// the view stays on the screen, and so does the date over it. While it is read again the previous date stays, so the
+// height of the bar does not change under the view.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { logout } from '../api/auth'
@@ -31,6 +34,7 @@ const isAdmin = computed(() => currentUser.value?.role === 'admin')
 
 const items = computed<NavItem[]>(() => {
   const entries: { label: string; name: string; section: AppSection }[] = [
+    { label: 'Przegląd', name: 'overview', section: 'overview' },
     { label: 'Posty', name: 'posts', section: 'posts' },
     { label: 'Cele', name: 'targets', section: 'targets' },
   ]

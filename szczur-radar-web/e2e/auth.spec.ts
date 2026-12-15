@@ -57,7 +57,7 @@ test('wylogowanie kończy sesję, a chroniona strona wraca do logowania', async 
 
   // A new page load asks the server again: the session is gone. vue-router does not encode `/` in a query value.
   await page.goto('/')
-  await expect(page).toHaveURL('/login?redirect=/posts')
+  await expect(page).toHaveURL('/login?redirect=/')
 })
 
 test('wygaśnięcie sesji w trakcie pracy prowadzi do logowania i z powrotem', async ({ page, mock }) => {
@@ -88,8 +88,9 @@ test.describe('zwykły użytkownik', () => {
     await expect(banner.getByRole('link', { name: 'Panel admina' })).toHaveCount(0)
     await expect(banner.getByRole('button', { name: /^Powiadomienia/ })).toHaveCount(0)
 
+    // Turned away to the start screen, the day's overview.
     await page.goto('/admin')
-    await expect(page).toHaveURL('/posts')
-    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Posty' })).toBeVisible()
+    await expect(page).toHaveURL('/')
+    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Przegląd dnia' })).toBeVisible()
   })
 })

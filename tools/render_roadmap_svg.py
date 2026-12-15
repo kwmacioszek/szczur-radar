@@ -240,12 +240,12 @@ m5 = {  # lane, title (## Foundations / ## Slices), outcome (At a glance, shorte
     "S-51": ("B", "Lista postów z oceną w panelu", "użytkownik przegląda zwartą listę postów i czyta ocenę wybranego posta w panelu wysuwanym z prawej", "done", "S-48", "stream-and-inspector"),
     "S-52": ("B", "Domyślnie posty inwestycyjne", "listy domyślnie bez postów nieinwestycyjnych i odsiewu; przełącznik „Inwestycyjne N / Wszystkie M”", "done", "S-51", "investment-posts-by-default"),
     "S-53": ("B", "Podświetlone cytaty w panelu posta", "fragmenty, na których oparto ocenę, podświetlone w panelu posta; poprzedni i następny post", "done", "S-51", "reader-quote-highlighting"),
-    "S-54": ("B", "Sortowanie listy", "kolejność listy w panelu filtrów: data, źródło i pola oceny (FR-008, FR-011b)", "proposed", "S-51", "post-list-sorting"),
+    "S-54": ("B", "Sortowanie listy", "„Kolejność” w panelu filtrów: od najnowszych albo od najstarszych; źródło i pola oceny odłożone", "done", "S-51", "post-list-sorting"),
     "S-55": ("B", "Filtr po dacie publikacji", "dzień albo zakres dat polami „Od” i „Do” w panelu filtrów, ze znacznikiem nad listą", "done", "S-51", "publication-date-filter"),
-    "S-56": ("B", "Wyszukiwanie w treści", "pole „Szukaj w postach” nad listą; filtr po celu osobno w panelu filtrów", "proposed", "S-51", "post-content-search"),
+    "S-56": ("B", "Wyszukiwanie w treści", "pole „Szukaj w postach” nad listą; filtr po celu osobno w panelu filtrów", "done", "S-51", "post-content-search"),
     "S-57": ("C", "Katalog celów", "tabela celów z liczbą postów i udziałem stanowisk, po tekście celu, bez rozpoznawania spółek", "done", "S-52", "target-catalog"),
-    "S-58": ("C", "Karta celu z proporcjami", "karta celu w panelu na ekranie katalogu: proporcje stanowisk (migawka, bez trendu) i wypowiedzi", "proposed", "S-57", "target-card-stance-shares"),
-    "S-59": ("C", "Przegląd dnia", "ekran startowy: pięć liczb dnia, trzy najczęściej omawiane cele i tabela celów dnia", "proposed", "S-55, S-58", "daily-overview"),
+    "S-58": ("C", "Karta celu z proporcjami", "karta celu w panelu na ekranie katalogu: proporcje stanowisk (migawka, bez trendu) i wypowiedzi", "done", "S-57", "target-card-stance-shares"),
+    "S-59": ("C", "Przegląd dnia", "ekran startowy: pięć liczb dnia, trzy najczęściej omawiane cele i tabela celów dnia", "done", "S-55, S-58", "daily-overview"),
     "S-60": ("D", "Miara „kanał jako cel”", "operator widzi udział celów równych kanałowi posta per źródło, z sygnałem przy progu", "done", "S-50", "channel-as-target-quality"),
 }
 lanes5 = {  # the streams of roadmap v6.2
@@ -261,7 +261,8 @@ groups = [
         ("roadmap", "Ocena obrazków (multimodalna)"), ("forward", "Lekkie modele ML i embeddingi")]),
     ("Analiza i widok", [
         ("M-6", "Rozpoznawanie spółek, trend, wykres (FR-024/025)"), ("FR-032", "„Ask szczur” — pytanie do LLM"), ("M-6", "Zapisane wpisy"),
-        ("FR-031", "Eksport listy do CSV/JSON"), ("roadmap", "Komunikat błędu daty aktualizacji"), ("roadmap", "Przybliżony koniec przebiegu"),
+        ("FR-031", "Eksport listy do CSV/JSON"), ("FR-008/011b", "Sortowanie po źródle i polach oceny"),
+        ("roadmap", "Komunikat błędu daty aktualizacji"), ("roadmap", "Przybliżony koniec przebiegu"),
         ("decyzja", "Status przebiegów dla zwykłego użytkownika")]),
     ("Konta i dostęp", [
         ("FR-016/017/019", "Panel kont + e-mail z zaproszeniem"), ("FR-020", "Własna nazwa wyświetlana"), ("FR-029", "Wygasanie krótkich sesji"),

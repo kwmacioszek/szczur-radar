@@ -8,6 +8,7 @@ import { reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Freshness } from '../api/freshness'
 import type { AdminNotification } from '../api/notifications'
+import type { DayTarget } from '../api/overview'
 import type {
   AssessmentOutput,
   Claim,
@@ -23,16 +24,18 @@ import type {
   Target,
   TargetKind,
 } from '../api/posts'
-import type { TargetPeriod } from '../api/targets'
+import type { TargetCard, TargetPeriod, TargetRange, TargetStatement } from '../api/targets'
 import AdminPartsNav, { type AdminPart } from '../components/AdminPartsNav.vue'
 import AppBar, { type NavItem } from '../components/AppBar.vue'
 import AppBrand from '../components/AppBrand.vue'
 import AppButton from '../components/AppButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DataTable from '../components/DataTable.vue'
+import DayTargetCard from '../components/DayTargetCard.vue'
 import EmptyState from '../components/EmptyState.vue'
 import ErrorState from '../components/ErrorState.vue'
 import FeedFilter from '../components/FeedFilter.vue'
+import FigureTile, { type FigureTone } from '../components/FigureTile.vue'
 import FilterChips from '../components/FilterChips.vue'
 import FormField from '../components/FormField.vue'
 import { ICON_NAMES } from '../components/iconNames'
@@ -42,16 +45,20 @@ import OptionGroup, { type GroupOption } from '../components/OptionGroup.vue'
 import PagerNav from '../components/PagerNav.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PostInspector from '../components/PostInspector.vue'
-import PostPanelBar, { type PostPosition, type StepDirection } from '../components/PostPanelBar.vue'
+import PostPanelBar from '../components/PostPanelBar.vue'
 import PostRow from '../components/PostRow.vue'
 import ProportionBar from '../components/ProportionBar.vue'
 import ScopeSwitch from '../components/ScopeSwitch.vue'
+import SearchField from '../components/SearchField.vue'
 import SidePanel from '../components/SidePanel.vue'
 import StanceText from '../components/StanceText.vue'
 import StatusBadge, { type BadgeTone } from '../components/StatusBadge.vue'
 import StatusMessage from '../components/StatusMessage.vue'
+import TargetCardContent from '../components/TargetCardContent.vue'
+import TargetPanelBar from '../components/TargetPanelBar.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import { label } from '../labels'
+import type { PanelPosition, StepDirection } from '../panelSteps'
 
 /** The colour roles of :root in src/style.css, in the order of tokens.css (context/foundation/ui-design/). */
 const colourRoles = [
@@ -201,7 +208,8 @@ const bellOpen = reactive<Record<string, boolean>>(
   Object.fromEntries(bells.map((bell) => [bell.id, bell.id.startsWith('open')])),
 )
 
-/** The three items of an admin's navigation; the user has the first two. The page belongs to "Posty". */
+/** The four items of an admin's navigation; the user has the first three. The page belongs to "Posty". */
+const overviewItem: NavItem = { label: 'Przegląd', to: { name: 'overview' }, current: false }
 const postsItem: NavItem = { label: 'Posty', to: { name: 'posts' }, current: true }
 const targetsItem: NavItem = { label: 'Cele', to: { name: 'targets' }, current: false }
 const adminItem: NavItem = { label: 'Panel admina', to: { name: 'admin' }, current: false }
@@ -226,7 +234,7 @@ const bars: {
   {
     id: 'admin',
     title: 'Administrator z dzwonkiem, dwa źródła, zaznaczone Posty',
-    items: [postsItem, targetsItem, adminItem],
+    items: [overviewItem, postsItem, targetsItem, adminItem],
     freshness: barFreshness,
     email: 'admin@szczur-radar.example',
     bell: true,
@@ -234,21 +242,21 @@ const bars: {
   {
     id: 'user',
     title: 'Użytkownik, zaznaczone Posty',
-    items: [postsItem, targetsItem],
+    items: [overviewItem, postsItem, targetsItem],
     freshness: barFreshness,
     email: 'jan.kowalski@szczur-radar.example',
   },
   {
     id: 'none',
     title: 'Bez żadnej aktualizacji',
-    items: [postsItem, targetsItem],
+    items: [overviewItem, postsItem, targetsItem],
     freshness: { sources: [] },
     email: 'jan.kowalski@szczur-radar.example',
   },
   {
     id: 'error',
     title: 'Bez etykiety daty (błąd odczytu)',
-    items: [postsItem, targetsItem],
+    items: [overviewItem, postsItem, targetsItem],
     freshness: null,
     email: 'jan.kowalski@szczur-radar.example',
   },
@@ -293,11 +301,32 @@ function modelAssessment(targets: Target[], flags: Flag[], claims: Claim[] = [])
   }
 }
 
-/** The feed filter as applied from the address, every field set: four filters, the range of days counted once. */
-const activeFilter: PostFilter = { q: 'orlen', kind: 'company', direction: 'bullish', from: '2026-10-11', to: '2026-10-12' }
+/**
+ * The feed filter as applied from the address, every field set: four filters, the range of days counted once, and the
+ * order "od najstarszych", which "Filtry: N" does not count.
+ */
+const activeFilter: PostFilter = {
+  q: 'orlen',
+  kind: 'company',
+  direction: 'bullish',
+  from: '2026-10-11',
+  to: '2026-10-12',
+  order: 'oldest',
+}
 
-/** The feed filter of the list's markers: a target and a range of days, as in the design's prototype. */
-const twoKeyFilter: PostFilter = { q: 'orlen', from: '2026-10-11', to: '2026-10-12' }
+/**
+ * The feed filter of the list's markers: the words of the search, a target and a range of days, as in the design's
+ * prototype, and the order "od najstarszych" (S-54), its marker last; neither the search nor the order is counted, so
+ * the button says "Filtry: 2".
+ */
+const twoKeyFilter: PostFilter = { search: 'zabka', q: 'orlen', from: '2026-10-11', to: '2026-10-12', order: 'oldest' }
+
+/** The large search field's samples: empty, with words, and with more words than the API takes and its error. */
+const searchSamples = reactive({
+  empty: '',
+  text: 'żabka promocje',
+  error: 'orlen pko kghm cdr xtb pzu pge lpp dino alior mbank',
+})
 
 /** The open sample of "Filtry" (a click outside or Escape closes it, as in the app). */
 const filterOpen = ref(true)
@@ -705,7 +734,7 @@ const panelSamples: {
   id: string
   title: string
   post: PostItem
-  position: PostPosition | null
+  position: PanelPosition | null
   stepping?: StepDirection
   stepError?: StepDirection
 }[] = [
@@ -748,6 +777,120 @@ const panelSamples: {
     stepError: 'previous',
   },
 ]
+/** A statement of a target's card: a post naming the target, with its author's stances on it. */
+function statementOf(
+  postId: string,
+  publishedAt: string,
+  title: string | null,
+  stances: TargetStatement['stances'],
+  origin: Pick<TargetStatement, 'source' | 'channel'> = { source: 'wykop', channel: 'gielda' },
+): TargetStatement {
+  return { postId, ...origin, itemType: 'post', publishedAt, title, author: 'inwestor_z_poznania', stances }
+}
+
+/** A target's card of the last 7 days, as the API answers it (/api/targets/card). */
+function targetCard(overrides: Partial<TargetCard>): TargetCard {
+  return {
+    key: 'orlen',
+    name: 'Orlen',
+    kind: 'company',
+    period: '7d',
+    from: '2026-10-13',
+    to: '2026-10-19',
+    scope: 'investment',
+    scopeCounts: { investment: 61, all: 61 },
+    posts: 61,
+    bullish: 33,
+    bearish: 17,
+    other: 11,
+    statements: [],
+    ...overrides,
+  }
+}
+
+/** The card of a target in the frame of its panel, with the bar's variants (TargetPanel puts them in a dialog). */
+const targetPanelSamples: { id: string; title: string; card: TargetCard; position: PanelPosition | null }[] = [
+  {
+    id: 'statements',
+    title: 'Wypowiedzi od najnowszych, jedna ostrożna; pasek: środek katalogu',
+    card: targetCard({
+      statements: [
+        statementOf('k1', '2026-10-19T07:41:00Z', 'Orlen ogłasza buyback za 4 mld zł', [
+          { direction: 'bullish', hedged: false },
+        ]),
+        statementOf('k2', '2026-10-19T06:02:00Z', null, [{ direction: 'bearish', hedged: false }]),
+        statementOf('k3', '2026-10-18T19:30:00Z', 'Polish refiners after the windfall tax debate', [
+          { direction: 'bullish', hedged: true },
+        ], { source: 'reddit', channel: 'ValueInvesting' }),
+      ],
+    }),
+    position: { number: 7, total: 11, hasPrevious: true, hasNext: true },
+  },
+  {
+    id: 'two-stances',
+    title: 'Wypowiedź o dwóch stanowiskach; pasek: pierwszy cel katalogu',
+    card: targetCard({
+      key: 'banki',
+      name: 'banki',
+      kind: 'sector',
+      posts: 2,
+      bullish: 1,
+      bearish: 0,
+      other: 1,
+      scopeCounts: { investment: 2, all: 2 },
+      statements: [
+        statementOf('k4', '2026-10-17T10:15:00Z', 'Banki po decyzji RPP: kto zyska, a kto straci', [
+          { direction: 'bullish', hedged: false },
+          { direction: 'bearish', hedged: true },
+        ]),
+        statementOf('k5', '2026-10-16T08:00:00Z', 'Sektor bankowy i stopy', [{ direction: 'bullish', hedged: false }]),
+      ],
+    }),
+    position: { number: 1, total: 11, hasPrevious: false, hasNext: true },
+  },
+  {
+    id: 'empty',
+    title: 'Cel bez postów w okresie (stary adres): bez rodzaju; pasek: cel spoza strony katalogu, bez licznika',
+    card: targetCard({
+      key: 'pkn orlen',
+      name: 'pkn orlen',
+      kind: null,
+      posts: 0,
+      bullish: 0,
+      bearish: 0,
+      other: 0,
+      scopeCounts: { investment: 0, all: 0 },
+    }),
+    position: null,
+  },
+  {
+    id: 'day',
+    title: 'Cel jednego dnia, nad przeglądem dnia: dzień w pasku, „Pokazano N z M z tego dnia”; pasek: środek tabeli dnia',
+    card: targetCard({
+      period: null,
+      from: '2026-10-12',
+      to: '2026-10-12',
+      posts: 12,
+      bullish: 7,
+      bearish: 3,
+      other: 2,
+      scopeCounts: { investment: 12, all: 12 },
+      statements: [
+        statementOf('k6', '2026-10-12T07:41:00Z', 'Orlen ogłasza buyback za 4 mld zł', [
+          { direction: 'bullish', hedged: false },
+        ]),
+        statementOf('k7', '2026-10-12T06:02:00Z', null, [{ direction: 'bearish', hedged: true }]),
+      ],
+    }),
+    position: { number: 2, total: 9, hasPrevious: true, hasNext: true },
+  },
+]
+
+/** The days a card's bar says: its period, or its one day. */
+function cardRange(card: TargetCard): TargetRange {
+  return card.period ? { period: card.period } : { day: card.from }
+}
+
 /** The admin panel's parts: the first is current and has the count of failed posts, the second none (0 hides it). */
 function adminParts(current: string, failed: number): AdminPart[] {
   return [
@@ -896,13 +1039,106 @@ const period = ref<TargetPeriod>('7d')
  * The share of the stances on a target in the variants of the design's sheet: either side ahead, only other stances,
  * a single post, and a target without stances (an empty bar and „Brak stanowisk”).
  */
-const proportionSamples: { title: string; target: string; bullish: number; bearish: number; other: number }[] = [
+const proportionSamples: {
+  title: string
+  target: string
+  bullish: number
+  bearish: number
+  other: number
+  size?: 'lg'
+}[] = [
   { title: 'Przewaga wzrostowych: 33, 17, 11', target: 'Orlen', bullish: 33, bearish: 17, other: 11 },
   { title: 'Przewaga spadkowych: 12, 19, 7', target: 'CDR', bullish: 12, bearish: 19, other: 7 },
   { title: 'Same pozostałe: 0, 0, 4', target: 'PKN', bullish: 0, bearish: 0, other: 4 },
   { title: 'Jeden post: 0, 1, 0', target: 'Tauron', bullish: 0, bearish: 1, other: 0 },
   { title: 'Bez stanowisk: 0, 0, 0', target: 'stopy procentowe', bullish: 0, bearish: 0, other: 0 },
+  { title: 'Duży, karta celu, z liczbami: 33, 17, 11', target: 'Orlen', bullish: 33, bearish: 17, other: 11, size: 'lg' },
+  { title: 'Duży, jedna strona: 0, 7, 0', target: 'XTB', bullish: 0, bearish: 7, other: 0, size: 'lg' },
+  { title: 'Duży, bez stanowisk: 0, 0, 0', target: 'pkn orlen', bullish: 0, bearish: 0, other: 0, size: 'lg' },
 ]
+
+/** One number of a day, as the day's overview gives FigureTile its props. */
+interface FigureSample {
+  label: string
+  value?: number | string | null
+  sub?: string
+  tone?: FigureTone
+  loading?: boolean
+}
+
+/** The five numbers of the day's overview: a day with data, and a day loading or without stances. */
+const figureSamples: { title: string; figures: FigureSample[] }[] = [
+  {
+    title: 'Dzień z danymi',
+    figures: [
+      { label: 'Posty', value: 128, sub: 'Wykop 96, Reddit 32' },
+      { label: 'Cele ze stanowiskiem', value: 41, sub: '164 stanowiska autorów' },
+      { label: 'Wzrostowe', value: '45%', sub: '74 stanowiska', tone: 'bullish' },
+      { label: 'Spadkowe', value: '23%', sub: '38 stanowisk', tone: 'bearish' },
+      { label: 'Pozostałe', value: '32%', sub: '52 stanowiska', tone: 'other' },
+    ],
+  },
+  {
+    title: 'Ładowanie i dzień bez stanowisk',
+    figures: [
+      { label: 'Posty', loading: true },
+      { label: 'Cele ze stanowiskiem', loading: true },
+      { label: 'Wzrostowe', value: null, sub: 'brak stanowisk', tone: 'bullish' },
+      { label: 'Spadkowe', value: null, sub: 'brak stanowisk', tone: 'bearish' },
+      { label: 'Pozostałe', value: null, sub: 'brak stanowisk', tone: 'other' },
+    ],
+  },
+]
+
+/** The most discussed targets of a day: one with its newest posts, and one whose one post takes no stance. */
+const dayTargetSamples: DayTarget[] = [
+  {
+    key: 'orlen',
+    name: 'Orlen',
+    kind: 'company',
+    posts: 20,
+    bullish: 12,
+    bearish: 3,
+    other: 5,
+    statements: [
+      statementOf('d1', '2026-10-12T07:41:00Z', 'Orlen ogłasza buyback za 4 mld zł', [
+        { direction: 'bullish', hedged: false },
+      ]),
+      statementOf('d2', '2026-10-12T06:02:00Z', 'Buyback zamiast dywidendy to dla mnie sygnał, że zarząd nie ma pomysłu', [
+        { direction: 'bearish', hedged: true },
+      ]),
+      statementOf(
+        'd3',
+        '2026-10-12T05:44:00Z',
+        'Polish refiners after the windfall tax debate',
+        [
+          { direction: 'mixed', hedged: false },
+          { direction: 'bullish', hedged: true },
+        ],
+        { source: 'reddit', channel: 'ValueInvesting' },
+      ),
+    ],
+  },
+  {
+    key: 'stopy procentowe',
+    name: 'stopy procentowe',
+    kind: 'macro_topic',
+    posts: 1,
+    bullish: 0,
+    bearish: 0,
+    other: 1,
+    statements: [statementOf('d4', '2026-10-12T05:30:00Z', null, [{ direction: 'not_expressed', hedged: false }])],
+  },
+]
+
+/** A day's post leads to the list of the target's posts of that day, the post over it. */
+function dayPostTo(key: string) {
+  return (statement: TargetStatement) => ({
+    name: 'post',
+    params: { id: statement.postId },
+    query: { q: key, from: '2026-10-12', to: '2026-10-12' },
+  })
+}
 </script>
 
 <template>
@@ -1056,9 +1292,27 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
         <label class="check"><input type="checkbox" /> Tylko ostrożne</label>
         <label class="check"><input type="checkbox" disabled /> Wyłączone</label>
       </div>
-      <div class="input-wrap input-lg">
-        <AppIcon name="i-search" />
-        <input type="search" aria-label="Szukaj w postach" placeholder="Szukaj w tytule i treści" />
+      <!-- The large search over the list of posts (SearchField): each sample has its own name. -->
+      <div class="stack">
+        <SearchField
+          v-model="searchSamples.empty"
+          label="Szukaj w postach (puste)"
+          placeholder="Szukaj w tytule i treści"
+          :maxlength="100"
+        />
+        <SearchField
+          v-model="searchSamples.text"
+          label="Szukaj w postach (z tekstem)"
+          placeholder="Szukaj w tytule i treści"
+          :maxlength="100"
+        />
+        <SearchField
+          v-model="searchSamples.error"
+          label="Szukaj w postach (błąd)"
+          placeholder="Szukaj w tytule i treści"
+          :maxlength="100"
+          error="Wpisz najwyżej 10 słów."
+        />
       </div>
     </section>
 
@@ -1097,6 +1351,10 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
         <li class="variant">
           <p class="sample-title">Ostatnia strona</p>
           <PagerNav :page="6" :pages="7" />
+        </li>
+        <li class="variant">
+          <p class="sample-title">Lista od najstarszych, w środku: „Starsze” wstecz, „Nowsze” dalej</p>
+          <PagerNav :page="1" :pages="7" labels="time-ascending" />
         </li>
         <li class="variant">
           <p class="sample-title">Poprzednie i następne (lista w ustalonej kolejności), pierwsza strona</p>
@@ -1255,18 +1513,25 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
 
     <section aria-labelledby="filter-title">
       <h2 id="filter-title">Filtry</h2>
+      <!-- At 375 px the section is taller than the window: the sample whose "Filtry" a hover state takes stands second,
+           so the region's screenshot does not move it from under the pointer (visual/kitchen-sink.spec.ts). -->
       <ul class="samples">
+        <li class="variant">
+          <p class="sample-title">
+            Zamknięte, słowa w polu, dwa filtry i kolejność od najstarszych: liczba w przycisku bez wyszukiwania i
+            kolejności, znaczniki nad listą
+          </p>
+          <FeedFilter :filter="twoKeyFilter" />
+          <FilterChips class="sample-chips" :filter="twoKeyFilter" />
+        </li>
         <li class="variant">
           <p class="sample-title">Zamknięte, bez filtrów</p>
           <FeedFilter :filter="{}" />
         </li>
-        <li class="variant">
-          <p class="sample-title">Zamknięte, dwa filtry: liczba w przycisku i znaczniki nad listą</p>
-          <FeedFilter :filter="twoKeyFilter" />
-          <FilterChips class="sample-chips" :filter="twoKeyFilter" />
-        </li>
         <li class="variant filter-sample" :class="{ open: filterOpen }">
-          <p class="sample-title">Otwarte, cztery filtry z zakresem dni</p>
+          <p class="sample-title">
+            Otwarte, cztery filtry z zakresem dni i kolejność od najstarszych, której „Filtry: N” nie liczy
+          </p>
           <FeedFilter v-model:open="filterOpen" :filter="activeFilter" />
         </li>
       </ul>
@@ -1288,7 +1553,10 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
 
     <section aria-labelledby="side-panel-title">
       <h2 id="side-panel-title">Panel boczny</h2>
-      <p>Ocena posta w ramce panelu, w miejscu strony: na ekranie posta panel jest dialogiem nad listą.</p>
+      <p>
+        Ocena posta i karta celu w ramce panelu, w miejscu strony: na ekranie posta panel jest dialogiem nad listą, a na
+        ekranie celu nad katalogiem.
+      </p>
       <ul class="samples">
         <li v-for="sample in panelSamples" :key="sample.id" class="variant">
           <p class="sample-title">{{ sample.title }}</p>
@@ -1302,6 +1570,15 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
               />
             </template>
             <PostInspector :post="sample.post" :heading-id="`panel-${sample.id}`" />
+          </SidePanel>
+        </li>
+        <li v-for="sample in targetPanelSamples" :key="`target-${sample.id}`" class="variant">
+          <p class="sample-title">Karta celu: {{ sample.title }}</p>
+          <SidePanel inline :labelledby="`panel-target-${sample.id}`">
+            <template #bar>
+              <TargetPanelBar :kind="sample.card.kind" :range="cardRange(sample.card)" :position="sample.position" />
+            </template>
+            <TargetCardContent :name="sample.card.name" :card="sample.card" :heading-id="`panel-target-${sample.id}`" />
           </SidePanel>
         </li>
       </ul>
@@ -1473,11 +1750,50 @@ const proportionSamples: { title: string; target: string; bullish: number; beari
       <h2 id="proportion-title">Pasek proporcji</h2>
       <p>Udział stanowisk wzrostowych, spadkowych i pozostałych wobec celu. Pozostałe to stanowiska neutralne, mieszane, niejasne i brak stanowiska; liczby z tytułu wariantu stoją obok jako tekst.</p>
       <ul class="samples">
-        <li v-for="sample in proportionSamples" :key="sample.target" class="variant">
+        <li v-for="sample in proportionSamples" :key="sample.title" class="variant">
           <p class="sample-title">{{ sample.title }}</p>
-          <ProportionBar :bullish="sample.bullish" :bearish="sample.bearish" :other="sample.other" :target="sample.target" />
+          <ProportionBar
+            :bullish="sample.bullish"
+            :bearish="sample.bearish"
+            :other="sample.other"
+            :target="sample.target"
+            :size="sample.size"
+          />
         </li>
       </ul>
+    </section>
+
+    <section aria-labelledby="figure-title">
+      <h2 id="figure-title">Klocek liczby</h2>
+      <p>
+        Jedna liczba dnia z podpisem i wyjaśnieniem, element listy opisowej; udziały mają kolor stanowiska. Bez stanowisk
+        kreska i „brak stanowisk”.
+      </p>
+      <ul class="samples">
+        <li v-for="sample in figureSamples" :key="sample.title" class="variant">
+          <p class="sample-title">{{ sample.title }}</p>
+          <dl class="figures">
+            <FigureTile v-for="figure in sample.figures" :key="figure.label" v-bind="figure" />
+          </dl>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="day-target-title">
+      <h2 id="day-target-title">Karta celu dnia</h2>
+      <p>
+        Najczęściej omawiany cel dnia: nazwa prowadzi do karty celu, pod paskiem proporcji najnowsze posty ze stanowiskami
+        autora; cały wpis prowadzi do posta.
+      </p>
+      <div class="day-targets">
+        <DayTargetCard
+          v-for="target in dayTargetSamples"
+          :key="target.key"
+          :target="target"
+          :to="{ name: 'target', params: { name: target.key } }"
+          :post-to="dayPostTo(target.key)"
+        />
+      </div>
     </section>
   </main>
 </template>
@@ -1564,10 +1880,11 @@ h3 {
   margin-top: var(--space-3);
 }
 
-/* An open filter keeps room below its button for the panel, which overlays the page (one column at 375 px: its five
-   fields, "Od" and "Do" included, end about 39rem below the sample's top). */
+/* An open filter keeps room below its buttons for the panel, which overlays the page (one column at 375 px: the
+   two-line description, the search field's row and the buttons' row, then its six fields, "Od", "Do" and "Kolejność"
+   included, end about 49rem below the sample's top). */
 .filter-sample.open {
-  min-height: 43rem;
+  min-height: 53rem;
 }
 
 /* A bar like the application's: positioned, so the panel opens below it, aligned to its right edge. */
@@ -1659,20 +1976,6 @@ h3 {
   padding-left: var(--space-7);
 }
 
-/* The large search above a list of posts. */
-.input-lg .app-icon {
-  --icon-size: 1.1875rem;
-
-  left: var(--space-4);
-}
-
-.input-lg input {
-  height: var(--control-height-lg);
-  padding-left: var(--space-8);
-  border-radius: var(--radius-lg);
-  font-size: var(--font-size-lg);
-}
-
 .check {
   display: inline-flex;
   align-items: center;
@@ -1732,5 +2035,35 @@ h3 {
   align-items: center;
   gap: var(--space-2);
   color: var(--text-h);
+}
+
+/* The numbers of a day side by side, as the day's overview lays them out: five in a row, below 900 px two, the first
+   alone in its row. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* The cards of a day's targets: three side by side, below 900 px one under another. */
+.day-targets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 899px) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .figures > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .day-targets {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

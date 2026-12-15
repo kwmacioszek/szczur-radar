@@ -1,8 +1,8 @@
 // The catalogue of targets (S-57, ui-design.md "Kontrakt dla testów E2E", row `targets`, with the plan's decisions:
-// "Wczoraj" instead of "Dziś", the orders "liczba postów" and "nazwa", and a target's name leading to the list of its
-// posts until its card comes with S-58): the heading "Cele", the groups "Zakres postów" and "Okres", the field "Szukaj
-// celu", the button "Kolejność: …", the table with a link per target and the pager; each key of the catalogue in the
-// address.
+// "Wczoraj" instead of "Dziś" and the orders "liczba postów" and "nazwa"): the heading "Cele", the groups "Zakres postów"
+// and "Okres", the field "Szukaj celu", the button "Kolejność: …", the table with a link per target and the pager; each
+// key of the catalogue in the address. A target's name opens its card over the catalogue with the catalogue's keys
+// (S-58); the card itself, and its way to the list of the target's posts, are e2e/target.spec.ts's.
 import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
@@ -137,34 +137,37 @@ test('strona katalogu za końcem prowadzi do ostatniej strony', async ({ page })
   await expect(main.getByRole('navigation', { name: 'Strony', exact: true })).toHaveCount(0)
 })
 
-test('klik nazwy celu prowadzi do jego postów ze znacznikiem „Cel”', async ({ page }) => {
-  await page.goto('/targets?period=30d')
+test('klik nazwy celu otwiera jego kartę z kluczami katalogu w adresie', async ({ page }) => {
+  await page.goto('/targets?period=30d&order=name')
   const main = page.getByRole('main')
 
   await targetLinks(main).filter({ hasText: 'Orlen' }).click()
 
-  await expect(page).toHaveURL('/posts?q=orlen')
-  await expect(main.getByRole('heading', { level: 1, name: 'Posty' })).toBeVisible()
-  await expect(
-    main.getByRole('list', { name: 'Włączone filtry', exact: true })
-      .getByRole('button', { name: 'Usuń filtr: Cel: orlen', exact: true }),
-  ).toBeVisible()
-  // The catalogue's count of posts is the list's.
-  await expect(scopeOption(main, `Inwestycyjne ${ORLEN_POSTS}`)).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Posty', exact: true })).toHaveAttribute(
+  await expect(page).toHaveURL('/targets/orlen?period=30d&order=name')
+  const dialog = page.getByRole('dialog', { name: 'Orlen', exact: true })
+  await expect(dialog).toBeVisible()
+  // The card counts the posts the catalogue's row counts, its place in the catalogue's order by name.
+  await expect(dialog.getByRole('group', { name: 'Zakres postów o celu', exact: true })
+    .getByRole('button', { name: `Inwestycyjne ${ORLEN_POSTS}`, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.getByText(`Cel ${BY_NAME.indexOf('Orlen') + 1} z ${TARGETS_30D}`, { exact: true })).toBeVisible()
+  // The catalogue stays under it, the screen is the same: "Cele" stays the current item.
+  await expect(main.getByRole('heading', { level: 1, name: 'Cele' })).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Cele', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   )
 })
 
-test('klik nazwy celu w zakresie „Wszystkie” zostawia zakres', async ({ page }) => {
+test('klik nazwy celu w zakresie „Wszystkie” otwiera kartę w tym zakresie', async ({ page }) => {
   await page.goto('/targets?period=30d&scope=all')
   const main = page.getByRole('main')
 
   await targetLinks(main).filter({ hasText: 'Orlen' }).click()
 
-  await expect(page).toHaveURL('/posts?q=orlen&scope=all')
-  await expect(scopeOption(main, `Wszystkie ${ORLEN_POSTS}`)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page).toHaveURL('/targets/orlen?period=30d&scope=all')
+  const dialog = page.getByRole('dialog', { name: 'Orlen', exact: true })
+  await expect(dialog.getByRole('group', { name: 'Zakres postów o celu', exact: true })
+    .getByRole('button', { name: `Wszystkie ${ORLEN_POSTS}`, exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('„Wszystkie” zostawia tabelę i liczby obu zakresów, z zakresem w adresie', async ({ page }) => {

@@ -2,8 +2,14 @@ package pl.szczurradar.api.posts;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import jakarta.persistence.QueryHint;
@@ -18,12 +24,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 
 import pl.szczurradar.api.agents.assessor.contract.Direction;
+import pl.szczurradar.api.agents.assessor.contract.ItemType;
 import pl.szczurradar.api.agents.assessor.contract.TargetKind;
 import pl.szczurradar.api.sources.Source;
 
 /**
  * Posts. Lists are newest first, by {@code published_at} and then {@code id} (a stable order for
- * equal times); index {@code ix_posts_stage_published}.
+ * equal times); index {@code ix_posts_stage_published}. The feed may also be oldest first ({@link PostOrder}), the
+ * same index read backwards.
  */
 public interface PostRepository extends JpaRepository<Post, UUID> {
 
@@ -112,10 +120,11 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			Pageable page);
 
 	/**
-	 * A page of the feed (FR-006, FR-007, FR-011a, FR-035), newest first, with the counts of both scopes after the
-	 * filter. It reads the facts of the posts' assessments ({@link PostFacts}), never the assessments: a post is in
-	 * the feed only if it is assessed and has its facts ({@code posts.investment} set; a post without them is in no
-	 * scope), and they are the facts of its latest {@code ok} assessment, the one the feed shows
+	 * A page of the feed (FR-006, FR-007, FR-008, FR-011a, FR-035) in {@code order} ({@link PostOrder}: newest or
+	 * oldest first, equal times by id in the same direction), with the counts of both scopes after the filter, which
+	 * the order never changes. It reads the facts of the posts' assessments ({@link PostFacts}), never the
+	 * assessments: a post is in the feed only if it is assessed and has its facts ({@code posts.investment} set; a post
+	 * without them is in no scope), and they are the facts of its latest {@code ok} assessment, the one the feed shows
 	 * ({@link AssessmentRepository#findLatestOk}).
 	 * <ul>
 	 * <li>{@code scope} — {@link PostScope#INVESTMENT} keeps only the investment posts ({@code posts.investment},
@@ -126,34 +135,53 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	 * so the scope changes nothing then: both counts are the posts that match;</li>
 	 * <li>the filter's publication bounds, each only when given — {@code published_at} from
 	 * {@link PostFilter#publishedFrom()} (inclusive) and before {@link PostFilter#publishedBefore()}
-	 * (exclusive), whatever the targets.</li>
+	 * (exclusive), whatever the targets;</li>
+	 * <li>the filter's search, only when given ({@link PostFilter#search()}, FR-036) — every word of it
+	 * ({@link PostFilter#searchWords()}) is a part of the post's title or body, ignoring case and Polish letters
+	 * ({@code posts.search_text}, folded by {@code search_fold}); with a target condition the scope changes nothing
+	 * either, without one both counts may differ.</li>
 	 * </ul>
-	 * Two queries, from two texts chosen here — without a target condition the index of {@code posts}
-	 * ({@link #FEED_PAGE}, {@link #FEED_COUNTS}), with one the table of targets alone ({@link #TARGET_FEED_PAGE},
-	 * {@link #TARGET_FEED_COUNT}) —, never one text with a switch, whose generic plan would probe the targets of
-	 * every post.
+	 * Without a search, two queries, from two texts chosen here — without a target condition the index of
+	 * {@code posts} ({@link #FEED_PAGE}, {@link #FEED_COUNTS}), with one the table of targets alone
+	 * ({@link #TARGET_FEED_PAGE}, {@link #TARGET_FEED_COUNT}) —, never one text with a switch, whose generic plan would
+	 * probe the targets of every post. With a search, one query reads the texts once for the page's ids and both
+	 * counts ({@link #findSearchedPage}). Each page has a text of each order ({@link #FEED_PAGE} and
+	 * {@link #FEED_PAGE_OLDEST}, and so on), chosen here too: an order in a switch ({@code CASE} in {@code ORDER BY})
+	 * would sort what the index gives in order.
 	 */
-	default FeedPage findAssessedPage(PostFilter filter, PostScope scope, int page, int size) {
+	default FeedPage findAssessedPage(PostFilter filter, PostScope scope, PostOrder order, int page, int size) {
+		if (filter.search() != null) {
+			return findSearchedPage(filter, scope, order, page, size);
+		}
 		if (!filter.hasTargetCondition()) {
 			String stage = PostStage.ASSESSED.value();
-			List<Post> found = findFeedPage(stage, filter.publishedFrom(), filter.publishedBefore(),
-					scope == PostScope.INVESTMENT, size, page * size);
+			boolean investmentOnly = scope == PostScope.INVESTMENT;
+			List<Post> found = switch (order) {
+				case NEWEST -> findFeedPage(stage, filter.publishedFrom(), filter.publishedBefore(), investmentOnly, size,
+						page * size);
+				case OLDEST -> findFeedPageOldest(stage, filter.publishedFrom(), filter.publishedBefore(), investmentOnly,
+						size, page * size);
+			};
 			Object[] counts = countFeed(stage, filter.publishedFrom(), filter.publishedBefore()).getFirst();
 			return new FeedPage(found,
 					new ScopeCounts(((Number) counts[0]).longValue(), ((Number) counts[1]).longValue()));
 		}
 		String kind = filter.kind() == null ? null : filter.kind().value();
 		String direction = filter.direction() == null ? null : filter.direction().value();
-		List<Post> found = findTargetFeedPage(filter.quotePattern(), kind, direction, filter.publishedFrom(),
-				filter.publishedBefore(), size, page * size);
+		List<Post> found = switch (order) {
+			case NEWEST -> findTargetFeedPage(filter.quotePattern(), kind, direction, filter.publishedFrom(),
+					filter.publishedBefore(), size, page * size);
+			case OLDEST -> findTargetFeedPageOldest(filter.quotePattern(), kind, direction, filter.publishedFrom(),
+					filter.publishedBefore(), size, page * size);
+		};
 		long matching = countTargetFeed(filter.quotePattern(), kind, direction, filter.publishedFrom(),
 				filter.publishedBefore());
 		return new FeedPage(found, new ScopeCounts(matching, matching));
 	}
 
 	/**
-	 * The posts of the feed and of a period of the catalogue of targets: those in {@code :stage} with the facts of
-	 * their assessment ({@code posts.investment} set, {@link PostFacts}), by the index
+	 * The posts of the feed, of a period of the catalogue of targets and of the day's overview: those in
+	 * {@code :stage} with the facts of their assessment ({@code posts.investment} set, {@link PostFacts}), by the index
 	 * {@code ix_posts_stage_published}, which carries {@code investment}, so the counts read the index alone. Each
 	 * query adds its own conditions.
 	 */
@@ -175,26 +203,46 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			+ " AND (CAST(:publishedBefore AS timestamptz) IS NULL"
 			+ " OR p.published_at < CAST(:publishedBefore AS timestamptz))";
 
+	/** The rows of a page: {@code :size} rows from {@code :offset}, after the page's order. */
+	String PAGE_LIMIT = " LIMIT :size OFFSET :offset";
+
 	/**
-	 * The ids of a page of the feed without a target condition, newest first, ties by id: the posts of
-	 * {@link #WITH_FACTS} in {@link #FEED_PUBLISHED}, only the investment ones while {@code :investmentOnly};
+	 * The rows of the feed without a target condition, in no order: the posts of {@link #WITH_FACTS} in
+	 * {@link #FEED_PUBLISHED}, only the investment ones while {@code :investmentOnly}, as {@code (id, published_at)}.
+	 */
+	String FEED_ROWS = "SELECT p.id, p.published_at" + WITH_FACTS + FEED_PUBLISHED
+			+ " AND (p.investment OR NOT CAST(:investmentOnly AS boolean))";
+
+	/**
+	 * The ids of a page of the feed without a target condition, newest first, ties by id: {@link #FEED_ROWS},
 	 * {@code :size} rows from {@code :offset}, read from the index alone.
 	 */
-	String FEED_IDS = "SELECT p.id, p.published_at" + WITH_FACTS + FEED_PUBLISHED
-			+ " AND (p.investment OR NOT CAST(:investmentOnly AS boolean))"
-			+ " ORDER BY p.published_at DESC, p.id DESC LIMIT :size OFFSET :offset";
+	String FEED_IDS = FEED_ROWS + " ORDER BY p.published_at DESC, p.id DESC" + PAGE_LIMIT;
+
+	/** {@link #FEED_IDS} oldest first, ties by id: the same index read backwards. */
+	String FEED_IDS_OLDEST = FEED_ROWS + " ORDER BY p.published_at ASC, p.id ASC" + PAGE_LIMIT;
 
 	/**
 	 * The posts of a page whose ids, with their {@code published_at}, a subquery between this and {@link #PAGE_END}
-	 * chose ({@code page}): the rows of {@code posts} are read only for them, newest first, ties by id.
+	 * (newest first) or {@link #PAGE_END_OLDEST} (oldest first) chose ({@code page}): the rows of {@code posts} are read
+	 * only for them, in the subquery's order, ties by id.
 	 */
 	String PAGE_START = "SELECT p.* FROM (";
 
-	/** The end of {@link #PAGE_START}. */
-	String PAGE_END = ") page JOIN posts p ON p.id = page.id ORDER BY page.published_at DESC, page.id DESC";
+	/** The rows of {@code posts} of the page of {@link #PAGE_START}, in no order. */
+	String PAGE_JOIN = ") page JOIN posts p ON p.id = page.id";
+
+	/** The end of {@link #PAGE_START}, newest first. */
+	String PAGE_END = PAGE_JOIN + " ORDER BY page.published_at DESC, page.id DESC";
+
+	/** The end of {@link #PAGE_START}, oldest first. */
+	String PAGE_END_OLDEST = PAGE_JOIN + " ORDER BY page.published_at ASC, page.id ASC";
 
 	/** A page of the feed without a target condition: the posts of {@link #FEED_IDS}. */
 	String FEED_PAGE = PAGE_START + FEED_IDS + PAGE_END;
+
+	/** {@link #FEED_PAGE} oldest first: the posts of {@link #FEED_IDS_OLDEST}. */
+	String FEED_PAGE_OLDEST = PAGE_START + FEED_IDS_OLDEST + PAGE_END_OLDEST;
 
 	/** The counts of the feed without a target condition, of both scopes in one pass over the index. */
 	String FEED_COUNTS = SCOPE_COUNTS + WITH_FACTS + FEED_PUBLISHED;
@@ -202,6 +250,11 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/** {@link #FEED_PAGE}, with the values {@link #findAssessedPage} binds. */
 	@Query(value = FEED_PAGE, nativeQuery = true)
 	List<Post> findFeedPage(String stage, @Nullable Instant publishedFrom, @Nullable Instant publishedBefore,
+			boolean investmentOnly, int size, int offset);
+
+	/** {@link #FEED_PAGE_OLDEST}, with the values {@link #findAssessedPage} binds. */
+	@Query(value = FEED_PAGE_OLDEST, nativeQuery = true)
+	List<Post> findFeedPageOldest(String stage, @Nullable Instant publishedFrom, @Nullable Instant publishedBefore,
 			boolean investmentOnly, int size, int offset);
 
 	/** {@link #FEED_COUNTS}: one row of {@code (investment, all)}. */
@@ -226,15 +279,26 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			+ " OR t.published_at < CAST(:publishedBefore AS timestamptz))";
 
 	/**
-	 * The ids of a page of the feed with a target condition: the posts of {@link #MATCHING_TARGETS}, each once however
-	 * many of its targets match, newest first, ties by id; {@code :size} rows from {@code :offset}.
+	 * The rows of the feed with a target condition, in no order: the posts of {@link #MATCHING_TARGETS}, each once
+	 * however many of its targets match, as {@code (id, published_at)}.
 	 */
-	String TARGET_FEED_IDS = "SELECT t.post_id AS id, t.published_at" + MATCHING_TARGETS
-			+ " GROUP BY t.post_id, t.published_at ORDER BY t.published_at DESC, t.post_id DESC"
-			+ " LIMIT :size OFFSET :offset";
+	String TARGET_FEED_ROWS = "SELECT t.post_id AS id, t.published_at" + MATCHING_TARGETS
+			+ " GROUP BY t.post_id, t.published_at";
+
+	/**
+	 * The ids of a page of the feed with a target condition: {@link #TARGET_FEED_ROWS} newest first, ties by id;
+	 * {@code :size} rows from {@code :offset}.
+	 */
+	String TARGET_FEED_IDS = TARGET_FEED_ROWS + " ORDER BY t.published_at DESC, t.post_id DESC" + PAGE_LIMIT;
+
+	/** {@link #TARGET_FEED_IDS} oldest first, ties by id. */
+	String TARGET_FEED_IDS_OLDEST = TARGET_FEED_ROWS + " ORDER BY t.published_at ASC, t.post_id ASC" + PAGE_LIMIT;
 
 	/** A page of the feed with a target condition: the posts of {@link #TARGET_FEED_IDS}. */
 	String TARGET_FEED_PAGE = PAGE_START + TARGET_FEED_IDS + PAGE_END;
+
+	/** {@link #TARGET_FEED_PAGE} oldest first: the posts of {@link #TARGET_FEED_IDS_OLDEST}. */
+	String TARGET_FEED_PAGE_OLDEST = PAGE_START + TARGET_FEED_IDS_OLDEST + PAGE_END_OLDEST;
 
 	/** The posts of {@link #MATCHING_TARGETS}, each once: the count of both scopes. */
 	String TARGET_FEED_COUNT = "SELECT count(DISTINCT t.post_id)" + MATCHING_TARGETS;
@@ -244,15 +308,224 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	List<Post> findTargetFeedPage(@Nullable String pattern, @Nullable String kind, @Nullable String direction,
 			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, int size, int offset);
 
+	/** {@link #TARGET_FEED_PAGE_OLDEST}, with the values {@link #findAssessedPage} binds. */
+	@Query(value = TARGET_FEED_PAGE_OLDEST, nativeQuery = true)
+	List<Post> findTargetFeedPageOldest(@Nullable String pattern, @Nullable String kind, @Nullable String direction,
+			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, int size, int offset);
+
 	/** {@link #TARGET_FEED_COUNT}. */
 	@Query(value = TARGET_FEED_COUNT, nativeQuery = true)
 	long countTargetFeed(@Nullable String pattern, @Nullable String kind, @Nullable String direction,
 			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore);
 
 	/**
+	 * A page of the feed with a search ({@link PostFilter#search()}) and the counts of both scopes, from one of three
+	 * texts chosen here, never one text with a switch:
+	 * <ul>
+	 * <li>with a target condition, {@link #SEARCH_TARGET_FEED}: the matching targets of posts whose text has every
+	 * word; both counts are the posts that match, as without a search;</li>
+	 * <li>without one, if a word has a run of three letters or digits ({@link PostFilter#indexWord()}),
+	 * {@link #SEARCH_FEED_INDEXED}: the trigram index finds the posts with that word, then every word is checked;</li>
+	 * <li>otherwise {@link #SEARCH_FEED_SCANNED}: every word is checked on the posts of the filter.</li>
+	 * </ul>
+	 * Each has a text of each {@link PostOrder} ({@link #SEARCH_FEED_INDEXED_OLDEST} and so on). Each reads the texts
+	 * once, for the page's ids and both counts; then the page's posts are read by key and put in the order of those ids
+	 * ({@code order}, ties by id).
+	 *
+	 * @throws IllegalArgumentException for more than {@link PostFilter#MAX_SEARCH_WORDS} words, which have no slot
+	 */
+	default FeedPage findSearchedPage(PostFilter filter, PostScope scope, PostOrder order, int page, int size) {
+		List<String> words = filter.searchWords();
+		if (words.size() > PostFilter.MAX_SEARCH_WORDS) {
+			throw new IllegalArgumentException(
+					"a search has at most " + PostFilter.MAX_SEARCH_WORDS + " words, not " + words.size());
+		}
+		String[] w = new String[PostFilter.MAX_SEARCH_WORDS];
+		for (int i = 0; i < w.length; i++) {
+			w[i] = i < words.size() ? words.get(i) : "";
+		}
+		boolean investmentOnly = scope == PostScope.INVESTMENT;
+		int offset = page * size;
+		String searchPattern = filter.searchPattern();
+		List<Object[]> rows;
+		if (filter.hasTargetCondition()) {
+			String kind = filter.kind() == null ? null : filter.kind().value();
+			String direction = filter.direction() == null ? null : filter.direction().value();
+			rows = switch (order) {
+				case NEWEST -> findSearchTargetFeed(filter.quotePattern(), kind, direction, filter.publishedFrom(),
+						filter.publishedBefore(), w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9],
+						investmentOnly, size, offset);
+				case OLDEST -> findSearchTargetFeedOldest(filter.quotePattern(), kind, direction, filter.publishedFrom(),
+						filter.publishedBefore(), w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9],
+						investmentOnly, size, offset);
+			};
+		}
+		else if (searchPattern != null) {
+			String stage = PostStage.ASSESSED.value();
+			rows = switch (order) {
+				case NEWEST -> findSearchFeedIndexed(stage, searchPattern, filter.publishedFrom(),
+						filter.publishedBefore(), w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9],
+						investmentOnly, size, offset);
+				case OLDEST -> findSearchFeedIndexedOldest(stage, searchPattern, filter.publishedFrom(),
+						filter.publishedBefore(), w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9],
+						investmentOnly, size, offset);
+			};
+		}
+		else {
+			String stage = PostStage.ASSESSED.value();
+			rows = switch (order) {
+				case NEWEST -> findSearchFeedScanned(stage, filter.publishedFrom(), filter.publishedBefore(), w[0], w[1],
+						w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], investmentOnly, size, offset);
+				case OLDEST -> findSearchFeedScannedOldest(stage, filter.publishedFrom(), filter.publishedBefore(), w[0],
+						w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], investmentOnly, size, offset);
+			};
+		}
+		Object[] counts = rows.getFirst();
+		List<UUID> ids = rows.stream().map(row -> (UUID) row[2]).filter(Objects::nonNull).toList();
+		Map<UUID, Post> found = findAllById(ids).stream().collect(Collectors.toMap(Post::getId, Function.identity()));
+		return new FeedPage(ids.stream().map(found::get).toList(),
+				new ScopeCounts(((Number) counts[0]).longValue(), ((Number) counts[1]).longValue()));
+	}
+
+	/**
+	 * The words of a search on {@code posts p}, each a part of its {@code search_text}: ten fixed slots {@code :w1} …
+	 * {@code :w10}, the words in the order typed and an unused slot {@code ''}, which the comparison of the parameter
+	 * decides without reading the text. Each word is folded once per query (the scalar subquery) by the function of the
+	 * column, {@code search_fold}; {@code strpos} has no wildcards, so a word is not escaped.
+	 */
+	String SEARCH_WORDS = "(CAST(:w1 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w1 AS text)))) > 0)"
+			+ " AND (CAST(:w2 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w2 AS text)))) > 0)"
+			+ " AND (CAST(:w3 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w3 AS text)))) > 0)"
+			+ " AND (CAST(:w4 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w4 AS text)))) > 0)"
+			+ " AND (CAST(:w5 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w5 AS text)))) > 0)"
+			+ " AND (CAST(:w6 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w6 AS text)))) > 0)"
+			+ " AND (CAST(:w7 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w7 AS text)))) > 0)"
+			+ " AND (CAST(:w8 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w8 AS text)))) > 0)"
+			+ " AND (CAST(:w9 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w9 AS text)))) > 0)"
+			+ " AND (CAST(:w10 AS text) = '' OR strpos(p.search_text, (SELECT search_fold(CAST(:w10 AS text)))) > 0)";
+
+	/**
+	 * The start of a search's one pass: the CTE {@code matching} of rows {@code (id, published_at, investment)} that a
+	 * text puts between this and {@link #SEARCH_PAGE_END}, computed once.
+	 */
+	String SEARCH_PAGE_START = "WITH matching AS MATERIALIZED (";
+
+	/**
+	 * The start of the end of {@link #SEARCH_PAGE_START}: the counts of {@code matching} and the rows its page is cut
+	 * from, in no order; {@link #SEARCH_PAGE_END} and {@link #SEARCH_PAGE_END_OLDEST} order and cut them.
+	 */
+	String SEARCH_PAGE_ROWS = "), counts AS (SELECT count(*) FILTER (WHERE investment) AS investment,"
+			+ " count(*) AS all_posts FROM matching),"
+			+ " page AS (SELECT id, published_at FROM matching WHERE investment OR NOT CAST(:investmentOnly AS boolean)";
+
+	/** The rows of a search's one pass: the counts, with each id of the page, in no order. */
+	String SEARCH_PAGE_RESULT = " SELECT c.investment, c.all_posts, page.id FROM counts c LEFT JOIN page ON true";
+
+	/**
+	 * The end of {@link #SEARCH_PAGE_START}: both counts of {@code matching} ({@link PostScope#INVESTMENT}'s, then
+	 * {@link PostScope#ALL}'s) and the ids of its page — only the investment rows while {@code :investmentOnly}, newest
+	 * first, ties by id, {@code :size} rows from {@code :offset} —; rows of {@code (investment, all, id)} in the page's
+	 * order, or one row with the counts and a {@code null} id for an empty page.
+	 */
+	String SEARCH_PAGE_END = SEARCH_PAGE_ROWS + " ORDER BY published_at DESC, id DESC" + PAGE_LIMIT + ")"
+			+ SEARCH_PAGE_RESULT + " ORDER BY page.published_at DESC, page.id DESC";
+
+	/** {@link #SEARCH_PAGE_END} oldest first, ties by id. */
+	String SEARCH_PAGE_END_OLDEST = SEARCH_PAGE_ROWS + " ORDER BY published_at ASC, id ASC" + PAGE_LIMIT + ")"
+			+ SEARCH_PAGE_RESULT + " ORDER BY page.published_at ASC, page.id ASC";
+
+	/** The posts of {@link #WITH_FACTS} in {@link #FEED_PUBLISHED}, as the rows of {@code matching}. */
+	String SEARCH_POSTS = "SELECT p.id, p.published_at, p.investment" + WITH_FACTS + FEED_PUBLISHED;
+
+	/**
+	 * The rows of {@code matching} of a search without a target condition whose word {@code :pattern} the trigram
+	 * index can find ({@code ix_posts_search_trgm}): {@code search_text} {@code LIKE} the pattern
+	 * ({@link PostFilter#searchPattern()}, escape {@link PostFilter#LIKE_ESCAPE}), folded by the column's function, then
+	 * {@link #SEARCH_WORDS}. Unlike the words, the pattern is folded in place, not in a scalar subquery: so a custom
+	 * plan folds it to a constant while planning and estimates from the index how many posts have it
+	 * ({@code ReadCostProbe} measures both plans).
+	 */
+	String SEARCH_INDEXED_ROWS = SEARCH_POSTS
+			+ " AND p.search_text LIKE search_fold(CAST(:pattern AS text)) ESCAPE '" + PostFilter.LIKE_ESCAPE + "'"
+			+ " AND " + SEARCH_WORDS;
+
+	/** The search of {@link #SEARCH_INDEXED_ROWS}, newest first. */
+	String SEARCH_FEED_INDEXED = SEARCH_PAGE_START + SEARCH_INDEXED_ROWS + SEARCH_PAGE_END;
+
+	/** {@link #SEARCH_FEED_INDEXED} oldest first. */
+	String SEARCH_FEED_INDEXED_OLDEST = SEARCH_PAGE_START + SEARCH_INDEXED_ROWS + SEARCH_PAGE_END_OLDEST;
+
+	/**
+	 * The rows of {@code matching} of a search without a target condition and without a word the index can find:
+	 * {@link #SEARCH_WORDS} alone.
+	 */
+	String SEARCH_SCANNED_ROWS = SEARCH_POSTS + " AND " + SEARCH_WORDS;
+
+	/** The search of {@link #SEARCH_SCANNED_ROWS}, newest first. */
+	String SEARCH_FEED_SCANNED = SEARCH_PAGE_START + SEARCH_SCANNED_ROWS + SEARCH_PAGE_END;
+
+	/** {@link #SEARCH_FEED_SCANNED} oldest first. */
+	String SEARCH_FEED_SCANNED_OLDEST = SEARCH_PAGE_START + SEARCH_SCANNED_ROWS + SEARCH_PAGE_END_OLDEST;
+
+	/**
+	 * The rows of {@code matching} of a search with a target condition: the posts of {@link #MATCHING_TARGETS} whose
+	 * text has {@link #SEARCH_WORDS}, each once.
+	 */
+	String SEARCH_TARGET_ROWS = "SELECT t.post_id AS id, t.published_at, true AS investment" + MATCHING_TARGETS
+			+ " AND t.post_id IN (SELECT p.id FROM posts p WHERE " + SEARCH_WORDS + ")"
+			+ " GROUP BY t.post_id, t.published_at";
+
+	/**
+	 * A search with a target condition: {@link #SEARCH_TARGET_ROWS}; only an investment post has targets, so both
+	 * counts are equal.
+	 */
+	String SEARCH_TARGET_FEED = SEARCH_PAGE_START + SEARCH_TARGET_ROWS + SEARCH_PAGE_END;
+
+	/** {@link #SEARCH_TARGET_FEED} oldest first. */
+	String SEARCH_TARGET_FEED_OLDEST = SEARCH_PAGE_START + SEARCH_TARGET_ROWS + SEARCH_PAGE_END_OLDEST;
+
+	/** {@link #SEARCH_FEED_INDEXED}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_FEED_INDEXED, nativeQuery = true)
+	List<Object[]> findSearchFeedIndexed(String stage, String pattern, @Nullable Instant publishedFrom,
+			@Nullable Instant publishedBefore, String w1, String w2, String w3, String w4, String w5, String w6,
+			String w7, String w8, String w9, String w10, boolean investmentOnly, int size, int offset);
+
+	/** {@link #SEARCH_FEED_INDEXED_OLDEST}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_FEED_INDEXED_OLDEST, nativeQuery = true)
+	List<Object[]> findSearchFeedIndexedOldest(String stage, String pattern, @Nullable Instant publishedFrom,
+			@Nullable Instant publishedBefore, String w1, String w2, String w3, String w4, String w5, String w6,
+			String w7, String w8, String w9, String w10, boolean investmentOnly, int size, int offset);
+
+	/** {@link #SEARCH_FEED_SCANNED}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_FEED_SCANNED, nativeQuery = true)
+	List<Object[]> findSearchFeedScanned(String stage, @Nullable Instant publishedFrom,
+			@Nullable Instant publishedBefore, String w1, String w2, String w3, String w4, String w5, String w6,
+			String w7, String w8, String w9, String w10, boolean investmentOnly, int size, int offset);
+
+	/** {@link #SEARCH_FEED_SCANNED_OLDEST}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_FEED_SCANNED_OLDEST, nativeQuery = true)
+	List<Object[]> findSearchFeedScannedOldest(String stage, @Nullable Instant publishedFrom,
+			@Nullable Instant publishedBefore, String w1, String w2, String w3, String w4, String w5, String w6,
+			String w7, String w8, String w9, String w10, boolean investmentOnly, int size, int offset);
+
+	/** {@link #SEARCH_TARGET_FEED}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_TARGET_FEED, nativeQuery = true)
+	List<Object[]> findSearchTargetFeed(@Nullable String pattern, @Nullable String kind, @Nullable String direction,
+			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, String w1, String w2, String w3,
+			String w4, String w5, String w6, String w7, String w8, String w9, String w10, boolean investmentOnly,
+			int size, int offset);
+
+	/** {@link #SEARCH_TARGET_FEED_OLDEST}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_TARGET_FEED_OLDEST, nativeQuery = true)
+	List<Object[]> findSearchTargetFeedOldest(@Nullable String pattern, @Nullable String kind,
+			@Nullable String direction, @Nullable Instant publishedFrom, @Nullable Instant publishedBefore, String w1,
+			String w2, String w3, String w4, String w5, String w6, String w7, String w8, String w9, String w10,
+			boolean investmentOnly, int size, int offset);
+
+	/**
 	 * Every target of the posts published in {@code [from, until)}, one row each ({@link TargetStance}: the post, the
-	 * anchor's text, the target's kind and the direction of the author's stance), for the catalogue of targets
-	 * ({@link TargetCatalog}): the facts of the posts' latest {@code ok} assessments ({@code post_targets},
+	 * target's position, the post's publication, the anchor's text, the target's kind and the direction of the
+	 * author's stance), for the catalogue of targets and a target's card ({@link TargetCatalog}): the facts of the posts' latest {@code ok} assessments ({@code post_targets},
 	 * {@link PostFacts}), which only an assessed investment post has, so no scope changes the rows. The kind and the
 	 * direction are their table's closed sets.
 	 * <p>
@@ -261,8 +534,8 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	 */
 	default Stream<TargetStance> findTargetStances(Instant from, Instant until) {
 		return findTargetStancesWith(from, until)
-			.map(row -> new TargetStance((UUID) row[0], (String) row[1], TargetKind.fromValue((String) row[2]),
-					Direction.fromValue((String) row[3])));
+			.map(row -> new TargetStance((UUID) row[0], ((Number) row[4]).intValue(), (Instant) row[5],
+					(String) row[1], TargetKind.fromValue((String) row[2]), Direction.fromValue((String) row[3])));
 	}
 
 	/** The rows {@link #findTargetStances} fetches from Postgres at a time. */
@@ -271,10 +544,10 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/**
 	 * {@link #findTargetStances}: the targets whose copy of the post's {@code published_at} is in
 	 * {@code [:from, :until)}, from the table of targets alone; rows of {@code (post id, anchor's text, kind,
-	 * direction)}.
+	 * direction, ordinal, published_at)}.
 	 */
-	String TARGET_STANCES = "SELECT t.post_id, t.quote, t.kind, t.direction FROM post_targets t"
-			+ " WHERE t.published_at >= :from AND t.published_at < :until";
+	String TARGET_STANCES = "SELECT t.post_id, t.quote, t.kind, t.direction, t.ordinal, t.published_at"
+			+ " FROM post_targets t WHERE t.published_at >= :from AND t.published_at < :until";
 
 	/** {@link #TARGET_STANCES}, with the values {@link #findTargetStances} binds. */
 	@Query(value = TARGET_STANCES, nativeQuery = true)
@@ -299,5 +572,75 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/** {@link #PERIOD_COUNTS}: one row of {@code (investment, all)}. */
 	@Query(value = PERIOD_COUNTS, nativeQuery = true)
 	List<Object[]> countPeriodWith(String stage, Instant from, Instant until);
+
+	/**
+	 * How many assessed posts with facts published in {@code [from, until)} each source has in each
+	 * {@link PostScope}, for the day's overview (S-59): a source with at least one such post, in {@link Source}'s
+	 * order ({@link #SOURCE_COUNTS}).
+	 */
+	default List<SourceScopeCounts> countPublishedInBySource(Instant from, Instant until) {
+		return countSourcesWith(PostStage.ASSESSED.value(), from, until).stream()
+			.map(row -> new SourceScopeCounts(Source.fromValue((String) row[0]),
+					new ScopeCounts(((Number) row[1]).longValue(), ((Number) row[2]).longValue())))
+			.sorted(Comparator.comparing(SourceScopeCounts::source))
+			.toList();
+	}
+
+	/**
+	 * The counts of {@link #PERIOD_COUNTS} per source: rows of {@code (source, investment, all)}. The range of the
+	 * index {@code ix_posts_stage_published}, and the rows of {@code posts} it finds, as {@code source} is not in the
+	 * index (a day's posts: about 480).
+	 */
+	String SOURCE_COUNTS = "SELECT p.source, count(*) FILTER (WHERE p.investment), count(*)" + WITH_FACTS
+			+ " AND p.published_at >= :from AND p.published_at < :until GROUP BY p.source";
+
+	/** {@link #SOURCE_COUNTS}: rows of {@code (source, investment, all)}. */
+	@Query(value = SOURCE_COUNTS, nativeQuery = true)
+	List<Object[]> countSourcesWith(String stage, Instant from, Instant until);
+
+	/**
+	 * The latest {@code published_at} of an assessed post with facts published before {@code before}, of either
+	 * scope: the day's overview's earlier day with posts (S-59, {@link #LATEST_BEFORE}); empty when there is none.
+	 */
+	default Optional<Instant> findLatestPublishedBefore(Instant before) {
+		return findLatestPublishedBeforeWith(PostStage.ASSESSED.value(), before).stream().findFirst();
+	}
+
+	/**
+	 * The {@code published_at} of the newest post of {@link #WITH_FACTS} published before {@code :before}, from the
+	 * index {@code ix_posts_stage_published} alone ({@code investment} is in its {@code INCLUDE}); no row when there
+	 * is none.
+	 */
+	String LATEST_BEFORE = "SELECT p.published_at" + WITH_FACTS
+			+ " AND p.published_at < :before ORDER BY p.published_at DESC LIMIT 1";
+
+	/** {@link #LATEST_BEFORE}, with the values {@link #findLatestPublishedBefore} binds. */
+	@Query(value = LATEST_BEFORE, nativeQuery = true)
+	List<Instant> findLatestPublishedBeforeWith(String stage, Instant before);
+
+	/**
+	 * What a target's card shows of each of {@code ids} that exists ({@link CardPost}), in no order; nothing for no
+	 * ids. Not the entity: its text is not read.
+	 */
+	default List<CardPost> findCardPosts(Collection<UUID> ids) {
+		if (ids.isEmpty()) {
+			return List.of();
+		}
+		return findCardPostsWith(ids).stream()
+			.map(row -> new CardPost((UUID) row[0], Source.fromValue((String) row[1]), (String) row[2],
+					ItemType.fromValue((String) row[3]), (Instant) row[4], (String) row[5], (String) row[6]))
+			.toList();
+	}
+
+	/**
+	 * {@link #findCardPosts}: the posts {@code :ids}, by their primary key; rows of {@code (id, source, channel,
+	 * item type, published_at, title, author)}.
+	 */
+	String CARD_POSTS = "SELECT p.id, p.source, p.channel, p.item_type, p.published_at, p.title, p.author"
+			+ " FROM posts p WHERE p.id IN (:ids)";
+
+	/** {@link #CARD_POSTS}, with the ids {@link #findCardPosts} binds. */
+	@Query(value = CARD_POSTS, nativeQuery = true)
+	List<Object[]> findCardPostsWith(Collection<UUID> ids);
 
 }

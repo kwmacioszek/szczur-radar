@@ -28,6 +28,8 @@ import {
   MAX_PAGE,
   MAX_PAGE_SIZE,
   type Modifier,
+  POST_ORDERS,
+  type PostOrder,
   type PostScope,
   type PostStage,
   type Provider,
@@ -39,8 +41,8 @@ import {
   TARGET_KINDS,
 } from '../api/posts'
 import type { QualityStatus } from '../api/quality'
-import { TARGETS_PAGE_SIZE, type TargetOrder, type TargetPeriod } from '../api/targets'
-import { DAY_MAX_YEAR, MAX_QUERY_LENGTH } from '../feedFilter'
+import { TARGETS_PAGE_SIZE, TARGET_KEY_MAX_LENGTH, type TargetOrder, type TargetPeriod } from '../api/targets'
+import { DAY_MAX_YEAR, MAX_QUERY_LENGTH, MAX_SEARCH_WORDS, searchWords } from '../feedFilter'
 import { CHANNEL_PREFIXES, ITEM_TYPE_WORDS, labels } from '../labels'
 import { MAX_RANGE_DAYS } from '../missingDays'
 import { attentionReasons, runTone, sourceTone, stepTone } from '../runs'
@@ -71,8 +73,25 @@ describe('white space', () => {
     expect(matched).toEqual(rules.whitespace)
   })
 
+  it('the words of the search are split at exactly these characters, as the API does (PostFilter.searchWords)', () => {
+    for (const code of rules.whitespace) {
+      expect(searchWords(`a${String.fromCharCode(code)}${String.fromCharCode(code)}b`), `U+${code.toString(16)}`).toEqual(['a', 'b'])
+    }
+    expect(searchWords('a\u200Bb')).toEqual(['a\u200Bb'])
+    expect(searchWords(rules.whitespace.map((code) => String.fromCharCode(code)).join(''))).toEqual([])
+  })
+
   it('has no code point beyond the BMP, which the scan above would not see', () => {
     expect(rules.whitespace.every((code) => code <= 0xffff)).toBe(true)
+  })
+})
+
+describe('the folding of the search', () => {
+  it('maps every letter of `from` to one of `to`, the capitals as their small letters', () => {
+    expect([...rules.searchFold.to]).toHaveLength([...rules.searchFold.from].length)
+    const [small, capital] = [rules.searchFold.from.slice(0, 9), rules.searchFold.from.slice(9)]
+    expect(capital.toLowerCase()).toBe(small)
+    expect(rules.searchFold.to.slice(0, 9)).toBe(rules.searchFold.to.slice(9))
   })
 })
 
@@ -86,6 +105,8 @@ describe('limits', () => {
     maxAssessmentAttempts: MAX_ASSESSMENT_ATTEMPTS,
     pageMax: MAX_PAGE,
     dayMaxYear: DAY_MAX_YEAR,
+    feedSearchMaxWords: MAX_SEARCH_WORDS,
+    targetKeyMaxLength: TARGET_KEY_MAX_LENGTH,
   }
 
   it('the SPA knows exactly the limits of the file', () => {
@@ -98,6 +119,12 @@ describe('limits', () => {
 
   it('the mock answers a 400 for the first page above pageMax, like the API', () => {
     expect(mockApi).toContain(`pageNumber > ${rules.limits.pageMax}`)
+  })
+
+  it('the mock folds the search with the map of searchFold, and takes the limit of words, like the API', () => {
+    expect(mockApi).toContain(`const SEARCH_FOLD_FROM = '${rules.searchFold.from}'`)
+    expect(mockApi).toContain(`const SEARCH_FOLD_TO = '${rules.searchFold.to}'`)
+    expect(mockApi).toContain(`const MAX_SEARCH_WORDS = ${rules.limits.feedSearchMaxWords}`)
   })
 
   it('the mock answers a 400 for a size above pageMaxSize, like the API', () => {
@@ -318,6 +345,7 @@ const UNION_TUPLES: Partial<Record<ValueSet, readonly string[]>> = {
   notificationKind: NOTIFICATION_KINDS satisfies Exhaustive<NotificationKind, typeof NOTIFICATION_KINDS>,
   postStage: POST_STAGES satisfies Exhaustive<PostStage, typeof POST_STAGES>,
   postScope: POST_SCOPES satisfies Exhaustive<PostScope, typeof POST_SCOPES>,
+  postOrder: POST_ORDERS satisfies Exhaustive<PostOrder, typeof POST_ORDERS>,
   targetPeriod: TARGET_PERIODS satisfies Exhaustive<TargetPeriod, typeof TARGET_PERIODS>,
   targetOrder: TARGET_ORDERS satisfies Exhaustive<TargetOrder, typeof TARGET_ORDERS>,
   resultSource: RESULT_SOURCES satisfies Exhaustive<ResultSource, typeof RESULT_SOURCES>,

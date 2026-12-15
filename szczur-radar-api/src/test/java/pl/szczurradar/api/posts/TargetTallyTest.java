@@ -2,8 +2,11 @@ package pl.szczurradar.api.posts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.IntPredicate;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,7 +19,8 @@ import pl.szczurradar.api.agents.assessor.contract.TargetKind;
 
 /**
  * {@link TargetTally}: the key of a target, the pair (post, key) with its stance, the name and kind of a key, the
- * posts of matching keys, and a page — the name's condition, both orders and the cut. The stance's
+ * posts of matching keys, a page — the name's condition, both orders and the cut —, a target's card and a day's
+ * totals and first cards. The stance's
  * {@code hedged} is not in a {@link TargetStance} at all, so it cannot change a stance here ({@code TargetsApiIT}
  * counts hedged targets through the route).
  */
@@ -29,6 +33,8 @@ class TargetTallyTest {
 	private static final UUID C = UUID.fromString("00000000-0000-4000-8000-00000000000c");
 
 	private static final UUID D = UUID.fromString("00000000-0000-4000-8000-00000000000d");
+
+	private static final Instant NOON = Instant.parse("2026-10-15T10:00:00Z");
 
 	private final TargetTally tally = new TargetTally();
 
@@ -287,7 +293,251 @@ class TargetTallyTest {
 	}
 
 	private void add(UUID post, String quote, TargetKind kind, Direction direction) {
-		tally.add(new TargetStance(post, quote, kind, direction));
+		tally.add(new TargetStance(post, 1, NOON, quote, kind, direction));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------
+	// A target's card: one key of a stream.
+
+	/** The card's row is the catalogue's row of its key, from the same targets. */
+	@Test
+	void aCardsRowIsTheCataloguesRowOfItsKey() {
+		List<TargetStance> targets = List.of(target(A, 1, NOON, "#orlen", Direction.BULLISH),
+				target(B, 1, NOON, "Orlen", Direction.BULLISH), target(B, 2, NOON, "ORLEN", Direction.BEARISH),
+				target(C, 1, NOON, "Orlenu", Direction.BEARISH), target(C, 2, NOON, "PKN Orlen", Direction.BULLISH),
+				target(D, 1, NOON, "Orlen", TargetKind.ASSET, Direction.NEUTRAL));
+		targets.forEach(tally::add);
+
+		TargetTally.Card card = card("orlen", targets);
+
+		assertThat(card.row()).isEqualTo(tally.rows().getFirst())
+			.isEqualTo(new TargetRow("orlen", "Orlen", TargetKind.COMPANY, 3, 1, 0, 2));
+		assertThat(card.newest()).extracting(TargetTally.PostTargets::postId).containsExactlyInAnyOrder(A, B, D);
+		assertThat(card("orlenu", targets).row()).isEqualTo(new TargetRow("orlenu", "Orlenu", TargetKind.COMPANY, 1, 0,
+				1, 0));
+		assertThat(card("pkn orlen", targets).newest()).extracting(TargetTally.PostTargets::postId).containsExactly(C);
+	}
+
+	/** A post with targets of the key in two stances is one post of the card, other, with both its targets. */
+	@Test
+	void aPostWithTwoStancesIsOneOtherPostWithBothTargets() {
+		TargetTally.Card card = card("xtb", List.of(target(A, 3, NOON, "XTB", Direction.BEARISH),
+				target(A, 1, NOON, "#xtb", Direction.BULLISH), target(A, 2, NOON, "PKO", Direction.BULLISH)));
+
+		assertThat(card.row()).isEqualTo(new TargetRow("xtb", "#xtb", TargetKind.COMPANY, 1, 0, 0, 1));
+		assertThat(card.newest()).containsExactly(new TargetTally.PostTargets(A, NOON,
+				List.of(new TargetTally.KeyTarget(1, Direction.BULLISH), new TargetTally.KeyTarget(3, Direction.BEARISH))));
+	}
+
+	/**
+	 * Newest first; a tie by the post's id descending in Postgres' order of a {@code uuid} (its hex text), which is
+	 * not {@link UUID#compareTo}'s: {@code 8…} after {@code 0…}.
+	 */
+	@Test
+	void aCardsPostsAreNewestFirstWithTiesByIdDescending() {
+		UUID high = UUID.fromString("80000000-0000-4000-8000-000000000001");
+		UUID low = UUID.fromString("00000000-0000-4000-8000-000000000002");
+		Instant earlier = NOON.minusSeconds(60);
+		Instant later = NOON.plusSeconds(60);
+
+		TargetTally.Card card = card("cdr", List.of(target(A, 1, earlier, "CDR", Direction.BULLISH),
+				target(low, 1, NOON, "CDR", Direction.BULLISH), target(B, 1, later, "CDR", Direction.BULLISH),
+				target(high, 1, NOON, "CDR", Direction.BULLISH)));
+		TargetTally.Card reversed = card("cdr", List.of(target(high, 1, NOON, "CDR", Direction.BULLISH),
+				target(low, 1, NOON, "CDR", Direction.BULLISH)));
+
+		assertThat(card.newest()).extracting(TargetTally.PostTargets::postId).containsExactly(B, high, low, A);
+		assertThat(card.newest()).extracting(TargetTally.PostTargets::publishedAt)
+			.containsExactly(later, NOON, NOON, earlier);
+		assertThat(reversed.newest()).as("whichever came first").extracting(TargetTally.PostTargets::postId)
+			.containsExactly(high, low);
+	}
+
+	/** At most {@code limit} posts, the newest; the row counts them all. */
+	@Test
+	void aCardKeepsTheNewestPostsUpToTheLimit() {
+		List<TargetStance> targets = List.of(target(A, 1, NOON.plusSeconds(1), "CDR", Direction.BULLISH),
+				target(B, 1, NOON.plusSeconds(2), "CDR", Direction.BULLISH),
+				target(C, 1, NOON.plusSeconds(3), "CDR", Direction.BEARISH));
+
+		TargetTally.Card two = TargetTally.card("cdr", targets.stream(), 2).orElseThrow();
+
+		assertThat(two.newest()).extracting(TargetTally.PostTargets::postId).containsExactly(C, B);
+		assertThat(two.row().posts()).isEqualTo(3);
+		assertThat(TargetTally.card("cdr", targets.stream(), 3).orElseThrow().newest()).hasSize(3);
+		assertThat(TargetTally.card("cdr", targets.stream(), 0).orElseThrow().newest()).isEmpty();
+	}
+
+	/** No target of the key, or an empty key ({@code #} alone, which counts nowhere): no card. */
+	@Test
+	void aKeyWithoutTargetsHasNoCard() {
+		List<TargetStance> targets = List.of(target(A, 1, NOON, "Orlen", Direction.BULLISH),
+				target(B, 1, NOON, "#", Direction.BULLISH));
+
+		assertThat(TargetTally.card("kghm", targets.stream(), 20)).isEmpty();
+		assertThat(TargetTally.card("orl", targets.stream(), 20)).as("a part of a key is not the key").isEmpty();
+		assertThat(TargetTally.card("", targets.stream(), 20)).isEmpty();
+		assertThat(TargetTally.card("kghm", Stream.empty(), 20)).isEmpty();
+	}
+
+	/**
+	 * The stances of a post's targets: one per different direction and hedging, in the targets' order; whether a
+	 * target is hedged is asked by its {@code ordinal}.
+	 */
+	@Test
+	void theStancesOfAPostAreItsDifferentDirectionsAndHedging() {
+		List<TargetTally.KeyTarget> targets = List.of(new TargetTally.KeyTarget(2, Direction.BULLISH),
+				new TargetTally.KeyTarget(4, Direction.BULLISH), new TargetTally.KeyTarget(5, Direction.BULLISH),
+				new TargetTally.KeyTarget(7, Direction.BEARISH), new TargetTally.KeyTarget(9, Direction.BULLISH));
+		IntPredicate hedged = ordinal -> ordinal == 4 || ordinal == 9;
+
+		assertThat(TargetTally.stances(targets, hedged)).containsExactly(
+				new TargetTally.StanceFact(Direction.BULLISH, false), new TargetTally.StanceFact(Direction.BULLISH, true),
+				new TargetTally.StanceFact(Direction.BEARISH, false));
+		assertThat(TargetTally.stances(targets, ordinal -> false)).containsExactly(
+				new TargetTally.StanceFact(Direction.BULLISH, false), new TargetTally.StanceFact(Direction.BEARISH, false));
+		assertThat(TargetTally.stances(List.of(), ordinal -> true)).isEmpty();
+	}
+
+	// -----------------------------------------------------------------------------------------------------------
+	// The day's overview: the totals and the first cards of one pass.
+
+	/**
+	 * The totals are the sums of the rows: one target per key, one stance per pair (post, key) in one of three
+	 * buckets, so {@code stances = bullish + bearish + other}; a post with targets of one key in two stances is one
+	 * other stance.
+	 */
+	@Test
+	void aDaysTotalsAreTheSumsOfItsRows() {
+		List<TargetStance> targets = List.of(target(A, 1, NOON, "#orlen", Direction.BULLISH),
+				target(A, 2, NOON, "XTB", Direction.BEARISH), target(B, 1, NOON, "Orlen", Direction.BULLISH),
+				target(B, 2, NOON, "ORLEN", Direction.BEARISH), target(C, 1, NOON, "Orlen", Direction.BULLISH),
+				target(C, 2, NOON, "CDR", Direction.BULLISH), target(D, 1, NOON, "XTB", Direction.BEARISH),
+				target(D, 2, NOON, "PKO", Direction.BULLISH), target(D, 3, NOON, "Dino", Direction.BEARISH));
+		targets.forEach(tally::add);
+
+		TargetTally.Day day = TargetTally.day(targets.stream(), 3, 3);
+
+		assertThat(day.totals()).isEqualTo(new TargetTally.Totals(5, 8, 4, 3, 1));
+		assertThat(day.totals().stances()).isEqualTo(tally.rows().stream().mapToLong(TargetRow::posts).sum())
+			.isEqualTo(day.totals().bullish() + day.totals().bearish() + day.totals().other());
+		assertThat(day.totals().targets()).isEqualTo(tally.rows().size());
+	}
+
+	/**
+	 * The cards are the first rows of the catalogue's order {@code posts}: a tie on the third place goes to the first
+	 * name in Polish collation ({@code Ćma} before {@code Dino}, though {@code D} comes before {@code Ć} by
+	 * {@link String#compareTo}), whichever came first.
+	 */
+	@Test
+	void aDaysCardsAreTheFirstRowsOfThePostsOrder() {
+		List<TargetStance> targets = List.of(target(A, 1, NOON, "Dino", Direction.BULLISH),
+				target(A, 2, NOON, "lotos", Direction.BULLISH), target(A, 3, NOON, "Ćma", Direction.BEARISH),
+				target(A, 4, NOON, "XTB", Direction.BULLISH), target(B, 1, NOON, "XTB", Direction.BULLISH),
+				target(A, 5, NOON, "Zabka", Direction.BULLISH), target(B, 2, NOON, "Zabka", Direction.BULLISH),
+				target(C, 1, NOON, "Zabka", Direction.BEARISH));
+		targets.forEach(tally::add);
+
+		TargetTally.Day day = TargetTally.day(targets.stream(), 3, 3);
+
+		assertThat(day.top()).extracting(TargetTally.Card::row)
+			.containsExactly(new TargetRow("zabka", "Zabka", TargetKind.COMPANY, 3, 2, 1, 0),
+					new TargetRow("xtb", "XTB", TargetKind.COMPANY, 2, 2, 0, 0),
+					new TargetRow("ćma", "Ćma", TargetKind.COMPANY, 1, 0, 1, 0))
+			.isEqualTo(tally.page(null, TargetOrder.POSTS, 0, 3).items());
+		assertThat(TargetTally.day(targets.reversed().stream(), 3, 3).top()).extracting(card -> card.row().key())
+			.containsExactly("zabka", "xtb", "ćma");
+	}
+
+	/** Two names the collation finds equal tie on the third place too: the key decides, whichever came first. */
+	@Test
+	void aTieOfNamesOnTheLastPlaceIsBrokenByTheKey() {
+		List<TargetStance> targets = List.of(target(A, 1, NOON, "XTB", Direction.BULLISH),
+				target(B, 1, NOON, "XTB", Direction.BULLISH), target(A, 2, NOON, "CDR", Direction.BULLISH),
+				target(B, 2, NOON, "CDR", Direction.BULLISH), target(A, 3, NOON, "ab", Direction.BULLISH),
+				target(A, 4, NOON, "a\u0001b", Direction.BULLISH));
+
+		assertThat(TargetTally.day(targets.stream(), 3, 3).top()).extracting(card -> card.row().key())
+			.containsExactly("cdr", "xtb", "a\u0001b");
+		assertThat(TargetTally.day(targets.reversed().stream(), 3, 3).top()).extracting(card -> card.row().key())
+			.containsExactly("cdr", "xtb", "a\u0001b");
+	}
+
+	/** At most {@code top} cards; fewer keys are fewer cards, none for {@code top} 0; the totals count every key. */
+	@Test
+	void aDayHasAtMostTopCards() {
+		List<TargetStance> targets = List.of(target(A, 1, NOON, "a", Direction.BULLISH),
+				target(A, 2, NOON, "b", Direction.BULLISH), target(A, 3, NOON, "c", Direction.BULLISH),
+				target(A, 4, NOON, "d", Direction.BULLISH));
+
+		assertThat(TargetTally.day(targets.stream(), 3, 3).top()).extracting(card -> card.row().key())
+			.containsExactly("a", "b", "c");
+		assertThat(TargetTally.day(targets.stream(), 5, 3).top()).hasSize(4);
+		TargetTally.Day none = TargetTally.day(targets.stream(), 0, 3);
+		assertThat(none.top()).isEmpty();
+		assertThat(none.totals()).isEqualTo(new TargetTally.Totals(4, 4, 4, 0, 0));
+	}
+
+	/**
+	 * A day's card holds its key's newest posts by the rule of a card: newest first, a tie by the id descending in
+	 * Postgres' order, each post's targets of the key by their {@code ordinal}, at most {@code newest}; the other keys'
+	 * posts are not in it.
+	 */
+	@Test
+	void aDaysCardKeepsTheNewestPostsAsACard() {
+		UUID high = UUID.fromString("80000000-0000-4000-8000-000000000001");
+		UUID low = UUID.fromString("00000000-0000-4000-8000-000000000002");
+		Instant later = NOON.plusSeconds(60);
+		List<TargetStance> targets = List.of(target(A, 1, NOON.minusSeconds(60), "CDR", Direction.BULLISH),
+				target(low, 1, NOON, "CDR", Direction.BULLISH), target(B, 3, later, "CDR", Direction.BEARISH),
+				target(B, 1, later, "#cdr", Direction.BULLISH), target(high, 1, NOON, "CDR", Direction.BULLISH),
+				target(C, 1, NOON.plusSeconds(120), "XTB", Direction.BULLISH));
+
+		TargetTally.Card card = TargetTally.day(targets.stream(), 1, 3).top().getFirst();
+
+		assertThat(card.newest()).containsExactly(
+				new TargetTally.PostTargets(B, later,
+						List.of(new TargetTally.KeyTarget(1, Direction.BULLISH),
+								new TargetTally.KeyTarget(3, Direction.BEARISH))),
+				new TargetTally.PostTargets(high, NOON, List.of(new TargetTally.KeyTarget(1, Direction.BULLISH))),
+				new TargetTally.PostTargets(low, NOON, List.of(new TargetTally.KeyTarget(1, Direction.BULLISH))));
+		assertThat(card).isEqualTo(TargetTally.card("cdr", targets.stream(), 3).orElseThrow());
+		assertThat(card.row()).isEqualTo(new TargetRow("cdr", "CDR", TargetKind.COMPANY, 4, 3, 0, 1));
+		assertThat(TargetTally.day(targets.stream(), 1, 0).top().getFirst().newest()).isEmpty();
+		assertThat(TargetTally.day(targets.stream(), 2, 5).top()).extracting(TargetTally.Card::newest)
+			.extracting(List::size)
+			.containsExactly(4, 1);
+	}
+
+	@Test
+	void anEmptyDayIsZerosWithoutCards() {
+		TargetTally.Day day = TargetTally.day(Stream.empty(), 3, 3);
+
+		assertThat(day.totals()).isEqualTo(new TargetTally.Totals(0, 0, 0, 0, 0));
+		assertThat(day.top()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "#", "##", " # # ", " " })
+	void aTargetWithoutAKeyCountsNowhereInADay(String quote) {
+		TargetTally.Day day = TargetTally.day(Stream.of(target(A, 1, NOON, quote, Direction.BULLISH),
+				target(B, 1, NOON, "XTB", Direction.BEARISH)), 3, 3);
+
+		assertThat(day.totals()).isEqualTo(new TargetTally.Totals(1, 1, 0, 1, 0));
+		assertThat(day.top()).extracting(card -> card.row().key()).containsExactly("xtb");
+	}
+
+	private static TargetTally.Card card(String key, List<TargetStance> targets) {
+		return TargetTally.card(key, targets.stream(), 20).orElseThrow();
+	}
+
+	private static TargetStance target(UUID post, int ordinal, Instant publishedAt, String quote, Direction direction) {
+		return target(post, ordinal, publishedAt, quote, TargetKind.COMPANY, direction);
+	}
+
+	private static TargetStance target(UUID post, int ordinal, Instant publishedAt, String quote, TargetKind kind,
+			Direction direction) {
+		return new TargetStance(post, ordinal, publishedAt, quote, kind, direction);
 	}
 
 }

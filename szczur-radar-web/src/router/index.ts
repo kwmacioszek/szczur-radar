@@ -16,19 +16,24 @@ import AppShell from '../components/AppShell.vue'
 import ActivateView from '../views/ActivateView.vue'
 import FeedView from '../views/FeedView.vue'
 import LoginView from '../views/LoginView.vue'
+import OverviewView from '../views/OverviewView.vue'
 import PostPanel from '../views/PostPanel.vue'
 import RunDetailView from '../views/RunDetailView.vue'
+import TargetPanel from '../views/TargetPanel.vue'
 import TargetsView from '../views/TargetsView.vue'
 import AdminFailedPostsView from '../views/admin/AdminFailedPostsView.vue'
 import AdminPanelView from '../views/admin/AdminPanelView.vue'
 import AdminQualityView from '../views/admin/AdminQualityView.vue'
 import AdminRunsView from '../views/admin/AdminRunsView.vue'
+import { overviewRange } from '../overviewQuery'
+import type { TargetCardRouteProps } from '../targetCardRoutes'
+import { targetsRange } from '../targetsQuery'
 import { scrollBehavior } from './scroll'
 
 export { safeRedirect } from './redirect'
 
 /** The item of the main navigation a page belongs to (components/AppShell.vue marks it with aria-current). */
-export type AppSection = 'posts' | 'targets' | 'admin'
+export type AppSection = 'overview' | 'posts' | 'targets' | 'admin'
 
 /** The width of a shell page's column: the shell sets it (components/AppShell.vue), a view has no container of its own. */
 export type PageColumn = 'narrow' | 'wide'
@@ -37,7 +42,7 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** Reachable without a session. */
     public?: boolean
-    /** Only for the admin role; others go to the list of posts (the API answers 403 anyway). */
+    /** Only for the admin role; others go to the day's overview (the API answers 403 anyway). */
     admin?: boolean
     /** The navigation item of the shell's pages; the other routes have none. */
     section?: AppSection
@@ -56,9 +61,29 @@ export const routes: RouteRecordRaw[] = [
     path: '/',
     component: AppShell,
     children: [
-      // The day's overview comes here with S-59; until then the old address of the list leads to it, its filter and
-      // page kept.
-      { path: '', redirect: (to) => ({ name: 'posts', query: to.query }) },
+      // The day's overview, the start screen, in the wide column. A target's card of the day opens in a panel over it,
+      // which stays mounted under it: its route is the overview's child, which OverviewView renders with the rows of the
+      // page of its table (views/TargetPanel.vue), the overview's day, scope and page kept in the address. The old
+      // address of the list (`/?q=…`) is no redirect any more: its keys are none of the overview's, which ignores them.
+      {
+        path: '',
+        name: 'overview',
+        component: OverviewView,
+        meta: { section: 'overview', column: 'wide' },
+        children: [
+          {
+            path: 'day/:name',
+            name: 'overview-target',
+            component: TargetPanel,
+            meta: { section: 'overview' },
+            props: {
+              listRoute: 'overview',
+              cardRoute: 'overview-target',
+              rangeFromQuery: overviewRange,
+            } satisfies TargetCardRouteProps,
+          },
+        ],
+      },
       // The compact list spans the shell's whole column (ui-design.md, "Szeroki i wąski ekran"): no `column`. A post
       // opens in a panel over the list, which stays mounted under it: its route is the list's child, which FeedView
       // renders with the rows of its page (views/PostPanel.vue).
@@ -69,8 +94,26 @@ export const routes: RouteRecordRaw[] = [
         meta: { section: 'posts' },
         children: [{ path: ':id', name: 'post', component: PostPanel, meta: { section: 'posts' } }],
       },
-      // The catalogue of targets (S-57): a table, in the wide column.
-      { path: 'targets', name: 'targets', component: TargetsView, meta: { section: 'targets', column: 'wide' } },
+      // The catalogue of targets (S-57): a table, in the wide column. A target's card (S-58) opens in a panel over it,
+      // which stays mounted under it: its route is the catalogue's child, which TargetsView renders with the rows of its
+      // page (views/TargetPanel.vue); its column is the catalogue's. The name is the target's key, encoded by the router
+      // (`usd/pln` is `/targets/usd%2Fpln`). The card's props say which list it stands over: the catalogue, its own
+      // route, and the catalogue's period in the address.
+      {
+        path: 'targets',
+        name: 'targets',
+        component: TargetsView,
+        meta: { section: 'targets', column: 'wide' },
+        children: [
+          {
+            path: ':name',
+            name: 'target',
+            component: TargetPanel,
+            meta: { section: 'targets' },
+            props: { listRoute: 'targets', cardRoute: 'target', rangeFromQuery: targetsRange } satisfies TargetCardRouteProps,
+          },
+        ],
+      },
       // The admin panel: one layout (its heading and the bar of its parts) around the part of each address; the
       // children inherit its meta. A run's page is not a part: it has its own heading.
       {

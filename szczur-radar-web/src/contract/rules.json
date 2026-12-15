@@ -12,8 +12,11 @@
     "passwordMaxLength": 128,
     "maxAssessmentAttempts": 3,
     "pageMax": 21474836,
-    "dayMaxYear": 9999
+    "dayMaxYear": 9999,
+    "feedSearchMaxWords": 10,
+    "targetKeyMaxLength": 400
   },
+  "searchFold": { "from": "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "to": "acelnoszzacelnoszz" },
   "values": {
     "itemType": ["post", "link", "comment"],
     "relevance": ["investment_related", "not_investment_related", "unclear"],
@@ -38,6 +41,7 @@
     "notificationKind": ["run_attention"],
     "postStage": ["stored", "assessing", "assessed", "failed", "dead"],
     "postScope": ["investment", "all"],
+    "postOrder": ["newest", "oldest"],
     "targetPeriod": ["yesterday", "7d", "30d"],
     "targetOrder": ["posts", "name"],
     "resultSource": ["model", "prefilter"],

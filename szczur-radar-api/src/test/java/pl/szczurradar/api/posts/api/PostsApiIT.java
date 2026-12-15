@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.Nullable;
@@ -52,6 +53,7 @@ import pl.szczurradar.api.contract.ContractFiles;
 import pl.szczurradar.api.pipeline.run.PipelineRunRepository;
 import pl.szczurradar.api.posts.AssessmentRepository;
 import pl.szczurradar.api.posts.Post;
+import pl.szczurradar.api.posts.PostFilter;
 import pl.szczurradar.api.posts.PostRepository;
 import pl.szczurradar.api.posts.PostSeeds;
 import pl.szczurradar.api.posts.PostStage;
@@ -64,8 +66,8 @@ import pl.szczurradar.api.user.UserRepository;
  * {@code GET /api/posts} (the feed), {@code GET /api/posts/{id}} and {@code /raw} (one assessed post and its
  * raw payload), {@code GET /api/admin/posts/failed} and {@code POST /api/admin/posts/restore}: order, pages,
  * totals, which posts, the latest attempt with its tie rule, the raw payload shown without a changed value,
- * the feed filter (FR-011a) with its days of publication (FR-035), and restoring dead posts (S-33; it starts no
- * run). Each test rolls back.
+ * the feed filter (FR-011a) with its days of publication (FR-035), the feed's order (FR-008, S-54), and restoring
+ * dead posts (S-33; it starts no run). Each test rolls back.
  */
 @SpringBootTest(properties = MigrateCommand.ENABLE_FLYWAY)
 @AutoConfigureMockMvc
@@ -710,8 +712,8 @@ class PostsApiIT {
 	}
 
 	/**
-	 * The filter applies to both counts. Today's filter always asks for a target, which the hidden posts never have,
-	 * so both are equal; a search in the text (S-56) will make them differ.
+	 * The filter applies to both counts. A target condition always asks for a target, which the hidden posts never
+	 * have, so both are equal; a search in the text alone (S-56) makes them differ, as a hidden post may have the words.
 	 */
 	@Test
 	void theFilterCountsBothScopesAlike() {
@@ -720,10 +722,19 @@ class PostsApiIT {
 		seeds.ok(xtb, "2026-10-02T08:00:00Z");
 		seeds.ok(orlen, "2026-10-02T08:00:00Z",
 				output(target("t1", TargetKind.COMPANY, "Orlen", Direction.BEARISH, Assertiveness.UNHEDGED)));
-		seeds.ok(seeds.post(PostStage.ASSESSED, 0, "2026-10-01T10:00:00Z"), "2026-10-02T08:00:00Z", notInvestment());
+		UUID irrelevant = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T10:00:00Z");
+		seeds.ok(irrelevant, "2026-10-02T08:00:00Z", notInvestment());
 		seeds.prefiltered(seeds.post(PostStage.ASSESSED, 0, "2026-10-01T11:00:00Z"), "2026-10-02T08:00:00Z");
+		body(xtb, "Żabka i XTB po wynikach");
+		body(irrelevant, "Kawa z Żabki na dziś.");
 
 		assertScope(feed(), "investment", 2, 4);
+		MvcTestResult searchedInvestment = feed("search", "zabk");
+		assertFeed(searchedInvestment, 1, xtb);
+		assertScope(searchedInvestment, "investment", 1, 2);
+		MvcTestResult searchedAll = feed("search", "zabk", "scope", "all");
+		assertFeed(searchedAll, 2, irrelevant, xtb);
+		assertScope(searchedAll, "all", 1, 2);
 		for (String scope : List.of("investment", "all")) {
 			MvcTestResult byText = feed("q", "xtb", "scope", scope);
 			assertFeed(byText, 1, xtb);
@@ -856,6 +867,74 @@ class PostsApiIT {
 		}
 	}
 
+	/**
+	 * FR-008 (S-54): {@code order=oldest} is the reverse of the default order on every page — equal times by the
+	 * smallest id —, without a condition, with a target condition, with a search and with both; its pages never repeat
+	 * a post, its counts are the default order's, and the answer echoes the order applied.
+	 */
+	@Test
+	void oldestFirstIsTheReverseOfTheDefaultOrderOnEveryPageWithTheSameCounts() {
+		String same = "2026-10-01T09:00:00Z";
+		List<UUID> tied = new ArrayList<>(List.of(textPost(same, null, "Żabka a"), textPost(same, null, "Żabka b"),
+				textPost(same, null, "Żabka c")));
+		UUID older = textPost("2026-10-01T08:00:00Z", null, "Żabka d");
+		UUID newer = textPost("2026-10-01T10:00:00Z", null, "Żabka e");
+		// Not in the default scope: the counts of both scopes differ without a target condition.
+		UUID hidden = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:30:00Z");
+		seeds.prefiltered(hidden, "2026-10-02T08:00:00Z");
+		body(hidden, "Żabka f");
+		tied.sort(Comparator.comparing(UUID::toString));
+		List<UUID> oldestFirst = List.of(older, tied.get(0), tied.get(1), tied.get(2), newer);
+
+		// textPost(): validOutput(), whose targets are XTB and CDR.
+		for (List<String> condition : List.of(List.<String>of(), List.of("q", "xtb"), List.of("search", "zabka"),
+				List.of("search", "zabka", "q", "xtb"))) {
+			MvcTestResult newest = feed(params(condition, "size", "10"));
+			assertFeed(newest, 5, oldestFirst.reversed().toArray(UUID[]::new));
+			assertThat(newest).bodyJson().extractingPath("$.order").isEqualTo("newest");
+			List<String> seen = new ArrayList<>();
+			for (int page = 0; page < 3; page++) {
+				MvcTestResult oldest = feed(params(condition, "order", "oldest", "page", Integer.toString(page), "size",
+						"2"));
+				assertThat(oldest).as("%s page %d", condition, page).hasStatusOk();
+				assertThat(oldest).bodyJson().extractingPath("$.order").isEqualTo("oldest");
+				assertThat(oldest).bodyJson().extractingPath("$.page").isEqualTo(page);
+				assertThat(tree(oldest).get("total")).isEqualTo(tree(newest).get("total"));
+				assertThat(tree(oldest).get("scopeCounts")).as("%s page %d", condition, page)
+					.isEqualTo(tree(newest).get("scopeCounts"));
+				tree(oldest).get("items").forEach(item -> seen.add(item.get("id").asString()));
+			}
+			assertThat(seen).as("%s", condition)
+				.containsExactlyElementsOf(oldestFirst.stream().map(UUID::toString).toList());
+		}
+		assertScope(feed("order", "oldest"), "investment", 5, 6);
+		assertFeed(feed("order", "oldest", "scope", "all"), 6, older, tied.get(0), tied.get(1), tied.get(2), hidden,
+				newer);
+	}
+
+	/** No {@code order}, an empty one and {@code newest} are the default order, newest first, and echo it. */
+	@Test
+	void noOrderOrAnEmptyOneIsNewestFirst() {
+		UUID older = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T08:00:00Z");
+		UUID newer = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		List.of(older, newer).forEach(post -> seeds.ok(post, "2026-10-02T08:00:00Z"));
+
+		for (MvcTestResult result : List.of(feed(), feed("order", ""), feed("order", "newest"))) {
+			assertFeed(result, 2, newer, older);
+			assertThat(result).bodyJson().extractingPath("$.order").isEqualTo("newest");
+		}
+	}
+
+	@Test
+	void anUnknownOrderIsAnInvalidRequest() {
+		for (String order : List.of("zzz", "OLDEST", "Oldest")) {
+			assertThat(feed("order", order)).as(order)
+				.hasStatus(HttpStatus.BAD_REQUEST)
+				.bodyJson()
+				.isStrictlyEqualTo("{\"detail\":\"invalid_request\"}");
+		}
+	}
+
 	@Test
 	void badFilterValuesAreAnInvalidRequest() {
 		for (String[] query : List.of(new String[] { "kind", "spolka" }, new String[] { "direction", "BULLISH" },
@@ -980,6 +1059,191 @@ class PostsApiIT {
 				.isStrictlyEqualTo("{\"detail\":\"invalid_request\"}");
 		}
 		assertThat(feed("from", "2026-10-11", "to", "2026-10-11")).hasStatusOk();
+	}
+
+	/**
+	 * FR-036: a word is found ignoring case and Polish letters, both ways, in the title or the body, as a part of a
+	 * longer word.
+	 */
+	@Test
+	void theSearchIgnoresCaseAndPolishLettersBothWaysAndFindsAPartOfAWord() {
+		UUID capitals = textPost("2026-10-01T08:00:00Z", "ŻABKA rośnie", "Sklepy w całym kraju.");
+		UUID lodz = textPost("2026-10-01T09:00:00Z", null, "Żabka otwiera sklep w Łodzi, Łódź czeka.");
+		UUID plain = textPost("2026-10-01T10:00:00Z", null, "Wycieczka do lodz i z powrotem.");
+		UUID orlen = textPost("2026-10-01T11:00:00Z", null, "Orlenu nie kupuję.");
+
+		assertFeed(feed("search", "zabka"), 2, lodz, capitals);
+		assertFeed(feed("search", "ŻABKA"), 2, lodz, capitals);
+		assertFeed(feed("search", "lodz"), 2, plain, lodz);
+		assertFeed(feed("search", "ŁÓDŹ"), 2, plain, lodz);
+		assertFeed(feed("search", "orlen"), 1, orlen);
+		assertFeed(feed("search", "ROSNIE"), 1, capitals);
+	}
+
+	/** Every word must be in the post, in its title or its body, in any order; one missing word leaves it out. */
+	@Test
+	void everyWordIsInTheTitleOrTheBodyInAnyOrder() {
+		UUID post = textPost("2026-10-01T08:00:00Z", "Orlen po wynikach", "Dywidenda wyższa niż rok temu.");
+		UUID other = textPost("2026-10-01T09:00:00Z", "Orlen", "Bez zmian.");
+
+		assertFeed(feed("search", "orlen dywidenda"), 1, post);
+		assertFeed(feed("search", "dywidenda orlen"), 1, post);
+		assertFeed(feed("search", "orlen"), 2, other, post);
+		assertFeed(feed("search", "orlen kghm"), 0);
+		// A word across the title and the body is no word of either.
+		assertFeed(feed("search", "wynikachdywidenda"), 0);
+	}
+
+	/** Any white space of the §10 set between words, in the query or in the text, is only a gap. */
+	@Test
+	void aNoBreakSpaceOrANewLineBetweenWordsIsAGap() {
+		UUID post = textPost("2026-10-01T08:00:00Z", null, "Kupuję\u00A0KGHM\ni\u2007Orlen.");
+
+		assertFeed(feed("search", "kghm\u00A0orlen"), 1, post);
+		assertFeed(feed("search", "\u3000orlen\nkupuje\t"), 1, post);
+		assertFeed(feed("search", "kupuje kghm i orlen"), 1, post);
+	}
+
+	/**
+	 * {@code %}, {@code _} and the escape {@code !} are plain characters of a word, on the path of the trigram index
+	 * (a run of three letters or digits) and without it.
+	 */
+	@Test
+	void wildcardsInASearchMatchOnlyThemselves() {
+		UUID percent = textPost("2026-10-01T08:00:00Z", null, "Zysk 50% i 500% w rok.");
+		UUID fiveHundred = textPost("2026-10-01T09:00:00Z", null, "Cena 5000 zł, 500 akcji.");
+		UUID underscore = textPost("2026-10-01T10:00:00Z", null, "Pliki a_b i abc_d.");
+		UUID letters = textPost("2026-10-01T11:00:00Z", null, "Słowa axb i abcxd.");
+		UUID exclamation = textPost("2026-10-01T12:00:00Z", null, "Kupuj PKO! teraz");
+
+		assertFeed(feed("search", "50%"), 1, percent);
+		assertFeed(feed("search", "500%"), 1, percent);
+		assertFeed(feed("search", "500"), 2, fiveHundred, percent);
+		assertFeed(feed("search", "a_b"), 1, underscore);
+		assertFeed(feed("search", "abc_d"), 1, underscore);
+		assertFeed(feed("search", "abcxd"), 1, letters);
+		assertFeed(feed("search", "pko!"), 1, exclamation);
+		assertFeed(feed("search", "kupuj!"), 0);
+	}
+
+	/** Words without a run of three letters or digits are searched without the index, and still find their posts. */
+	@Test
+	void shortWordsAndWordsOfSignsFindPostsWithoutTheIndex() {
+		UUID post = textPost("2026-10-01T08:00:00Z", "AI i S&P", "Indeks S&P 500 rośnie dzięki AI.");
+		UUID other = textPost("2026-10-01T09:00:00Z", null, "Nic tu nie ma.");
+
+		assertFeed(feed("search", "ai"), 1, post);
+		assertFeed(feed("search", "s&p"), 1, post);
+		assertFeed(feed("search", "s&p ai"), 1, post);
+		assertFeed(feed("search", "c++"), 0);
+		assertFeed(feed("search", "tu"), 1, other);
+	}
+
+	/**
+	 * A search holds together with a target condition and the days of publication (AND); with a target condition both
+	 * counts are the posts that match, as without a search.
+	 */
+	@Test
+	void aSearchHoldsTogetherWithTheTargetConditionsAndTheDays() {
+		// validOutput(): XTB bullish (a company), CDR not_expressed.
+		UUID xtb = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T08:00:00Z");
+		UUID xtbNextDay = seeds.post(PostStage.ASSESSED, 0, "2026-10-12T08:00:00Z");
+		UUID xtbOtherWords = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T09:00:00Z");
+		UUID orlen = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T10:00:00Z");
+		UUID irrelevant = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T11:00:00Z");
+		List.of(xtb, xtbNextDay, xtbOtherWords).forEach(post -> seeds.ok(post, "2026-10-13T08:00:00Z"));
+		seeds.ok(orlen, "2026-10-13T08:00:00Z",
+				output(target("t1", TargetKind.MACRO_TOPIC, "Orlen", Direction.BEARISH, Assertiveness.UNHEDGED)));
+		seeds.ok(irrelevant, "2026-10-13T08:00:00Z", notInvestment());
+		for (UUID post : List.of(xtb, xtbNextDay, orlen, irrelevant)) {
+			body(post, "Żabka rośnie, XTB i Orlen też.");
+		}
+		body(xtbOtherWords, "XTB bez zmian.");
+
+		for (String scope : List.of("investment", "all")) {
+			MvcTestResult byText = feed("search", "zabka", "q", "xtb", "scope", scope);
+			assertFeed(byText, 2, xtbNextDay, xtb);
+			assertScope(byText, scope, 2, 2);
+			MvcTestResult byStance = feed("search", "zabka", "kind", "company", "direction", "bullish", "scope", scope);
+			assertFeed(byStance, 2, xtbNextDay, xtb);
+			assertScope(byStance, scope, 2, 2);
+			MvcTestResult byKind = feed("search", "rosnie orlen", "kind", "macro_topic", "scope", scope);
+			assertFeed(byKind, 1, orlen);
+			assertScope(byKind, scope, 1, 1);
+			MvcTestResult byTextAndDay = feed("search", "zabka", "q", "xtb", "from", "2026-10-11", "to", "2026-10-11",
+					"scope", scope);
+			assertFeed(byTextAndDay, 1, xtb);
+			assertScope(byTextAndDay, scope, 1, 1);
+			// A short word takes the path without the index, with the same conditions.
+			MvcTestResult shortWord = feed("search", "i", "q", "xtb", "scope", scope);
+			assertScope(shortWord, scope, 3, 3);
+		}
+		MvcTestResult byDay = feed("search", "zabka", "from", "2026-10-11", "to", "2026-10-11");
+		assertFeed(byDay, 2, orlen, xtb);
+		assertScope(byDay, "investment", 2, 3);
+		MvcTestResult byDayAll = feed("search", "zabka", "from", "2026-10-11", "to", "2026-10-11", "scope", "all");
+		assertFeed(byDayAll, 3, irrelevant, orlen, xtb);
+		assertScope(byDayAll, "all", 2, 3);
+	}
+
+	/** A searched feed keeps the order of the whole on every page: newest first, equal times by the greatest id. */
+	@Test
+	void searchedPagesAreNewestFirstWithEqualTimesByTheGreatestId() {
+		String same = "2026-10-01T09:00:00Z";
+		List<UUID> tied = new ArrayList<>(List.of(textPost(same, null, "Żabka a"), textPost(same, null, "Żabka b"),
+				textPost(same, null, "Żabka c")));
+		UUID older = textPost("2026-10-01T08:00:00Z", null, "Żabka d");
+		textPost("2026-10-01T10:00:00Z", null, "Biedronka");
+		tied.sort((a, b) -> b.toString().compareTo(a.toString()));
+
+		// One word and two (the second, "a", is in every one of them: in "zabka").
+		for (String search : List.of("zabka", "zabka a")) {
+			assertFeed(feed("search", search, "page", "0", "size", "2"), 4, tied.get(0), tied.get(1));
+			assertFeed(feed("search", search, "page", "1", "size", "2"), 4, tied.get(2), older);
+		}
+	}
+
+	/** A page past the end of a search is empty and keeps both counts, on each of the three paths. */
+	@Test
+	void aSearchedPagePastTheEndIsEmptyAndKeepsTheCounts() {
+		UUID investment = textPost("2026-10-01T08:00:00Z", null, "Żabka i AI");
+		UUID hidden = seeds.post(PostStage.ASSESSED, 0, "2026-10-01T09:00:00Z");
+		seeds.prefiltered(hidden, "2026-10-02T08:00:00Z");
+		body(hidden, "Żabka i AI");
+
+		for (String scope : List.of("investment", "all")) {
+			for (String search : List.of("zabka", "ai")) {
+				MvcTestResult past = feed("search", search, "page", "3", "size", "2", "scope", scope);
+				assertFeed(past, "all".equals(scope) ? 2 : 1);
+				assertScope(past, scope, 1, 2);
+			}
+			MvcTestResult pastWithTarget = feed("search", "zabka", "q", "xtb", "page", "3", "size", "2", "scope", scope);
+			assertFeed(pastWithTarget, 1);
+			assertScope(pastWithTarget, scope, 1, 1);
+		}
+		assertFeed(feed("search", "zabka"), 1, investment);
+	}
+
+	/**
+	 * At most {@value PostFilter#MAX_SEARCH_WORDS} words, 100 characters and no NUL; blank is no condition, as without
+	 * the parameter.
+	 */
+	@Test
+	void aSearchOfMoreThanTenWordsOrTooLongOrWithNulIsAnInvalidRequest() {
+		UUID post = textPost("2026-10-01T08:00:00Z", null, "a b c d e f g h i j k");
+
+		for (String search : List.of("a b c d e f g h i j k", "a".repeat(101), "zab\u0000ka",
+				"a\u00A0b\nc d e f g h i j k")) {
+			assertThat(feed("search", search)).as(search)
+				.hasStatus(HttpStatus.BAD_REQUEST)
+				.bodyJson()
+				.isStrictlyEqualTo("{\"detail\":\"invalid_request\"}");
+		}
+		assertFeed(feed("search", "a b c d e f g h i j"), 1, post);
+		assertFeed(feed("search", " a b c d e f g h i j "), 1, post);
+		assertFeed(feed("search", "a".repeat(100)), 0);
+		assertFeed(feed("search", ""), 1, post);
+		assertFeed(feed("search", " \u00A0\n"), 1, post);
 	}
 
 	@Test
@@ -1160,6 +1424,23 @@ class PostsApiIT {
 				"https://wykop.pl/wpis/12345");
 	}
 
+	/**
+	 * An assessed investment post ({@code validOutput()}: XTB and CDR) published at {@code publishedAt} with
+	 * {@code title} and {@code body}.
+	 */
+	private UUID textPost(String publishedAt, @Nullable String title, String body) {
+		UUID post = seeds.post(PostStage.ASSESSED, 0, publishedAt);
+		seeds.ok(post, "2026-10-13T08:00:00Z");
+		texts(post, ItemType.POST, title, body, "uzytkownik1", null);
+		return post;
+	}
+
+	/** Gives a post {@code body} in place of the seed's, keeping its other texts. */
+	private void body(UUID post, String body) {
+		jdbc.update("UPDATE posts SET body = ? WHERE id = ?", body, post);
+		entityManager.clear();
+	}
+
 	/** Gives a post a fixed type, text, author and address in place of the seed's, made from its random id. */
 	private void texts(UUID post, ItemType itemType, @Nullable String title, @Nullable String body,
 			@Nullable String author, @Nullable String webUrl) {
@@ -1198,6 +1479,11 @@ class PostsApiIT {
 
 	private static JsonNode tree(MvcTestResult result) {
 		return JSON.readTree(body(result));
+	}
+
+	/** The name–value pairs {@code condition}, then {@code more}: the parameters of {@link #feed}. */
+	private static String[] params(List<String> condition, String... more) {
+		return Stream.concat(condition.stream(), Arrays.stream(more)).toArray(String[]::new);
 	}
 
 	/** {@code GET /api/posts} as a user, with {@code params} as name–value pairs. */

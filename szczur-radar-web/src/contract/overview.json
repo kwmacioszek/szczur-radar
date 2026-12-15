@@ -1,0 +1,123 @@
+{
+  "day": "2026-10-16",
+  "scope": "investment",
+  "scopeCounts": {
+    "investment": 2,
+    "all": 4
+  },
+  "sources": [
+    {
+      "source": "wykop",
+      "posts": 1
+    },
+    {
+      "source": "reddit",
+      "posts": 1
+    }
+  ],
+  "targets": 3,
+  "stances": 4,
+  "bullish": 2,
+  "bearish": 1,
+  "other": 1,
+  "top": [
+    {
+      "key": "xtb",
+      "name": "XTB",
+      "kind": "company",
+      "posts": 2,
+      "bullish": 2,
+      "bearish": 0,
+      "other": 0,
+      "statements": [
+        {
+          "postId": "<uuid>",
+          "source": "wykop",
+          "channel": "gielda",
+          "itemType": "post",
+          "publishedAt": "<instant>",
+          "title": null,
+          "author": "uzytkownik1",
+          "stances": [
+            {
+              "direction": "bullish",
+              "hedged": false
+            }
+          ]
+        },
+        {
+          "postId": "<uuid>",
+          "source": "reddit",
+          "channel": "stocks",
+          "itemType": "post",
+          "publishedAt": "<instant>",
+          "title": "Orlen po wynikach",
+          "author": "uzytkownik1",
+          "stances": [
+            {
+              "direction": "bullish",
+              "hedged": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cdr",
+      "name": "CDR",
+      "kind": "company",
+      "posts": 1,
+      "bullish": 0,
+      "bearish": 1,
+      "other": 0,
+      "statements": [
+        {
+          "postId": "<uuid>",
+          "source": "wykop",
+          "channel": "gielda",
+          "itemType": "post",
+          "publishedAt": "<instant>",
+          "title": null,
+          "author": "uzytkownik1",
+          "stances": [
+            {
+              "direction": "bearish",
+              "hedged": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "orlen",
+      "name": "Orlen",
+      "kind": "company",
+      "posts": 1,
+      "bullish": 0,
+      "bearish": 0,
+      "other": 1,
+      "statements": [
+        {
+          "postId": "<uuid>",
+          "source": "reddit",
+          "channel": "stocks",
+          "itemType": "post",
+          "publishedAt": "<instant>",
+          "title": "Orlen po wynikach",
+          "author": "uzytkownik1",
+          "stances": [
+            {
+              "direction": "bullish",
+              "hedged": true
+            },
+            {
+              "direction": "bearish",
+              "hedged": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "earlierDay": null
+}

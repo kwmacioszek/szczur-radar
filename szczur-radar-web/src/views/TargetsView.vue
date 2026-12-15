@@ -4,12 +4,22 @@
 // searched for, the order and the page live in the address (targetsQuery.ts), so a refresh, a link and back/forward
 // keep them. As on the list of posts (FeedView): an answer overtaken by a later request is dropped, the table, its
 // counts and its pager are read from the answer on screen (`shown`), never from the address, and the heading takes
-// the focus once a new list of the view's own controls is there. A target's name leads to the list of its posts
-// (`/posts?q=<key>`) in the same scope until the target's card comes (S-58).
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+// the focus once a new list of the view's own controls is there. A target's name opens its card (S-58) in a panel over
+// the catalogue (`/targets/<key>`, the child route, views/TargetPanel.vue), with the catalogue's keys kept: the
+// catalogue stays mounted under it, its open row marked, and neither scrolls nor takes the focus while the panel is
+// open; the focus comes back to the row's name when the panel closes. The panel's steps go through the catalogue's
+// order, across the edge of its page too, as a post's panel goes through the list of posts (FeedView).
+import { type ComponentPublicInstance, computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { PostScope, ScopeCounts } from '../api/posts'
-import { TARGETS_PAGE_SIZE, type TargetOrder, type TargetPage, type TargetPeriod, fetchTargets } from '../api/targets'
+import {
+  TARGETS_PAGE_SIZE,
+  type TargetItem,
+  type TargetOrder,
+  type TargetPage,
+  type TargetPeriod,
+  fetchTargets,
+} from '../api/targets'
 import AppButton from '../components/AppButton.vue'
 import DataTable from '../components/DataTable.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -20,8 +30,10 @@ import PageHeader from '../components/PageHeader.vue'
 import PagerNav from '../components/PagerNav.vue'
 import ProportionBar from '../components/ProportionBar.vue'
 import ScopeSwitch from '../components/ScopeSwitch.vue'
-import { MAX_QUERY_LENGTH, normalizeQuery, scopeToQuery } from '../feedFilter'
-import { formatCount, formatDate, label, plural } from '../labels'
+import { MAX_QUERY_LENGTH, normalizeQuery } from '../feedFilter'
+import { PERIOD_NAME, PERIOD_SINCE, formatCount, formatDate, label, plural } from '../labels'
+import { useListSteps } from '../panelSteps'
+import { isTargetsScreen } from '../router/screens'
 import {
   TARGET_ORDERS,
   TARGET_PERIODS,
@@ -40,20 +52,6 @@ const errorState = useTemplateRef<InstanceType<typeof ErrorState>>('error-state'
 /** How long the name may rest before it goes into the address (and the catalogue is asked again). */
 const TYPING_PAUSE_MS = 300
 
-/** The period in the subtitle: „{N} celów w postach z …”. */
-const PERIOD_SINCE: Record<TargetPeriod, string> = {
-  yesterday: 'wczoraj',
-  '7d': 'ostatnich 7 dni',
-  '30d': 'ostatnich 30 dni',
-}
-
-/** The period in the table's caption: „Cele z liczbą postów i udziałem stanowisk, …”. */
-const PERIOD_NAME: Record<TargetPeriod, string> = {
-  yesterday: 'wczoraj',
-  '7d': 'ostatnie 7 dni',
-  '30d': 'ostatnie 30 dni',
-}
-
 /** The longest period: the empty catalogue of a shorter one leads to it. */
 const LONGEST_PERIOD: TargetPeriod = '30d'
 
@@ -65,7 +63,10 @@ const PERIOD_OPTIONS: readonly GroupOption<TargetPeriod>[] = TARGET_PERIODS.map(
 /** The catalogue in the address; unknown values are the defaults. */
 const query = computed(() => targetsFromQuery(route.query))
 
-/** The page on screen: what was asked for, with its answer. */
+/**
+ * The page on screen: what was asked for, with its answer. The catalogue always asks for a period, which the answer
+ * echoes; its words come from the query (`period` of an answer is `null` only for a day, S-59).
+ */
 const shown = ref<{ query: TargetsQuery; result: TargetPage } | null>(null)
 
 /**
@@ -117,8 +118,8 @@ const scopeCounts = computed<ScopeCounts | null>(() =>
 /** „11 celów w postach z ostatnich 30 dni”, from the answer on screen while it counts the address's period and name. */
 const subtitle = computed(() => {
   if (failed.value || !shownCountsCurrent.value || !shown.value) return undefined
-  const { total, period } = shown.value.result
-  return `${formatCount(total)} ${plural(total, 'cel', 'cele', 'celów')} w postach z ${PERIOD_SINCE[period]}`
+  const { total } = shown.value.result
+  return `${formatCount(total)} ${plural(total, 'cel', 'cele', 'celów')} w postach z ${PERIOD_SINCE[shown.value.query.period]}`
 })
 
 /** The period's days as the design writes a range: „13.10–19.10.2026”, or one day „19.10.2026”. */
@@ -130,8 +131,8 @@ function periodDays(from: string, to: string): string {
 
 const caption = computed(() => {
   if (!shown.value) return 'Cele z liczbą postów i udziałem stanowisk'
-  const { period, from, to } = shown.value.result
-  return `Cele z liczbą postów i udziałem stanowisk, ${PERIOD_NAME[period]} (${periodDays(from, to)})`
+  const { from, to } = shown.value.result
+  return `Cele z liczbą postów i udziałem stanowisk, ${PERIOD_NAME[shown.value.query.period]} (${periodDays(from, to)})`
 })
 
 /** The rows with their pager are on screen, so a page change can leave them there. */
@@ -166,9 +167,83 @@ const resultText = computed(() => {
 /** What the button of the order says: the order on screen in the address. */
 const orderText = computed(() => `Kolejność: ${label('targetOrder', query.value.order)}`)
 
-/** The list of a target's posts, in the scope of the catalogue: its key is the list's filter by target. */
-function postsOf(key: string) {
-  return { name: 'posts', query: { q: key, ...scopeToQuery(query.value.scope) } }
+/** A target's card over the catalogue, with the catalogue's keys: closing it leaves the catalogue as it was. */
+function cardOf(key: string) {
+  return { name: 'target', params: { name: key }, query: route.query }
+}
+
+// --- a target's card over the catalogue ---------------------------------------------------------
+/** The rows of the page on screen, for the card over the catalogue (its child route); none while none are shown. */
+const panelItems = computed(() => (listOnScreen.value && shown.value ? shown.value.result.items : []))
+
+/** The key of the target whose card is open over the catalogue, if any: its row is the selected one. */
+const openKey = computed(() =>
+  route.name === 'target' && typeof route.params.name === 'string' ? route.params.name : null,
+)
+
+/**
+ * A card is open over the catalogue: a page that ends loading under it (another scope from the card's switch, a step's
+ * page) neither scrolls nor takes the focus, which the panel holds over the inert catalogue.
+ */
+function panelOpen(): boolean {
+  return openKey.value !== null
+}
+
+/**
+ * The card's steps (src/panelSteps.ts): the open target's place in the whole catalogue, from the page on screen (none
+ * when it is not on that page, with no table on screen, and while another list loads), and the step to the previous or
+ * the next target, across the page's edge too.
+ */
+const { position, stepping, stepError, step, completeCrossing, failCrossing, restoring } = useListSteps({
+  shown: () =>
+    shown.value
+      ? { page: shown.value.query.page, items: shown.value.result.items, total: shown.value.result.total }
+      : null,
+  ready: () => listOnScreen.value && loading.value?.kind !== 'fresh',
+  pageSize: TARGETS_PAGE_SIZE,
+  pages: () => pages.value,
+  openId: () => openKey.value,
+  idOf: (item: TargetItem) => item.key,
+  itemRoute: (name, query) => ({ name: 'target', params: { name }, query }),
+  list: () => query.value,
+  sameList: sameTargetsList,
+  page: () => query.value.page,
+  dropLoad: () => {
+    loading.value = null
+  },
+})
+
+/** The names of the rows on screen by their target's key, for the focus to come back to one when its card closes. */
+const rows = new Map<string, HTMLElement>()
+
+function setRow(key: string, link: Element | ComponentPublicInstance | null): void {
+  const element = link && '$el' in link ? (link.$el as HTMLElement) : null
+  if (element) rows.set(key, element)
+  else rows.delete(key)
+}
+
+/**
+ * The focus is on a row's name: its card has just closed into another scope ("back" after the card's own switch), and
+ * the catalogue loading that scope keeps the same rows, so the focus stays on the name instead of going to the heading.
+ */
+function rowFocused(): boolean {
+  return [...rows.values()].some((row) => row === document.activeElement)
+}
+
+/** Set while the view goes: the panel over it goes with it, and nothing is left to take the focus. */
+let leaving = false
+
+/**
+ * The card of a target is gone (closed, or "back"): the focus goes back to that target's name in its row, or to the
+ * heading when the target is not on this page. Once the panel has left the page, so the catalogue is no longer inert.
+ */
+function onPanelClosed(key: string): void {
+  void nextTick(() => {
+    if (leaving) return
+    const row = rows.get(key)
+    if (row) row.focus()
+    else header.value?.focus()
+  })
 }
 
 async function load(target: TargetsQuery, kind: LoadKind, after: After): Promise<void> {
@@ -177,21 +252,22 @@ async function load(target: TargetsQuery, kind: LoadKind, after: After): Promise
   // A retry keeps its error until the answer; any other load replaces it.
   if (kind !== 'retry') failed.value = false
   try {
-    const result = await fetchTargets(target.period, target.scope, target.q ?? '', target.order, target.page)
+    const result = await fetchTargets({ period: target.period }, target.scope, target.q ?? '', target.order, target.page)
     if (id !== latestLoad) return
     shown.value = { query: target, result }
     failed.value = false
     loading.value = null
+    // The card's new rows first, so the target the step comes to is one of them.
     await nextTick()
-    if (id !== latestLoad) return
+    if (id !== latestLoad || completeCrossing() || panelOpen()) return
     if (after === 'top') window.scrollTo({ top: 0 })
-    if (after !== 'none') header.value?.focus()
+    if (after !== 'none' && !rowFocused()) header.value?.focus()
   } catch {
-    if (id !== latestLoad) return
+    if (id !== latestLoad || (await failCrossing())) return
     failed.value = true
     loading.value = null
     await nextTick()
-    if (id !== latestLoad) return
+    if (id !== latestLoad || panelOpen()) return
     if (after === 'top') {
       window.scrollTo({ top: 0 })
       header.value?.focus()
@@ -283,6 +359,7 @@ function showLongest(): void {
 }
 
 onBeforeUnmount(() => {
+  leaving = true
   latestLoad++
   cancelTyping()
 })
@@ -293,18 +370,19 @@ onBeforeUnmount(() => {
 watch(
   query,
   (next, previous) => {
-    // Leaving the view for another page of the shell: its address is not the catalogue's.
-    if (route.name !== 'targets') return
+    // Leaving the view for another page of the shell: its address is not the catalogue's (nor a card's over it).
+    if (!isTargetsScreen(route)) return
     if (previous === undefined) {
       void load(next, 'fresh', 'none')
       return
     }
     const sameList = sameTargetsList(next, previous)
     if (sameList && next.page === previous.page) return
-    // Back to the page on screen while another one loads ("Następne", then back): that load is dropped.
+    // Back to the page on screen while another one loads ("Następne", then back), or after a step's page failed: that
+    // load is dropped and nothing is fetched; the view goes to the top and the heading, unless a card is open over it.
     if (
       sameList &&
-      loading.value?.kind === 'page' &&
+      (loading.value?.kind === 'page' || restoring()) &&
       shown.value !== null &&
       sameTargetsList(shown.value.query, next) &&
       shown.value.query.page === next.page
@@ -312,6 +390,7 @@ watch(
       latestLoad++
       loading.value = null
       void nextTick(() => {
+        if (panelOpen()) return
         window.scrollTo({ top: 0 })
         header.value?.focus()
       })
@@ -392,8 +471,8 @@ watch(
         icon="i-inbox"
         title="Brak celów w tym okresie"
       >
-        Żaden oceniony post z {{ PERIOD_SINCE[shown.result.period] }} nie wskazuje celu.
-        <template v-if="shown.result.period !== LONGEST_PERIOD" #action>
+        Żaden oceniony post z {{ PERIOD_SINCE[shown.query.period] }} nie wskazuje celu.
+        <template v-if="shown.query.period !== LONGEST_PERIOD" #action>
           <AppButton @click="showLongest">Pokaż {{ label('targetPeriod', LONGEST_PERIOD) }}</AppButton>
         </template>
       </EmptyState>
@@ -422,9 +501,14 @@ watch(
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in shown.result.items" :key="item.key">
+            <tr v-for="item in shown.result.items" :key="item.key" :class="{ 'is-selected': item.key === openKey }">
               <th scope="row" class="name">
-                <RouterLink :to="postsOf(item.key)">{{ item.name }}</RouterLink>
+                <RouterLink
+                  :ref="(link) => setRow(item.key, link)"
+                  :to="cardOf(item.key)"
+                  :aria-current="item.key === openKey ? 'true' : undefined"
+                  >{{ item.name }}</RouterLink
+                >
                 {{ ' ' }}
                 <span class="kind">{{ label('targetKind', item.kind) }}</span>
               </th>
@@ -450,6 +534,16 @@ watch(
         />
       </template>
     </div>
+    <!-- A target's card opened from the catalogue, in a panel over it (views/TargetPanel.vue), with the rows of the page
+         on screen. -->
+    <RouterView
+      :items="panelItems"
+      :position="position"
+      :stepping="stepping"
+      :step-error="stepError"
+      @closed="onPanelClosed"
+      @step="step"
+    />
   </section>
 </template>
 

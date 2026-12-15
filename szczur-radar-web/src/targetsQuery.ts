@@ -4,7 +4,7 @@
 // defaults (`7d`, `investment`, `posts`, the first page, no text) write no key.
 import type { LocationQuery } from 'vue-router'
 import type { PostScope } from './api/posts'
-import type { TargetOrder, TargetPeriod } from './api/targets'
+import type { TargetOrder, TargetPeriod, TargetRange } from './api/targets'
 import { first, normalizeQuery, oneOf, pageFromQuery, scopeFromQuery, scopeToQuery } from './feedFilter'
 
 /** The periods in the order of the group „Okres” (posts/TargetPeriod). */
@@ -39,6 +39,11 @@ export function targetsFromQuery(query: LocationQuery): TargetsQuery {
     order: oneOf(TARGET_ORDERS, first(query.order)) ?? DEFAULT_ORDER,
     page: pageFromQuery(query),
   }
+}
+
+/** The days the catalogue in the address counts, and a target's card over it: its period. */
+export function targetsRange(query: LocationQuery): TargetRange {
+  return { period: targetsFromQuery(query).period }
 }
 
 /** The address keys of the catalogue, only those that are not the default, in a fixed order. */

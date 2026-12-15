@@ -2,6 +2,8 @@ package pl.szczurradar.api.posts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 /**
@@ -11,6 +13,10 @@ import org.junit.jupiter.api.Test;
  * and each page choosing its posts' ids before it reads their rows. A shape that looks equal can plan otherwise (a
  * switch {@code IS NULL OR EXISTS}, {@code lower()} of the parameter at every row, the rows of {@code posts} read
  * before the page is cut), so the SQL is the same byte for byte as measured.
+ * <p>
+ * Since S-54 each page has a text oldest first too ({@link PostOrder#OLDEST}): the same text with both columns of both
+ * {@code ORDER BY} ascending, and nothing else changed, so the index is read backwards and the page's posts come in
+ * the order of its ids.
  * <p>
  * This copy pins the measured text only; it is not a second definition of the feed. A change of the feed's SQL made
  * on purpose updates the copy here in the same commit, after measuring its routes again with {@code ReadCostProbe}.
@@ -35,6 +41,16 @@ class PostRepositoryQueriesTest {
 	private static final String PAGE_END = ") page JOIN posts p ON p.id = page.id"
 			+ " ORDER BY page.published_at DESC, page.id DESC";
 
+	private static final String PAGE_END_OLDEST = ") page JOIN posts p ON p.id = page.id"
+			+ " ORDER BY page.published_at ASC, page.id ASC";
+
+	/** Each page's text newest first, by the text of the same page oldest first. */
+	private static final Map<String, String> OLDEST = Map.of(PostRepository.FEED_PAGE_OLDEST, PostRepository.FEED_PAGE,
+			PostRepository.TARGET_FEED_PAGE_OLDEST, PostRepository.TARGET_FEED_PAGE,
+			PostRepository.SEARCH_FEED_INDEXED_OLDEST, PostRepository.SEARCH_FEED_INDEXED,
+			PostRepository.SEARCH_FEED_SCANNED_OLDEST, PostRepository.SEARCH_FEED_SCANNED,
+			PostRepository.SEARCH_TARGET_FEED_OLDEST, PostRepository.SEARCH_TARGET_FEED);
+
 	@Test
 	void theFeedsPageWithoutATargetConditionIsTheSameText() {
 		assertThat(PostRepository.FEED_PAGE).isEqualTo("SELECT p.* FROM (SELECT p.id, p.published_at" + FEED_POSTS
@@ -58,6 +74,48 @@ class PostRepositoryQueriesTest {
 	@Test
 	void theFeedsCountWithATargetConditionIsTheSameText() {
 		assertThat(PostRepository.TARGET_FEED_COUNT).isEqualTo("SELECT count(DISTINCT t.post_id)" + MATCHING_TARGETS);
+	}
+
+	/**
+	 * The end shared by the three searches' texts newest first, which orders and cuts their page (S-56), as measured:
+	 * built from smaller constants since S-54, but the same bytes.
+	 */
+	@Test
+	void theSearchesPageEndIsTheSameText() {
+		assertThat(PostRepository.SEARCH_PAGE_END).isEqualTo("), counts AS (SELECT count(*) FILTER (WHERE investment)"
+				+ " AS investment, count(*) AS all_posts FROM matching),"
+				+ " page AS (SELECT id, published_at FROM matching WHERE investment OR NOT CAST(:investmentOnly AS boolean)"
+				+ " ORDER BY published_at DESC, id DESC LIMIT :size OFFSET :offset)"
+				+ " SELECT c.investment, c.all_posts, page.id FROM counts c LEFT JOIN page ON true"
+				+ " ORDER BY page.published_at DESC, page.id DESC");
+	}
+
+	@Test
+	void theFeedsPageWithoutATargetConditionOldestFirstIsTheSameTextAscending() {
+		assertThat(PostRepository.FEED_PAGE_OLDEST).isEqualTo("SELECT p.* FROM (SELECT p.id, p.published_at"
+				+ FEED_POSTS + " AND (p.investment OR NOT CAST(:investmentOnly AS boolean))"
+				+ " ORDER BY p.published_at ASC, p.id ASC LIMIT :size OFFSET :offset" + PAGE_END_OLDEST);
+	}
+
+	@Test
+	void theFeedsPageWithATargetConditionOldestFirstIsTheSameTextAscending() {
+		assertThat(PostRepository.TARGET_FEED_PAGE_OLDEST).isEqualTo("SELECT p.* FROM (SELECT t.post_id AS id,"
+				+ " t.published_at" + MATCHING_TARGETS + " GROUP BY t.post_id, t.published_at"
+				+ " ORDER BY t.published_at ASC, t.post_id ASC LIMIT :size OFFSET :offset" + PAGE_END_OLDEST);
+	}
+
+	/**
+	 * Every text oldest first, the three searches' too, is its text newest first with each {@code DESC} ascending:
+	 * both columns of the page's ids and of its rows, nothing else.
+	 */
+	@Test
+	void eachPageOldestFirstDiffersFromItsTextNewestFirstOnlyInTheOrder() {
+		OLDEST.forEach((oldest, newest) -> {
+			assertThat(newest).as(newest).doesNotContain(" ASC");
+			// Four: both columns of both ORDER BY.
+			assertThat(newest.split(" DESC", -1)).as(newest).hasSize(5);
+			assertThat(oldest).as(oldest).doesNotContain("DESC").isEqualTo(newest.replace(" DESC", " ASC"));
+		});
 	}
 
 }

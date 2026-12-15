@@ -7,9 +7,12 @@ import appIcon from './components/AppIcon.vue?raw'
 import appShell from './components/AppShell.vue?raw'
 import authLayout from './components/AuthLayout.vue?raw'
 import dataTable from './components/DataTable.vue?raw'
+import dayTargetCard from './components/DayTargetCard.vue?raw'
+import overviewView from './views/OverviewView.vue?raw'
 import emptyState from './components/EmptyState.vue?raw'
 import errorState from './components/ErrorState.vue?raw'
 import feedFilter from './components/FeedFilter.vue?raw'
+import figureTile from './components/FigureTile.vue?raw'
 import filterChips from './components/FilterChips.vue?raw'
 import formField from './components/FormField.vue?raw'
 import iconSprite from './components/IconSprite.vue?raw'
@@ -18,6 +21,7 @@ import notificationBell from './components/NotificationBell.vue?raw'
 import notificationMenu from './components/NotificationMenu.vue?raw'
 import optionGroup from './components/OptionGroup.vue?raw'
 import pageHeader from './components/PageHeader.vue?raw'
+import panelSteps from './components/PanelSteps.vue?raw'
 import pagerNav from './components/PagerNav.vue?raw'
 import postAssessment from './components/PostAssessment.vue?raw'
 import postInspector from './components/PostInspector.vue?raw'
@@ -25,8 +29,11 @@ import postPanelBar from './components/PostPanelBar.vue?raw'
 import postRow from './components/PostRow.vue?raw'
 import proportionBar from './components/ProportionBar.vue?raw'
 import scopeSwitch from './components/ScopeSwitch.vue?raw'
+import searchField from './components/SearchField.vue?raw'
 import sidePanel from './components/SidePanel.vue?raw'
 import stanceText from './components/StanceText.vue?raw'
+import targetCardContent from './components/TargetCardContent.vue?raw'
+import targetPanelBar from './components/TargetPanelBar.vue?raw'
 import statusBadge from './components/StatusBadge.vue?raw'
 import statusMessage from './components/StatusMessage.vue?raw'
 import themeToggle from './components/ThemeToggle.vue?raw'
@@ -42,6 +49,7 @@ import kitchenSinkView from './views/KitchenSinkView.vue?raw'
 import loginView from './views/LoginView.vue?raw'
 import postPanel from './views/PostPanel.vue?raw'
 import runDetailView from './views/RunDetailView.vue?raw'
+import targetPanel from './views/TargetPanel.vue?raw'
 import targetsView from './views/TargetsView.vue?raw'
 
 type Theme = 'light' | 'dark'
@@ -161,6 +169,7 @@ const CLEANED: Record<string, string> = {
   'src/components/SidePanel.vue': sidePanel,
   'src/components/PostInspector.vue': postInspector,
   'src/components/PostPanelBar.vue': postPanelBar,
+  'src/components/PanelSteps.vue': panelSteps,
   'src/views/PostPanel.vue': postPanel,
   'src/components/FeedFilter.vue': feedFilter,
   'src/components/FilterChips.vue': filterChips,
@@ -184,7 +193,14 @@ const CLEANED: Record<string, string> = {
   'src/components/ScopeSwitch.vue': scopeSwitch,
   'src/components/ProportionBar.vue': proportionBar,
   'src/components/OptionGroup.vue': optionGroup,
+  'src/components/SearchField.vue': searchField,
   'src/views/TargetsView.vue': targetsView,
+  'src/views/TargetPanel.vue': targetPanel,
+  'src/components/TargetPanelBar.vue': targetPanelBar,
+  'src/components/TargetCardContent.vue': targetCardContent,
+  'src/components/FigureTile.vue': figureTile,
+  'src/components/DayTargetCard.vue': dayTargetCard,
+  'src/views/OverviewView.vue': overviewView,
 }
 
 /** The hardcoded-value scan of /10x-ui: colour literals, arbitrary values and palette classes. */

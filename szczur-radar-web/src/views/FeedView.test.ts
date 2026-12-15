@@ -4,7 +4,7 @@ import { createMemoryHistory, viewDepthKey } from 'vue-router'
 import { fetchMe } from '../api/auth'
 import { type PostItem, type PostPage, type PostScope, type ScopeCounts, fetchPosts } from '../api/posts'
 import { resetSession } from '../auth/session'
-import type { PostPosition } from '../components/PostPanelBar.vue'
+import type { PanelPosition } from '../panelSteps'
 import { createAppRouter } from '../router'
 import FeedView from './FeedView.vue'
 
@@ -26,7 +26,7 @@ vi.mock('./PostPanel.vue', async () => {
       name: 'PostPanel',
       props: {
         items: { type: Array as () => PostItem[], default: () => [] },
-        position: { type: Object as () => PostPosition | null, default: null },
+        position: { type: Object as () => PanelPosition | null, default: null },
         stepping: { type: String, default: null },
         stepError: { type: String, default: null },
       },
@@ -94,12 +94,14 @@ function post(id: string, overrides: Partial<PostItem> = {}): PostItem {
 
 /** A response of `total` posts with the given items, in the default scope with `total` in both scopes. */
 function answer(items: PostItem[], total: number, page = 0): PostPage {
-  return { items, page, size: 50, total, scope: 'investment', scopeCounts: { investment: total, all: total } }
+  return {
+    items, page, size: 50, total, scope: 'investment', order: 'newest', scopeCounts: { investment: total, all: total },
+  }
 }
 
 /** A response in `scope` whose two scopes count `counts`; `total` is the count of `scope`. */
 function scoped(items: PostItem[], counts: ScopeCounts, scope: PostScope = 'investment', page = 0): PostPage {
-  return { items, page, size: 50, total: counts[scope], scope, scopeCounts: counts }
+  return { items, page, size: 50, total: counts[scope], scope, order: 'newest', scopeCounts: counts }
 }
 
 function never<T>(): Promise<T> {
@@ -840,14 +842,31 @@ describe('FeedView', () => {
       return wrapper.find(`form[role="search"] ${selector}`).element as HTMLInputElement | HTMLSelectElement
     }
 
+    /** The panel's field "Spółka lub temat" (the search field over the panel is a search field too). */
+    const TARGET_FIELD = '[role="group"] input[type="search"]'
+    const SEARCH_FIELD = 'input[aria-label="Szukaj w postach"]'
+
+    /** Opens the filter's panel under "Filtry". */
+    async function openFilters(wrapper: VueWrapper): Promise<void> {
+      await wrapper.find('form button[aria-expanded]').trigger('click')
+    }
+
     it('reads the filter from the address and fills the form', async () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 3))
-      const { wrapper } = await mountFeed('/posts?q=cdr&direction=bullish')
-      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'cdr', direction: 'bullish' }, 'investment')
-      expect(field(wrapper, 'input[type="search"]').value).toBe('cdr')
+      const { wrapper } = await mountFeed('/posts?q=cdr&direction=bullish&order=oldest')
+      expect(fetchPosts).toHaveBeenLastCalledWith(
+        0,
+        50,
+        { q: 'cdr', direction: 'bullish', order: 'oldest' },
+        'investment',
+      )
+      expect(field(wrapper, TARGET_FIELD).value).toBe('cdr')
+      expect(field(wrapper, SEARCH_FIELD).value).toBe('')
+      // Kind, stance and the order of the list.
       expect(wrapper.findAll('form select').map((select) => (select.element as HTMLSelectElement).value)).toEqual([
         '',
         'bullish',
+        'oldest',
       ])
     })
 
@@ -856,11 +875,12 @@ describe('FeedView', () => {
       const { wrapper, router } = await mountFeed('/posts?page=2', document.body)
       const heading = wrapper.find('h1').element
 
-      const text = wrapper.find('form input[type="search"]')
+      await openFilters(wrapper)
+      const text = wrapper.find(`form ${TARGET_FIELD}`)
       await text.setValue('xtb')
       await wrapper.findAll('form select')[0]!.setValue('company')
       ;(text.element as HTMLInputElement).focus()
-      await wrapper.find('form button[type="submit"]').trigger('click')
+      await button(wrapper, 'Filtruj').trigger('click')
       await flushPromises()
 
       expect(router.currentRoute.value.query).toEqual({ q: 'xtb', kind: 'company' })
@@ -873,10 +893,10 @@ describe('FeedView', () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('101')], 120))
       const { wrapper, router } = await mountFeed('/posts?q=xtb&page=2', document.body)
       const heading = wrapper.find('h1').element
-      const text = wrapper.find('form input[type="search"]').element as HTMLInputElement
+      const text = wrapper.find(`form ${SEARCH_FIELD}`).element as HTMLInputElement
       text.focus()
 
-      await wrapper.find('form button[type="submit"]').trigger('click')
+      await button(wrapper, 'Szukaj').trigger('click')
       await flushPromises()
 
       expect(router.currentRoute.value.query).toEqual({ q: 'xtb' })
@@ -889,6 +909,48 @@ describe('FeedView', () => {
       await flushPromises()
       expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 })
       expect(document.activeElement).toBe(heading)
+    })
+
+    it('applies the words of the search field with the applied filter and scope, from the first page, the focus staying on the field', async () => {
+      vi.mocked(fetchPosts).mockResolvedValue(answer([post('101')], 120))
+      const { wrapper, router } = await mountFeed('/posts?q=orlen&scope=all&page=2', document.body)
+      const search = wrapper.find(`form ${SEARCH_FIELD}`)
+      await search.setValue('zabka')
+      ;(search.element as HTMLInputElement).focus()
+      ;(search.element as HTMLInputElement).form!.requestSubmit()
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ search: 'zabka', q: 'orlen', scope: 'all' })
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { search: 'zabka', q: 'orlen' }, 'all')
+      expect(window.scrollTo).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(search.element)
+      expect(wrapper.find('ul[aria-label="Włączone filtry"]').findAll('button').map((chip) => chip.text())).toEqual([
+        'Szukaj: zabka',
+        'Cel: orlen',
+        'Wyczyść filtry',
+      ])
+      // The search is no key of the panel.
+      expect(wrapper.find('form button[aria-expanded]').text()).toBe('Filtry: 1')
+    })
+
+    it('takes the search off by its marker, emptying the field, and tells its empty result from an empty feed', async () => {
+      vi.mocked(fetchPosts).mockResolvedValueOnce(answer([], 0)).mockResolvedValue(answer([post('1')], 120))
+      const { wrapper, router } = await mountFeed('/posts?search=zzz', document.body)
+      expect(wrapper.find('.posts .state h2').text()).toBe('Brak postów dla tych filtrów')
+      expect(field(wrapper, SEARCH_FIELD).value).toBe('zzz')
+
+      const chip = wrapper
+        .find('ul[aria-label="Włączone filtry"]')
+        .findAll('button')
+        .find((candidate) => candidate.attributes('aria-label') === 'Usuń filtr: Szukaj: zzz')!
+      await chip.trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.fullPath).toBe('/posts')
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+      expect(field(wrapper, SEARCH_FIELD).value).toBe('')
+      // It was the only marker: the focus goes to "Filtry".
+      expect(document.activeElement).toBe(wrapper.find('form button[aria-expanded]').element)
     })
 
     it('keeps the filter when paging', async () => {
@@ -947,7 +1009,7 @@ describe('FeedView', () => {
       expect(router.currentRoute.value.fullPath).toBe('/posts')
       expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
       expect(wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
-      expect(field(wrapper, 'input[type="search"]').value).toBe('')
+      expect(field(wrapper, TARGET_FIELD).value).toBe('')
       // The button is gone with the empty result: the focus goes to the start of the list.
       expect(document.activeElement).toBe(wrapper.find('h1').element)
     })
@@ -1155,6 +1217,83 @@ describe('FeedView', () => {
       })
     })
 
+    describe('order of the list (S-54)', () => {
+      it('loads the list again from the first page when the order changes in the address, as a new filter', async () => {
+        vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 120))
+        const { wrapper, router } = await mountFeed('/posts?q=orlen')
+
+        await router.push('/posts?q=orlen&order=oldest')
+        await flushPromises()
+        expect(fetchPosts).toHaveBeenCalledTimes(2)
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'orlen', order: 'oldest' }, 'investment')
+
+        // From a later page to the first one in the default order: a new list (a skeleton), not a page change.
+        await router.push('/posts?q=orlen&order=oldest&page=2')
+        await flushPromises()
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts).mockReturnValueOnce(next.promise)
+        vi.mocked(window.scrollTo).mockClear()
+        await router.push('/posts?q=orlen')
+        await flushPromises()
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'orlen' }, 'investment')
+        expect(wrapper.find('.posts').attributes('aria-busy')).toBe('true')
+        expect(wrapper.find('ol > li').exists()).toBe(false)
+        next.resolve(answer([post('1')], 120))
+        await flushPromises()
+        expect(window.scrollTo).not.toHaveBeenCalled()
+      })
+
+      it('drops an unknown order from the address instead of sending it', async () => {
+        vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 120))
+        await mountFeed('/posts?order=zzz')
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, {}, 'investment')
+      })
+
+      it('is no filter for the result line and the empty states', async () => {
+        vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1')], 120))
+        const listed = await mountFeed('/posts?order=oldest')
+        expect(listed.wrapper.find('[role="status"]').text()).toBe('Posty inwestycyjne: 120')
+        listed.wrapper.unmount()
+
+        vi.mocked(fetchPosts).mockResolvedValueOnce(scoped([], { investment: 0, all: 0 }))
+        const empty = await mountFeed('/posts?order=oldest')
+        expect(empty.wrapper.find('.posts .state h2').text()).toBe('Brak ocenionych postów')
+      })
+
+      it('steps across the page’s edge in the same order, counting the place from the oldest post', async () => {
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts)
+          .mockResolvedValueOnce({ ...answer([post('1'), post('2')], 120), order: 'oldest' })
+          .mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountFeed('/posts/2?order=oldest', document.body)
+        const panel = wrapper.find('.panel-stub')
+        expect(panel.attributes('data-position')).toBe('2 z 120, true, true')
+
+        wrapper.findComponent({ name: 'PostPanel' }).vm.$emit('step', 'next')
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/posts/2?order=oldest&page=1')
+        expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { order: 'oldest' }, 'investment')
+
+        next.resolve({ ...answer([post('51'), post('52')], 120, 1), order: 'oldest' })
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/posts/51?order=oldest&page=1')
+        expect(wrapper.find('.panel-stub').attributes('data-position')).toBe('51 z 120, true, true')
+        expect(fetchPosts).toHaveBeenCalledTimes(2)
+      })
+
+      it('gives the panel no place while the list in another order loads', async () => {
+        const next = deferred<PostPage>()
+        vi.mocked(fetchPosts).mockResolvedValueOnce(answer([post('1'), post('2')], 120)).mockReturnValueOnce(next.promise)
+        const { wrapper, router } = await mountFeed('/posts/2')
+        expect(wrapper.find('.panel-stub').attributes('data-position')).toBe('2 z 120, true, true')
+
+        await router.push('/posts/2?order=oldest')
+        await flushPromises()
+        expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { order: 'oldest' }, 'investment')
+        expect(wrapper.find('.panel-stub').attributes('data-position')).toBe('')
+      })
+    })
+
     it('does not reload when the address changes outside the page and the filter', async () => {
       vi.mocked(fetchPosts).mockResolvedValue(answer([post('1')], 120))
       const { router } = await mountFeed('/posts?q=xtb')
@@ -1262,6 +1401,20 @@ describe('FeedView', () => {
       expect(option(wrapper, 'Wszystkie').attributes('disabled')).toBeDefined()
     })
 
+    it('keeps its counts while the list in another order loads, which counts the same posts', async () => {
+      vi.mocked(fetchPosts).mockResolvedValueOnce(scoped([post('1')], COUNTS)).mockReturnValue(never())
+      const { wrapper, router } = await mountFeed('/posts?q=xtb')
+
+      await router.push('/posts?q=xtb&order=oldest')
+      await flushPromises()
+
+      expect(fetchPosts).toHaveBeenLastCalledWith(0, 50, { q: 'xtb', order: 'oldest' }, 'investment')
+      expect(wrapper.find('.posts .loading-state').exists()).toBe(true)
+      expect(option(wrapper, 'Inwestycyjne').text()).toBe('Inwestycyjne 128')
+      expect(option(wrapper, 'Wszystkie').text()).toBe('Wszystkie 165')
+      expect(option(wrapper, 'Wszystkie').attributes('disabled')).toBeUndefined()
+    })
+
     it('keeps its counts while another page loads', async () => {
       vi.mocked(fetchPosts).mockResolvedValueOnce(scoped([post('1')], COUNTS)).mockReturnValue(never())
       const { wrapper } = await mountFeed()
@@ -1298,8 +1451,9 @@ describe('FeedView', () => {
       expect(router.currentRoute.value.query).toEqual({ q: 'orlen', direction: 'bullish', scope: 'all', page: '1' })
       expect(fetchPosts).toHaveBeenLastCalledWith(1, 50, { q: 'orlen', direction: 'bullish' }, 'all')
 
-      await wrapper.find('form input[type="search"]').setValue('kghm')
-      await wrapper.find('form button[type="submit"]').trigger('click')
+      await wrapper.find('form button[aria-expanded]').trigger('click')
+      await wrapper.find('form [role="group"] input[type="search"]').setValue('kghm')
+      await button(wrapper, 'Filtruj').trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.query).toEqual({ q: 'kghm', direction: 'bullish', scope: 'all' })
 

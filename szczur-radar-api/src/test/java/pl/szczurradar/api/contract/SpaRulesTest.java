@@ -49,12 +49,14 @@ import pl.szczurradar.api.pipeline.run.SourceFetchStatus;
 import pl.szczurradar.api.pipeline.run.StepStatus;
 import pl.szczurradar.api.posts.Post;
 import pl.szczurradar.api.posts.PostFilter;
+import pl.szczurradar.api.posts.PostOrder;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.posts.QualityStatus;
+import pl.szczurradar.api.posts.TargetCatalog;
 import pl.szczurradar.api.posts.TargetOrder;
 import pl.szczurradar.api.posts.TargetPeriod;
-import pl.szczurradar.api.posts.api.PostController;
+import pl.szczurradar.api.posts.api.PublicationDay;
 import pl.szczurradar.api.sources.Source;
 import pl.szczurradar.api.text.Whitespace;
 import pl.szczurradar.api.user.Role;
@@ -82,7 +84,9 @@ class SpaRulesTest {
 			"passwordMaxLength", Passwords.MAX_LENGTH,
 			"maxAssessmentAttempts", Post.MAX_ASSESSMENT_ATTEMPTS,
 			"pageMax", PageLimits.MAX_PAGE,
-			"dayMaxYear", PostController.MAX_YEAR);
+			"dayMaxYear", PublicationDay.MAX_YEAR,
+			"feedSearchMaxWords", PostFilter.MAX_SEARCH_WORDS,
+			"targetKeyMaxLength", TargetCatalog.MAX_KEY_LENGTH);
 
 	/**
 	 * The lists of values by their name in {@code rules.json}, which is the name of the SPA's {@code labels}
@@ -119,6 +123,7 @@ class SpaRulesTest {
 		values.put("notificationKind", NotificationKind.class);
 		values.put("postStage", PostStage.class);
 		values.put("postScope", PostScope.class);
+		values.put("postOrder", PostOrder.class);
 		values.put("targetPeriod", TargetPeriod.class);
 		values.put("targetOrder", TargetOrder.class);
 		values.put("resultSource", Provenance.Source.class);
@@ -131,7 +136,8 @@ class SpaRulesTest {
 
 	@Test
 	void theRegistryHasExactlyTheKnownSections() {
-		assertThat(keys(rules)).containsExactlyInAnyOrder("whitespace", "limits", "values", "errorCodes");
+		assertThat(keys(rules)).containsExactlyInAnyOrder("whitespace", "limits", "searchFold", "values",
+				"errorCodes");
 	}
 
 	@Test

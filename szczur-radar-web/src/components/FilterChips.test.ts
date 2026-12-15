@@ -49,6 +49,51 @@ describe('FilterChips', () => {
     expect(buttons[2]!.find('use').attributes('href')).toBe('#i-x')
   })
 
+  it('draws the words of the search as the first marker, "Szukaj: …", and emits search for it', async () => {
+    const wrapper = mountChips({ q: 'orlen', from: '2026-10-11', search: 'zabka promocje' })
+    const buttons = wrapper.findAll('li > button')
+    expect(buttons.map((button) => button.text())).toEqual([
+      'Szukaj: zabka promocje',
+      'Cel: orlen',
+      'Od 11.10.2026',
+      'Wyczyść filtry',
+    ])
+    expect(buttons[0]!.attributes('aria-label')).toBe('Usuń filtr: Szukaj: zabka promocje')
+    expect(buttons[0]!.find('use').attributes('href')).toBe('#i-x')
+    // The search alone is a filter: its marker and "Wyczyść filtry".
+    expect(mountChips({ search: 'zabka' }).findAll('li > button').map((button) => button.text())).toEqual([
+      'Szukaj: zabka',
+      'Wyczyść filtry',
+    ])
+
+    await buttons[0]!.trigger('click')
+    expect(wrapper.emitted('remove')).toEqual([['search']])
+  })
+
+  it('draws the order of the list as the last marker, "Kolejność: od najstarszych", and emits order for it', async () => {
+    const wrapper = mountChips({ order: 'oldest', to: '2026-10-12', q: 'orlen', search: 'zabka' })
+    const buttons = wrapper.findAll('li > button')
+    expect(buttons.map((button) => button.text())).toEqual([
+      'Szukaj: zabka',
+      'Cel: orlen',
+      'Do 12.10.2026',
+      'Kolejność: od najstarszych',
+      'Wyczyść filtry',
+    ])
+    expect(buttons[3]!.attributes('aria-label')).toBe('Usuń filtr: Kolejność: od najstarszych')
+    expect(buttons[3]!.find('use').attributes('href')).toBe('#i-x')
+    // The order alone is a marker and "Wyczyść filtry", though it narrows nothing.
+    expect(mountChips({ order: 'oldest' }).findAll('li > button').map((button) => button.text())).toEqual([
+      'Kolejność: od najstarszych',
+      'Wyczyść filtry',
+    ])
+    // The default order is no key: no marker.
+    expect(mountChips({ q: 'orlen' }).text()).not.toContain('Kolejność')
+
+    await buttons[3]!.trigger('click')
+    expect(wrapper.emitted('remove')).toEqual([['order']])
+  })
+
   it('names one day, a range across the year and a range open at one end', () => {
     const marker = (filter: PostFilter) => mountChips(filter).findAll('li > button')[0]!.attributes('aria-label')
     expect(marker({ from: '2026-10-11', to: '2026-10-11' })).toBe('Usuń filtr: 11.10.2026')
