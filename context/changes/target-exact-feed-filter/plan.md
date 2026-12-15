@@ -579,15 +579,15 @@ Projekt UI i jego prototypy dostają nazwę znacznika `q` i znacznik `target`. W
 
 #### Automated
 
-- [x] 4.1 Projekt: `design-check` `app`, `pages` (posts-filters, state-empty), `inventory` i `doc --stage 4` zielone
-- [x] 4.2 Wzorce: `npm run visual:docker` zielone po `npm run visual:update` dla `view-posts-empty`, `view-posts-filters`, `kitchen-sink-filtry`, `state-filtry-znacznik-focus`
-- [x] 4.3 Pełne bramki: `./mvnw -B verify`, `npm test && npm run build && npm run e2e`
-- [x] 4.4 Dokumenty: brak „at least the card's count” w `deploy-plan.md` i `q=<key>` odnośników kart w `REPOSITORY_GUIDELINES.md`; sekcja `target-exact-feed-filter` z linią Status
-- [x] 4.5 CI na PR zielone: `gh pr checks <PR> --watch`
-- [x] 4.6 PR env: V19 w pre-deploy i start API bez ERROR (`railway logs`)
-- [x] 4.7 PR env, agent z jednorazowym kontem admina: M karty celu i karty celu dnia równe liczbie listy po „Wszystkie posty o …”, znacznik „Cel: <klucz>”, `target=` w adresie; zrzuty w opisie PR
-- [ ] 4.8 Opis PR (wzorce F-06, koszt, V19) i komentarze w #214 i #217
-- [x] 4.9 Produkcja tylko do odczytu: PostgreSQL ≥ 18 i liczba wierszy `post_targets`, wpisane w opis V19 w `deploy-plan.md`
+- [x] 4.1 Projekt: `design-check` `app`, `pages` (posts-filters, state-empty), `inventory` i `doc --stage 4` zielone — 606dad27
+- [x] 4.2 Wzorce: `npm run visual:docker` zielone po `npm run visual:update` dla `view-posts-empty`, `view-posts-filters`, `kitchen-sink-filtry`, `state-filtry-znacznik-focus` — 606dad27
+- [x] 4.3 Pełne bramki: `./mvnw -B verify`, `npm test && npm run build && npm run e2e` — 606dad27
+- [x] 4.4 Dokumenty: brak „at least the card's count” w `deploy-plan.md` i `q=<key>` odnośników kart w `REPOSITORY_GUIDELINES.md`; sekcja `target-exact-feed-filter` z linią Status — 606dad27
+- [x] 4.5 CI na PR zielone: `gh pr checks <PR> --watch` — 606dad27
+- [x] 4.6 PR env: V19 w pre-deploy i start API bez ERROR (`railway logs`) — 606dad27
+- [x] 4.7 PR env, agent z jednorazowym kontem admina: M karty celu i karty celu dnia równe liczbie listy po „Wszystkie posty o …”, znacznik „Cel: <klucz>”, `target=` w adresie; zrzuty w opisie PR — b098ca4d
+- [x] 4.8 Opis PR (wzorce F-06, koszt, V19) i komentarze w #214 i #217 — 606dad27
+- [x] 4.9 Produkcja tylko do odczytu: PostgreSQL ≥ 18 i liczba wierszy `post_targets`, wpisane w opis V19 w `deploy-plan.md` — 606dad27
 
 #### Manual
 
