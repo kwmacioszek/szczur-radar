@@ -570,24 +570,24 @@ Projekt UI i jego prototypy dostają nazwę znacznika `q` i znacznik `target`. W
 
 #### Automated
 
-- [x] 3.1 Testy SPA: `cd szczur-radar-web && npm test`
-- [x] 3.2 Typy i build: `npm run build`
-- [x] 3.3 E2E: `npm run e2e`
-- [x] 3.4 Celowe złamanie: `FeedFilter.submit()` gubiący `target` czerwieni `FeedFilter.test.ts`, `q: key` w `TargetCardContent` czerwieni `TargetPanel.test.ts` i `e2e/target.spec.ts`; cofnięte
+- [x] 3.1 Testy SPA: `cd szczur-radar-web && npm test` — 4d3544a9
+- [x] 3.2 Typy i build: `npm run build` — 4d3544a9
+- [x] 3.3 E2E: `npm run e2e` — 4d3544a9
+- [x] 3.4 Celowe złamanie: `FeedFilter.submit()` gubiący `target` czerwieni `FeedFilter.test.ts`, `q: key` w `TargetCardContent` czerwieni `TargetPanel.test.ts` i `e2e/target.spec.ts`; cofnięte — 4d3544a9
 
 ### Phase 4: Projekt, wzorce, dokumenty i weryfikacja
 
 #### Automated
 
-- [ ] 4.1 Projekt: `design-check` `app`, `pages` (posts-filters, state-empty), `inventory` i `doc --stage 4` zielone
-- [ ] 4.2 Wzorce: `npm run visual:docker` zielone po `npm run visual:update` dla `view-posts-empty`, `view-posts-filters`, `kitchen-sink-filtry`, `state-filtry-znacznik-focus`
-- [ ] 4.3 Pełne bramki: `./mvnw -B verify`, `npm test && npm run build && npm run e2e`
-- [ ] 4.4 Dokumenty: brak „at least the card's count” w `deploy-plan.md` i `q=<key>` odnośników kart w `REPOSITORY_GUIDELINES.md`; sekcja `target-exact-feed-filter` z linią Status
+- [x] 4.1 Projekt: `design-check` `app`, `pages` (posts-filters, state-empty), `inventory` i `doc --stage 4` zielone
+- [x] 4.2 Wzorce: `npm run visual:docker` zielone po `npm run visual:update` dla `view-posts-empty`, `view-posts-filters`, `kitchen-sink-filtry`, `state-filtry-znacznik-focus`
+- [x] 4.3 Pełne bramki: `./mvnw -B verify`, `npm test && npm run build && npm run e2e`
+- [x] 4.4 Dokumenty: brak „at least the card's count” w `deploy-plan.md` i `q=<key>` odnośników kart w `REPOSITORY_GUIDELINES.md`; sekcja `target-exact-feed-filter` z linią Status
 - [ ] 4.5 CI na PR zielone: `gh pr checks <PR> --watch`
-- [ ] 4.6 PR env: V19 w pre-deploy i start API bez ERROR (`railway logs`)
+- [x] 4.6 PR env: V19 w pre-deploy i start API bez ERROR (`railway logs`)
 - [ ] 4.7 PR env, agent z jednorazowym kontem admina: M karty celu i karty celu dnia równe liczbie listy po „Wszystkie posty o …”, znacznik „Cel: <klucz>”, `target=` w adresie; zrzuty w opisie PR
 - [ ] 4.8 Opis PR (wzorce F-06, koszt, V19) i komentarze w #214 i #217
-- [ ] 4.9 Produkcja tylko do odczytu: PostgreSQL ≥ 18 i liczba wierszy `post_targets`, wpisane w opis V19 w `deploy-plan.md`
+- [x] 4.9 Produkcja tylko do odczytu: PostgreSQL ≥ 18 i liczba wierszy `post_targets`, wpisane w opis V19 w `deploy-plan.md`
 
 #### Manual
 

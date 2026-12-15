@@ -352,7 +352,9 @@ export const VIEWS: readonly View[] = [
       const main = page.getByRole('main')
       await expect(main.getByRole('heading', { level: 2, name: 'Brak postów dla tych filtrów', exact: true })).toBeVisible()
       await expect(feedScopeOption(main, 'Inwestycyjne 0')).toBeEnabled()
-      await expect(filterChips(main).getByRole('button', { name: 'Usuń filtr: Cel: zzz', exact: true })).toBeVisible()
+      await expect(
+        filterChips(main).getByRole('button', { name: 'Usuń filtr: Spółka lub temat: zzz', exact: true }),
+      ).toBeVisible()
       await freshnessLoaded(page)
     },
   },
@@ -361,10 +363,11 @@ export const VIEWS: readonly View[] = [
     risk: 'pole wyszukiwania ze słowami i otwarty panel filtrów z zakresem dat, kolejnością i znacznikami nie zmienia wyglądu i nie łamie dostępności',
     path: '/posts?search=zarzad&q=orlen&from=2026-10-11&to=2026-10-12&order=oldest',
     modes: { AUTH: 'user' },
-    // The filter in the address (the words of the search, a target and a range of days, as in the design's prototype,
-    // and the order "od najstarszych", S-54), the words in the search field, the markers over the list, and the panel
-    // opened by a click on "Filtry: 2" (neither the search nor the order is counted): the pointer then leaves for the
-    // window's corner, so no hover is on the screenshot (and a click gives no focus ring).
+    // The filter in the address (the words of the search, a part of a target typed in "Spółka lub temat" and a range of
+    // days, as in the design's prototype, and the order "od najstarszych", S-54), the words in the search field, the
+    // markers over the list, and the panel opened by a click on "Filtry: 2" (neither the search nor the order is
+    // counted): the pointer then leaves for the window's corner, so no hover is on the screenshot (and a click gives no
+    // focus ring).
     ready: async (page) => {
       const main = page.getByRole('main')
       await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
@@ -372,7 +375,7 @@ export const VIEWS: readonly View[] = [
       await expect(main.getByRole('searchbox', { name: 'Szukaj w postach', exact: true })).toHaveValue('zarzad')
       await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
         'Szukaj: zarzad',
-        'Cel: orlen',
+        'Spółka lub temat: orlen',
         '11.10–12.10.2026',
         'Kolejność: od najstarszych',
       ])
@@ -913,6 +916,7 @@ export const STATES: readonly State[] = [
     name: 'state-filtry-znacznik-focus',
     risk: 'pierścień fokusu znacznika filtra nie zmienia wyglądu',
     region: 'Filtry',
+    // The target's key from a card, a marker of the kitchen sink's first sample (`twoKeyFilter`), the only "Cel: orlen".
     control: (region) => region.getByRole('button', { name: 'Usuń filtr: Cel: orlen', exact: true }),
     state: 'focus',
   },

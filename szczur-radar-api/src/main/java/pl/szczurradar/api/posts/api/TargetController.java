@@ -166,7 +166,8 @@ class TargetController {
 	/**
 	 * A target's card.
 	 *
-	 * @param key the normalized key: the target's identity, and the {@code q} of the list of its posts
+	 * @param key the normalized key: the target's identity, and the {@code target} of the list of its posts, which
+	 *     holds exactly the posts the card counts
 	 * @param name its most frequent form; the key when no post of the period names it
 	 * @param kind its most frequent kind; {@code null} when no post of the period names it
 	 * @param period the period asked for; {@code null} for one {@code day}
@@ -200,7 +201,7 @@ class TargetController {
 	 * One target of the catalogue ({@link TargetRow}).
 	 *
 	 * @param key the anchor text without case and without a leading {@code #}: the target's identity, and the
-	 *     {@code q} of the list of its posts
+	 *     {@code target} of the list of its posts
 	 * @param name its most frequent form
 	 * @param posts the posts naming it: {@code bullish + bearish + other}
 	 * @param other the posts with any other stance on it, or with targets of it in different stances
