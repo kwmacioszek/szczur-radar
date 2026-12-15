@@ -68,6 +68,30 @@ class AnchorTextTest {
 		assertThat(AnchorText.normalize("###")).isEmpty();
 	}
 
+	/**
+	 * Lower case can leave a text that is not NFC; the last NFC makes the rule a fixed point, so a key the SPA sends
+	 * back from {@code /api/targets} normalizes to itself (random texts of {@code TargetKeyRuleIT}'s corpus).
+	 */
+	@ParameterizedTest
+	@MethodSource("textsNotNfcAfterLowerCase")
+	void normalizingIsAFixedPointWhereLowerCaseLeavesATextNotNfc(String text, String key) {
+		assertThat(AnchorText.normalize(text)).isEqualTo(key);
+		assertThat(AnchorText.normalize(AnchorText.normalize(text))).isEqualTo(AnchorText.normalize(text));
+	}
+
+	static Stream<Arguments> textsNotNfcAfterLowerCase() {
+		return Stream.of(
+				// İ + U+033B lowers to i U+0307 U+033B, out of canonical order.
+				Arguments.of("\u03e5\u1edcW\u0130\u033b",
+						"\u03e5\u1eddwi\u033b\u0307"),
+				// H + U+0331 lowers to h + U+0331, which composes to ẖ.
+				Arguments.of("\u0453H\u0331\ud83a\udd26",
+						"\u0453\u1e96\ud83a\udd26"),
+				// W + U+030A lowers to w + U+030A, which composes to ẘ.
+				Arguments.of("W\u030a\u1ed8#\ud801\udc32\u206c\ud801\udc18\ud801\udc1e\u03c4\u3038",
+						"\u1e98\u1ed9#\ud801\udc32\u206c\ud801\udc40\ud801\udc46\u03c4\u3038"));
+	}
+
 	@Test
 	void theCaseIsLoweredInTheRootLocaleWhateverTheDefault() {
 		Locale before = Locale.getDefault();

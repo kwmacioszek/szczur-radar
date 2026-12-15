@@ -713,7 +713,7 @@ class ReadCostProbe {
 	/** A row of {@link PostRepository#TARGET_STANCES} as {@code findTargetStances} maps it. */
 	private static TargetStance stance(ResultSet result) throws SQLException {
 		return new TargetStance(result.getObject(1, UUID.class), result.getInt(5),
-				result.getObject(6, OffsetDateTime.class).toInstant(), result.getString(2),
+				result.getObject(6, OffsetDateTime.class).toInstant(), result.getString(2), result.getString(7),
 				TargetKind.fromValue(result.getString(3)), Direction.fromValue(result.getString(4)));
 	}
 

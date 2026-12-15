@@ -551,10 +551,10 @@ Projekt UI i jego prototypy dostają nazwę znacznika `q` i znacznik `target`. W
 
 #### Automated
 
-- [ ] 1.1 Testy fazy: `TargetKeyRuleIT`, `PostFactsIT`, `MigrationsIT`, `V17BackfillIT`, `TargetsApiIT`, `TargetCardApiIT`, `OverviewApiIT`, `JpaSchemaIT`, `TargetTallyTest` zielone
-- [ ] 1.2 Pełna bramka API: `cd szczur-radar-api && ./mvnw -B verify`
-- [ ] 1.3 Mutacje: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally`
-- [ ] 1.4 Celowe złamanie: `lower()` bez `pg_unicode_fast` czerwieni bazę `C` w `TargetKeyRuleIT`, `normalize(quote)` zamiast `key()` czerwieni `TargetTallyTest`; cofnięte
+- [x] 1.1 Testy fazy: `TargetKeyRuleIT`, `PostFactsIT`, `MigrationsIT`, `V17BackfillIT`, `TargetsApiIT`, `TargetCardApiIT`, `OverviewApiIT`, `JpaSchemaIT`, `TargetTallyTest` zielone
+- [x] 1.2 Pełna bramka API: `cd szczur-radar-api && ./mvnw -B verify`
+- [x] 1.3 Mutacje: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally`
+- [x] 1.4 Celowe złamanie: `lower()` bez `pg_unicode_fast` czerwieni bazę `C` w `TargetKeyRuleIT`, `normalize(quote)` zamiast `key()` czerwieni `TargetTallyTest`; cofnięte
 
 ### Phase 2: Filtr `target` na liście i pomiar (API)
 

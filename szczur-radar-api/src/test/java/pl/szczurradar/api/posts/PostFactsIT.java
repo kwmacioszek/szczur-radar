@@ -225,6 +225,27 @@ class PostFactsIT {
 				new TargetRow(1, Instant.parse(PUBLISHED_AT), "ŻÓŁĆ Ęą ŃŚŹ", "żółć ęą ńśź", "asset", "neutral"));
 	}
 
+	/**
+	 * Each target written gets its key ({@code post_targets.target_key}, V19) with no change of the writing: the
+	 * anchor normalized as {@code text/AnchorText} does, Polish capitals and white space of contract-v2.md §10
+	 * included; an anchor of {@code #} alone has the empty key.
+	 */
+	@Test
+	void eachTargetWrittenHasItsKey() {
+		UUID post = seeds.post(PostStage.ASSESSED, 0, PUBLISHED_AT);
+		Assessment ok = attempt(post, model("2026-10-12T08:00:00Z"), ContractFixtures.investment(List.of(
+				target("t1", TargetKind.COMPANY, "#Orlen", Direction.BULLISH, Assertiveness.UNHEDGED),
+				target("t2", TargetKind.COMPANY, "\u00a0# #PKN\u2003 ORLEN ", Direction.BEARISH,
+						Assertiveness.UNHEDGED),
+				target("t3", TargetKind.ASSET, "ŻÓŁĆ", Direction.NEUTRAL, Assertiveness.HEDGED),
+				target("t4", TargetKind.OTHER, "#", Direction.UNCLEAR, Assertiveness.UNHEDGED)), List.of()));
+
+		assertThat(facts.project(post, ok.getId())).isTrue();
+
+		assertThat(jdbc.queryForList("SELECT target_key FROM post_targets WHERE post_id = ? ORDER BY ordinal",
+				String.class, post)).containsExactly("orlen", "pkn orlen", "żółć", "");
+	}
+
 	@Test
 	void theMissingFactsComeFromTheNewestOkAssessmentAndAPostWithoutOneIsLeft() {
 		UUID twoOk = seeds.post(PostStage.ASSESSED, 0, PUBLISHED_AT);

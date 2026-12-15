@@ -34,9 +34,11 @@ import pl.szczurradar.api.text.Whitespace;
  * same tally of one day ({@link #day}).
  *
  * <ul>
- *   <li><b>Key:</b> the anchor text normalized as FR-011a compares anchors ({@link AnchorText#normalize}: without
- *       case and without a leading {@code #}, so {@code #orlen}, {@code Orlen} and {@code ORLEN} are one target,
- *       {@code Orlenu} another). A target whose key is empty ({@code #} alone) is left out.</li>
+ *   <li><b>Key:</b> the target's {@link TargetStance#key}, {@code post_targets.target_key}: the anchor text
+ *       normalized as FR-011a compares anchors, by the rule of {@link AnchorText#normalize} computed in the database
+ *       (its copy {@code target_key()}, V19), so the list of posts filtered by a target compares the same bytes
+ *       (without case and without a leading {@code #}, so {@code #orlen}, {@code Orlen} and {@code ORLEN} are one
+ *       target, {@code Orlenu} another). A target whose key is empty ({@code #} alone) is left out.</li>
  *   <li><b>Unit:</b> the pair (post, key). A post counts once for a key however many of its targets have it, in
  *       one stance: {@code bullish} → bullish, {@code bearish} → bearish, every other direction ({@code neutral},
  *       {@code mixed}, {@code unclear}, {@code not_expressed}) → other; {@code hedged} changes nothing. Targets of
@@ -74,7 +76,7 @@ public final class TargetTally {
 	 * called.
 	 */
 	private void add(TargetStance target, BiConsumer<String, TargetStance> counted) {
-		String key = AnchorText.normalize(target.quote());
+		String key = target.key();
 		if (key.isEmpty()) {
 			return;
 		}
@@ -162,7 +164,8 @@ public final class TargetTally {
 	 * of their {@code ordinal}, at most {@code limit} posts. Only those targets are held, not the other keys'.
 	 * Empty when no target has the key, or when {@code key} is empty (a target whose key is empty counts nowhere).
 	 *
-	 * @param key a key: normalized by {@link AnchorText#normalize}
+	 * @param key a key: normalized by {@link AnchorText#normalize}, compared with each target's
+	 *     {@link TargetStance#key}
 	 * @param limit from 0
 	 */
 	public static Optional<Card> card(String key, Stream<TargetStance> stances, int limit) {
@@ -171,7 +174,7 @@ public final class TargetTally {
 		}
 		Targets targets = new Targets();
 		KeyPosts posts = new KeyPosts();
-		stances.filter(target -> AnchorText.normalize(target.quote()).equals(key)).forEach(target -> {
+		stances.filter(target -> target.key().equals(key)).forEach(target -> {
 			targets.add(target);
 			posts.add(target);
 		});

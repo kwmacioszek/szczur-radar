@@ -524,10 +524,11 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 
 	/**
 	 * Every target of the posts published in {@code [from, until)}, one row each ({@link TargetStance}: the post, the
-	 * target's position, the post's publication, the anchor's text, the target's kind and the direction of the
-	 * author's stance), for the catalogue of targets and a target's card ({@link TargetCatalog}): the facts of the posts' latest {@code ok} assessments ({@code post_targets},
-	 * {@link PostFacts}), which only an assessed investment post has, so no scope changes the rows. The kind and the
-	 * direction are their table's closed sets.
+	 * target's position, the post's publication, the anchor's text, its key — {@code post_targets.target_key}, the
+	 * anchor normalized by {@code text/AnchorText}'s rule in the database (V19) —, the target's kind and the direction
+	 * of the author's stance), for the catalogue of targets and a target's card ({@link TargetCatalog}): the facts of
+	 * the posts' latest {@code ok} assessments ({@code post_targets}, {@link PostFacts}), which only an assessed
+	 * investment post has, so no scope changes the rows. The kind and the direction are their table's closed sets.
 	 * <p>
 	 * A stream read in pages of {@value #TARGET_STANCES_FETCH_SIZE} rows, so the caller groups the targets without
 	 * holding the rows: it needs an open transaction and must be closed.
@@ -535,7 +536,8 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	default Stream<TargetStance> findTargetStances(Instant from, Instant until) {
 		return findTargetStancesWith(from, until)
 			.map(row -> new TargetStance((UUID) row[0], ((Number) row[4]).intValue(), (Instant) row[5],
-					(String) row[1], TargetKind.fromValue((String) row[2]), Direction.fromValue((String) row[3])));
+					(String) row[1], (String) row[6], TargetKind.fromValue((String) row[2]),
+					Direction.fromValue((String) row[3])));
 	}
 
 	/** The rows {@link #findTargetStances} fetches from Postgres at a time. */
@@ -544,10 +546,10 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/**
 	 * {@link #findTargetStances}: the targets whose copy of the post's {@code published_at} is in
 	 * {@code [:from, :until)}, from the table of targets alone; rows of {@code (post id, anchor's text, kind,
-	 * direction, ordinal, published_at)}.
+	 * direction, ordinal, published_at, key)}, the key the column {@code target_key} (V19).
 	 */
-	String TARGET_STANCES = "SELECT t.post_id, t.quote, t.kind, t.direction, t.ordinal, t.published_at"
-			+ " FROM post_targets t WHERE t.published_at >= :from AND t.published_at < :until";
+	String TARGET_STANCES = "SELECT t.post_id, t.quote, t.kind, t.direction, t.ordinal, t.published_at,"
+			+ " t.target_key FROM post_targets t WHERE t.published_at >= :from AND t.published_at < :until";
 
 	/** {@link #TARGET_STANCES}, with the values {@link #findTargetStances} binds. */
 	@Query(value = TARGET_STANCES, nativeQuery = true)
