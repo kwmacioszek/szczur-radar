@@ -657,6 +657,46 @@ class PrEnvScenariosIT {
 		assertThat(monthKeys).as("Wykop's day is in 30d only").hasSizeGreaterThan(keys(week).size());
 	}
 
+	/**
+	 * #214's PR-env check "the card's M equals the list's M", on the recorded days: for every target of the catalogue
+	 * of 30 days in the scope {@code all}, its card counts as many posts as the list of posts filtered by its key
+	 * ({@code target}) on the catalogue's days in the same scope — the same set, not at least as many. The keys are
+	 * the catalogue's answer, never written here; among them are keys contained in another ({@code etf} in
+	 * {@code etfów}, {@code intel} in {@code artificial intelligence}), whose list by {@code q}, "contains", has more
+	 * posts than the card.
+	 */
+	@Test
+	void theCardOfEveryTargetCountsThePostsOfItsList() {
+		assertRangeOfTheDay(awaitEnded(startRange(DAY, DAY).getLast().id()));
+
+		JsonNode month = get("/api/targets?period=30d&scope=all&size=100");
+
+		assertThat(month.get("total").asInt()).as("one page holds every target").isPositive().isLessThanOrEqualTo(100);
+		String from = month.get("from").asString();
+		String to = month.get("to").asString();
+		List<String> keys = new ArrayList<>();
+		month.get("items").forEach(item -> keys.add(item.get("key").asString()));
+		List<String> widerByText = new ArrayList<>();
+		for (String key : keys) {
+			JsonNode card = get("/api/targets/card", "key", key, "period", "30d", "scope", "all");
+			JsonNode list = get("/api/posts", "target", key, "from", from, "to", to, "scope", "all", "size", "1");
+
+			assertThat(card.get("key").asString()).as("the card of %s", key).isEqualTo(key);
+			assertThat(list.get("total").asLong()).as("the list of %s", key)
+				.isPositive()
+				.isEqualTo(card.get("posts").asLong());
+			assertThat(list.get("scopeCounts")).as("the list's counts of %s", key).isEqualTo(card.get("scopeCounts"));
+			if (keys.stream().anyMatch(other -> !other.equals(key) && other.contains(key))) {
+				JsonNode byText = get("/api/posts", "q", key, "from", from, "to", to, "scope", "all", "size", "1");
+				if (byText.get("total").asLong() > card.get("posts").asLong()) {
+					widerByText.add(key);
+				}
+			}
+		}
+		assertThat(widerByText).as("keys contained in another key, whose list by q is longer than their card")
+			.isNotEmpty();
+	}
+
 	/** The keys of the rows of a catalogue page. */
 	private static Set<String> keys(JsonNode page) {
 		Set<String> keys = new HashSet<>();
@@ -763,6 +803,20 @@ class PrEnvScenariosIT {
 	private JsonNode get(String uri) {
 		MvcTestResult result = mvc.get().uri(uri).with(asAdmin()).exchange();
 		assertThat(result).as("GET " + uri).hasStatusOk();
+		return JSON.readTree(body(result));
+	}
+
+	/**
+	 * {@code GET path} with the admin's session and {@code params} as name–value pairs, each value sent as it is (a
+	 * key may hold {@code &}, {@code +} or a space): 200, its JSON.
+	 */
+	private JsonNode get(String path, String... params) {
+		MockMvcTester.MockMvcRequestBuilder request = mvc.get().uri(path).with(asAdmin());
+		for (int i = 0; i < params.length; i += 2) {
+			request = request.param(params[i], params[i + 1]);
+		}
+		MvcTestResult result = request.exchange();
+		assertThat(result).as("GET " + path + " " + String.join(" ", params)).hasStatusOk();
 		return JSON.readTree(body(result));
 	}
 

@@ -551,20 +551,20 @@ Projekt UI i jego prototypy dostają nazwę znacznika `q` i znacznik `target`. W
 
 #### Automated
 
-- [x] 1.1 Testy fazy: `TargetKeyRuleIT`, `PostFactsIT`, `MigrationsIT`, `V17BackfillIT`, `TargetsApiIT`, `TargetCardApiIT`, `OverviewApiIT`, `JpaSchemaIT`, `TargetTallyTest` zielone
-- [x] 1.2 Pełna bramka API: `cd szczur-radar-api && ./mvnw -B verify`
-- [x] 1.3 Mutacje: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally`
-- [x] 1.4 Celowe złamanie: `lower()` bez `pg_unicode_fast` czerwieni bazę `C` w `TargetKeyRuleIT`, `normalize(quote)` zamiast `key()` czerwieni `TargetTallyTest`; cofnięte
+- [x] 1.1 Testy fazy: `TargetKeyRuleIT`, `PostFactsIT`, `MigrationsIT`, `V17BackfillIT`, `TargetsApiIT`, `TargetCardApiIT`, `OverviewApiIT`, `JpaSchemaIT`, `TargetTallyTest` zielone — ea360c7d
+- [x] 1.2 Pełna bramka API: `cd szczur-radar-api && ./mvnw -B verify` — ea360c7d
+- [x] 1.3 Mutacje: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `TargetTally` — ea360c7d
+- [x] 1.4 Celowe złamanie: `lower()` bez `pg_unicode_fast` czerwieni bazę `C` w `TargetKeyRuleIT`, `normalize(quote)` zamiast `key()` czerwieni `TargetTallyTest`; cofnięte — ea360c7d
 
 ### Phase 2: Filtr `target` na liście i pomiar (API)
 
 #### Automated
 
-- [ ] 2.1 Testy fazy: `PostsApiIT`, `TargetCardApiIT`, `PrEnvScenariosIT`, `PostRepositoryIT`, `ContractRoutesIT`, `AuthorizationCompletenessIT`, `PostFilterTest`, `PostRepositoryQueriesTest` zielone
-- [ ] 2.2 Pełna bramka API: `cd szczur-radar-api && ./mvnw -B verify`
-- [ ] 2.3 Mutacje: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `PostFilter`
-- [ ] 2.4 Koszt: `ReadCostProbe` z progiem 450 ms; w `evidence/read-cost-target.md` trasy z warunkiem celu poza #217 ≤ 450 ms, trasa #217 podana z liczbami obu planów
-- [ ] 2.5 Celowe złamanie: `quote_lower LIKE` zamiast równości na `target_key` czerwieni `PostsApiIT` i scenariusz karta = lista w `PrEnvScenariosIT`; cofnięte
+- [x] 2.1 Testy fazy: `PostsApiIT`, `TargetCardApiIT`, `PrEnvScenariosIT`, `PostRepositoryIT`, `ContractRoutesIT`, `AuthorizationCompletenessIT`, `PostFilterTest`, `PostRepositoryQueriesTest` zielone
+- [x] 2.2 Pełna bramka API: `cd szczur-radar-api && ./mvnw -B verify`
+- [x] 2.3 Mutacje: `./mvnw -B -Pmutation test` bez nowych ocalałych mutantów `PostFilter`
+- [x] 2.4 Koszt: `ReadCostProbe` z progiem 450 ms; w `evidence/read-cost-target.md` trasy z warunkiem celu poza #217 ≤ 450 ms, trasa #217 podana z liczbami obu planów
+- [x] 2.5 Celowe złamanie: `quote_lower LIKE` zamiast równości na `target_key` czerwieni `PostsApiIT` i scenariusz karta = lista w `PrEnvScenariosIT`; cofnięte
 
 ### Phase 3: Filtr `target` w SPA
 

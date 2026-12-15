@@ -10,15 +10,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import pl.szczurradar.api.agents.assessor.contract.TargetKind;
-import pl.szczurradar.api.config.ApiError;
-import pl.szczurradar.api.config.ErrorCode;
 import pl.szczurradar.api.config.PageLimits;
 import pl.szczurradar.api.pipeline.PipelineRunService;
 import pl.szczurradar.api.posts.PostFilter;
@@ -31,7 +27,6 @@ import pl.szczurradar.api.posts.TargetOrder;
 import pl.szczurradar.api.posts.TargetPeriod;
 import pl.szczurradar.api.posts.TargetRow;
 import pl.szczurradar.api.posts.TargetTally;
-import pl.szczurradar.api.text.AnchorText;
 
 /**
  * The catalogue of targets (FR-037, FR-038, S-57): the targets of the posts of a period or of one day with how many
@@ -108,10 +103,10 @@ class TargetController {
 	 * ({@link TargetCatalog#card}).
 	 *
 	 * <ul>
-	 *   <li><b>{@code key}:</b> required; normalized as a key ({@code #ORLEN} is {@code orlen}), which then has to be
-	 *       non-empty and at most 100 characters. The key is equal, not contained: {@code orlen} is not
-	 *       {@code pkn orlen}. A query parameter, not a path segment: a key may have a {@code /}
-	 *       ({@code usd/pln}).</li>
+	 *   <li><b>{@code key}:</b> required; at most {@value TargetCatalog#MAX_KEY_LENGTH} UTF-16 units, normalized as a
+	 *       key ({@code #ORLEN} is {@code orlen}), which then has to be non-empty ({@link TargetKey}). The key is
+	 *       equal, not contained: {@code orlen} is not {@code pkn orlen}. A query parameter, not a path segment: a
+	 *       key may have a {@code /} ({@code usd/pln}).</li>
 	 *   <li><b>{@code period}</b> or <b>{@code day}</b>, and <b>{@code scope}:</b> as the catalogue's; the card is the
 	 *       same in both scopes (contract-v2.md D15), and {@code scopeCounts} are the key's posts, equal in both.</li>
 	 *   <li><b>Statements:</b> the key's posts newest first ({@code publishedAt}, then the id, both descending), each
@@ -129,13 +124,7 @@ class TargetController {
 	TargetCard card(@RequestParam String key, @RequestParam(required = false) @Nullable TargetPeriod period,
 			@RequestParam(required = false) @DateTimeFormat(pattern = PublicationDay.DAY) @Nullable LocalDate day,
 			@RequestParam(defaultValue = "investment") PostScope scope) {
-		if (key.length() > TargetCatalog.MAX_KEY_LENGTH) {
-			throw new InvalidKeyException();
-		}
-		String normalized = AnchorText.normalize(key);
-		if (normalized.isEmpty()) {
-			throw new InvalidKeyException();
-		}
+		String normalized = TargetKey.parse(key);
 		Days days = days(period, day);
 		TargetCatalogCard found = catalog.card(days.from(), days.to(), PipelineRunService.ZONE, normalized);
 		List<TargetStatement> statements = found.statements().stream().map(TargetStatement::of).toList();
@@ -166,26 +155,12 @@ class TargetController {
 		return new Days(applied, applied.from(to), to);
 	}
 
-	@ExceptionHandler(InvalidKeyException.class)
-	ResponseEntity<ApiError> invalidKey() {
-		return ApiError.response(ErrorCode.INVALID_REQUEST);
-	}
-
 	/**
 	 * The Warsaw days {@code [from, to]} of a request.
 	 *
 	 * @param period the period they are, {@code null} for one {@code day}
 	 */
 	private record Days(@Nullable TargetPeriod period, LocalDate from, LocalDate to) {
-	}
-
-	/** A card's {@code key} that is too long, or empty once normalized: a 400 {@code invalid_request}. */
-	private static final class InvalidKeyException extends RuntimeException {
-
-		InvalidKeyException() {
-			super("invalid target key");
-		}
-
 	}
 
 	/**

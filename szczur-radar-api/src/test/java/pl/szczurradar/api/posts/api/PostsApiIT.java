@@ -57,6 +57,7 @@ import pl.szczurradar.api.posts.PostFilter;
 import pl.szczurradar.api.posts.PostRepository;
 import pl.szczurradar.api.posts.PostSeeds;
 import pl.szczurradar.api.posts.PostStage;
+import pl.szczurradar.api.posts.TargetCatalog;
 import pl.szczurradar.api.raw.RawPayloadStore;
 import pl.szczurradar.api.user.Role;
 import pl.szczurradar.api.user.User;
@@ -521,6 +522,116 @@ class PostsApiIT {
 
 		assertFeed(feed("q", "cdr"), 0);
 		assertFeed(feed("q", "xtb"), 1, post);
+	}
+
+	/**
+	 * {@code target} is a target's key, equal, not contained: {@code orlen} is neither {@code PKN Orlen} nor
+	 * {@code Orlenu}, which {@code q=orlen} finds, while {@code #Orlen}, {@code ORLEN} and {@code orlen} are one key,
+	 * whichever form the request writes it in.
+	 */
+	@Test
+	void theTargetIsTheKeyEqualNotContained() {
+		UUID hashed = targetPost("2026-10-01T08:00:00Z", "#Orlen");
+		UUID capitals = targetPost("2026-10-01T09:00:00Z", "ORLEN");
+		UUID small = targetPost("2026-10-01T10:00:00Z", "orlen");
+		UUID longer = targetPost("2026-10-01T11:00:00Z", "PKN Orlen");
+		UUID inflected = targetPost("2026-10-01T12:00:00Z", "Orlenu");
+
+		assertFeed(feed("q", "orlen"), 5, inflected, longer, small, capitals, hashed);
+		for (String target : List.of("orlen", "#ORLEN", "Orlen", " # orlen ", "ORLEN")) {
+			assertFeed(feed("target", target), 3, small, capitals, hashed);
+		}
+		assertFeed(feed("target", "pkn orlen"), 1, longer);
+		assertFeed(feed("target", "#PKN  Orlen"), 1, longer);
+		assertFeed(feed("target", "orlenu"), 1, inflected);
+		assertFeed(feed("target", "orle"), 0);
+		assertFeed(feed("target", "pkn"), 0);
+	}
+
+	/**
+	 * A quote is under its key whatever its white space and composition: two spaces are one, and a letter written as
+	 * a base and its mark is the composed one. {@code q} compares the quote as written, so it finds neither.
+	 */
+	@Test
+	void aQuoteWithTwoSpacesOrADecomposedLetterIsUnderItsKey() {
+		UUID spaced = targetPost("2026-10-01T08:00:00Z", "PKN  Orlen");
+		UUID decomposed = targetPost("2026-10-01T09:00:00Z", "Z\u0307abka");
+
+		assertFeed(feed("target", "pkn orlen"), 1, spaced);
+		assertFeed(feed("target", "\u017Babka"), 1, decomposed);
+		assertFeed(feed("target", "z\u0307abka"), 1, decomposed);
+		assertFeed(feed("q", "pkn orlen"), 0);
+		assertFeed(feed("q", "\u017Babka"), 0);
+	}
+
+	/**
+	 * {@code target} holds together with every other condition (AND): {@code q}, {@code kind} and {@code direction}
+	 * on the same target, the days, the search, the scope and the order; both scope counts are the posts that match,
+	 * though the days have a post not investment related and a prefiltered one.
+	 */
+	@Test
+	void theTargetHoldsTogetherWithEveryOtherCondition() {
+		UUID first = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T08:00:00Z");
+		UUID second = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T09:00:00Z");
+		UUID nextDay = seeds.post(PostStage.ASSESSED, 0, "2026-10-12T08:00:00Z");
+		UUID contained = seeds.post(PostStage.ASSESSED, 0, "2026-10-11T10:00:00Z");
+		seeds.ok(first, "2026-10-13T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, "Orlen", Direction.BULLISH, Assertiveness.UNHEDGED),
+						target("t2", TargetKind.COMPANY, "PKO", Direction.BEARISH, Assertiveness.UNHEDGED)));
+		seeds.ok(second, "2026-10-13T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, "ORLEN", Direction.BULLISH, Assertiveness.HEDGED)));
+		seeds.ok(nextDay, "2026-10-13T08:00:00Z",
+				output(target("t1", TargetKind.MACRO_TOPIC, "#orlen", Direction.BEARISH, Assertiveness.UNHEDGED)));
+		seeds.ok(contained, "2026-10-13T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, "PKN Orlen", Direction.BULLISH, Assertiveness.UNHEDGED)));
+		seeds.ok(seeds.post(PostStage.ASSESSED, 0, "2026-10-11T11:00:00Z"), "2026-10-13T08:00:00Z", notInvestment());
+		seeds.prefiltered(seeds.post(PostStage.ASSESSED, 0, "2026-10-11T12:00:00Z"), "2026-10-13T08:00:00Z");
+		for (UUID post : List.of(first, nextDay, contained)) {
+			body(post, "Żabka rośnie, Orlen też.");
+		}
+		body(second, "Orlen bez zmian.");
+
+		for (String scope : List.of("investment", "all")) {
+			MvcTestResult byKey = feed("target", "orlen", "scope", scope);
+			assertFeed(byKey, 3, nextDay, second, first);
+			assertScope(byKey, scope, 3, 3);
+			MvcTestResult byDirection = feed("target", "orlen", "direction", "bullish", "scope", scope);
+			assertFeed(byDirection, 2, second, first);
+			assertScope(byDirection, scope, 2, 2);
+			MvcTestResult byKindAndDay = feed("target", "orlen", "kind", "company", "from", "2026-10-11", "to",
+					"2026-10-11", "scope", scope);
+			assertFeed(byKindAndDay, 2, second, first);
+			assertScope(byKindAndDay, scope, 2, 2);
+			MvcTestResult bySearch = feed("target", "orlen", "search", "zabka", "scope", scope);
+			assertFeed(bySearch, 2, nextDay, first);
+			assertScope(bySearch, scope, 2, 2);
+		}
+		// Every condition on the same target: PKO is bearish, Orlen is not, and no Orlen of the first post holds "pko".
+		assertFeed(feed("target", "orlen", "direction", "bearish"), 1, nextDay);
+		assertFeed(feed("target", "orlen", "kind", "macro_topic"), 1, nextDay);
+		assertFeed(feed("target", "orlen", "q", "pko"), 0);
+		assertFeed(feed("target", "orlen", "q", "RLE"), 3, nextDay, second, first);
+		assertFeed(feed("target", "pko", "direction", "bearish"), 1, first);
+		assertFeed(feed("target", "orlen", "order", "oldest"), 3, first, second, nextDay);
+		assertFeed(feed("target", "orlen", "search", "zabka", "order", "oldest"), 2, first, nextDay);
+		assertFeed(feed("target", "orlen", "page", "1", "size", "2"), 3, first);
+		assertFeed(feed("target", "orlen", "from", "2026-10-13"), 0);
+	}
+
+	/**
+	 * {@code target} is a key or a 400: blank, a lone {@code #}, more than {@value TargetCatalog#MAX_KEY_LENGTH}
+	 * UTF-16 units or a NUL character (which Postgres text cannot hold) is an invalid request; the longest key is not.
+	 */
+	@Test
+	void aTargetThatIsNoKeyIsAnInvalidRequest() {
+		for (String target : List.of("", " ", "#", " # ", "#\u00A0#", "a".repeat(TargetCatalog.MAX_KEY_LENGTH + 1),
+				"or\u0000len")) {
+			assertThat(feed("target", target)).as("[%s]", target)
+				.hasStatus(HttpStatus.BAD_REQUEST)
+				.bodyJson()
+				.isStrictlyEqualTo("{\"detail\":\"invalid_request\"}");
+		}
+		assertFeed(feed("target", "a".repeat(TargetCatalog.MAX_KEY_LENGTH)), 0);
 	}
 
 	@Test
@@ -1432,6 +1543,17 @@ class PostsApiIT {
 		UUID post = seeds.post(PostStage.ASSESSED, 0, publishedAt);
 		seeds.ok(post, "2026-10-13T08:00:00Z");
 		texts(post, ItemType.POST, title, body, "uzytkownik1", null);
+		return post;
+	}
+
+	/**
+	 * An assessed investment post published at {@code publishedAt} whose one target, a bullish company, is anchored
+	 * on {@code quote}.
+	 */
+	private UUID targetPost(String publishedAt, String quote) {
+		UUID post = seeds.post(PostStage.ASSESSED, 0, publishedAt);
+		seeds.ok(post, "2026-10-13T08:00:00Z",
+				output(target("t1", TargetKind.COMPANY, quote, Direction.BULLISH, Assertiveness.UNHEDGED)));
 		return post;
 	}
 

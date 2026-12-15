@@ -380,7 +380,7 @@ class PostRepositoryIT {
 		List.of(older, tieA, tieB).forEach(post -> assess(post, ok(at)));
 		assess(prefiltered, prefiltered(at));
 		List<UUID> ties = greater(tieA, tieB) == tieA ? List.of(tieA, tieB) : List.of(tieB, tieA);
-		PostFilter none = new PostFilter(null, null, null, null, null, null);
+		PostFilter none = new PostFilter(null, null, null, null, null, null, null);
 
 		FeedPage first = posts.findAssessedPage(none, PostScope.INVESTMENT, PostOrder.NEWEST, 0, 2);
 		FeedPage second = posts.findAssessedPage(none, PostScope.INVESTMENT, PostOrder.NEWEST, 1, 2);
@@ -414,9 +414,9 @@ class PostRepositoryIT {
 		assess(prefiltered, prefiltered(at));
 		UUID tieFirst = greater(tieA, tieB) == tieA ? tieB : tieA;
 		UUID tieSecond = tieFirst == tieA ? tieB : tieA;
-		PostFilter none = new PostFilter(null, null, null, null, null, null);
+		PostFilter none = new PostFilter(null, null, null, null, null, null, null);
 		// validOutput(): every investment post has the target XTB, the prefiltered one none.
-		PostFilter xtb = new PostFilter("xtb", null, null, null, null, null);
+		PostFilter xtb = new PostFilter("xtb", null, null, null, null, null, null);
 		Map<PostScope, List<UUID>> oldestWithout = Map.of(PostScope.INVESTMENT,
 				List.of(older, tieFirst, tieSecond, newer), PostScope.ALL,
 				List.of(older, tieFirst, tieSecond, prefiltered, newer));
@@ -494,9 +494,9 @@ class PostRepositoryIT {
 		Instant from = Instant.parse("2026-10-01T00:00:00Z");
 		Instant until = Instant.parse("2026-10-02T00:00:00Z");
 
-		for (PostFilter filter : List.of(new PostFilter(null, null, null, null, null, null),
-				new PostFilter("xtb", null, null, null, null, null),
-				new PostFilter(null, null, Direction.BULLISH, from, until, null))) {
+		for (PostFilter filter : List.of(new PostFilter(null, null, null, null, null, null, null),
+				new PostFilter("xtb", null, null, null, null, null, null),
+				new PostFilter(null, null, Direction.BULLISH, from, until, null, null))) {
 			for (PostScope scope : PostScope.values()) {
 				FeedPage page = posts.findAssessedPage(filter, scope, PostOrder.NEWEST, 0, 10);
 				assertThat(page.posts()).as("%s %s", filter, scope).extracting(Post::getId).containsExactly(withFacts);
@@ -633,7 +633,7 @@ class PostRepositoryIT {
 
 	/** A filter of {@code search} and the target text {@code quote} alone. */
 	private static PostFilter search(@Nullable String quote, String search) {
-		return new PostFilter(quote, null, null, null, null, search);
+		return new PostFilter(quote, null, null, null, null, search, null);
 	}
 
 	/** {@code searchFold} of {@code rules.json}: {@code from} and {@code to}. */
@@ -720,7 +720,7 @@ class PostRepositoryIT {
 
 	/** A filter of publication bounds alone. */
 	private static PostFilter bounds(@Nullable Instant publishedFrom, @Nullable Instant publishedBefore) {
-		return new PostFilter(null, null, null, publishedFrom, publishedBefore, null);
+		return new PostFilter(null, null, null, publishedFrom, publishedBefore, null, null);
 	}
 
 	private UUID post(ItemType itemType, String sourceItemId, String publishedAt) {

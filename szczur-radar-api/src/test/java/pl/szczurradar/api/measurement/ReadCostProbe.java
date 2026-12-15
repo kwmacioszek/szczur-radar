@@ -466,14 +466,14 @@ class ReadCostProbe {
 		routes.add(search("pięć słów (" + quoted(FIVE_WORDS) + ")", searching(FIVE_WORDS), PostScope.INVESTMENT, 0));
 		routes.add(search("dziesięć słów (" + quoted(TEN_WORDS) + ")", searching(TEN_WORDS), PostScope.INVESTMENT, 0));
 		routes.add(search(quoted(RARE_SEARCH) + " i tydzień dat", new PostFilter(null, null, null, startOf(weekFrom),
-				startOf(YESTERDAY.plusDays(1)), RARE_SEARCH), PostScope.INVESTMENT, 0));
+				startOf(YESTERDAY.plusDays(1)), RARE_SEARCH, null), PostScope.INVESTMENT, 0));
 		routes.add(search(quoted(FREQUENT_SEARCH) + ", daleka strona (strona " + SEARCH_FAR_PAGE + ")",
 				searching(FREQUENT_SEARCH), PostScope.INVESTMENT, SEARCH_FAR_PAGE));
 		routes.add(search(quoted(MEDIUM_SEARCH) + " i rzadkie `q`",
-				new PostFilter(rare, null, null, null, null, MEDIUM_SEARCH), PostScope.INVESTMENT, 0));
+				new PostFilter(rare, null, null, null, null, MEDIUM_SEARCH, null), PostScope.INVESTMENT, 0));
 		routes.add(search(quoted(FREQUENT_SEARCH) + ", rodzaj i kierunek",
-				new PostFilter(null, FILTER_KIND, FILTER_DIRECTION, null, null, FREQUENT_SEARCH), PostScope.INVESTMENT,
-				0));
+				new PostFilter(null, FILTER_KIND, FILTER_DIRECTION, null, null, FREQUENT_SEARCH, null),
+				PostScope.INVESTMENT, 0));
 		// Oldest first (S-54, FR-008): the texts _OLDEST, the index read backwards; no route "before" has them.
 		routes.add(feed("Lista od najstarszych, Inwestycyjne, bez filtra", none, PostScope.INVESTMENT, PostOrder.OLDEST,
 				0));
@@ -488,6 +488,20 @@ class ReadCostProbe {
 		routes.add(search(unindexedTitle(SYMBOL_SEARCH), searching(SYMBOL_SEARCH), PostScope.INVESTMENT, 0));
 		routes.add(search(unindexedTitle(TWO_LETTERS_ENGLISH), searching(TWO_LETTERS_ENGLISH), PostScope.INVESTMENT, 0));
 		routes.add(search(unindexedTitle(TWO_LETTERS_POLISH), searching(TWO_LETTERS_POLISH), PostScope.INVESTMENT, 0));
+		// The target's key (target-exact-feed-filter): `target`, equal to post_targets.target_key by its index; the
+		// keys of the most frequent name and of the rare one, as the catalogue answers them.
+		String frequentKey = AnchorText.normalize(frequent);
+		String rareKey = AnchorText.normalize(rare);
+		routes.add(feed("Lista, częsty `target`", targeted(frequentKey, null, null), PostScope.INVESTMENT, 0));
+		routes.add(feed("Lista, rzadki `target`", targeted(rareKey, null, null), PostScope.INVESTMENT, 0));
+		routes.add(feed("Lista, rzadki `target` i tydzień dat", targeted(rareKey, weekFrom, YESTERDAY),
+				PostScope.INVESTMENT, 0));
+		routes.add(search(quoted(FREQUENT_SEARCH) + " i częsty `target`",
+				new PostFilter(null, null, null, null, null, FREQUENT_SEARCH, frequentKey), PostScope.INVESTMENT, 0));
+		routes.add(feed("Lista, daleka strona z częstym `target` (strona " + FAR_FILTERED_PAGE + ")",
+				targeted(frequentKey, null, null), PostScope.INVESTMENT, FAR_FILTERED_PAGE));
+		routes.add(feed("Lista od najstarszych, częsty `target`", targeted(frequentKey, null, null),
+				PostScope.INVESTMENT, PostOrder.OLDEST, 0));
 		return routes;
 	}
 
@@ -496,12 +510,20 @@ class ReadCostProbe {
 	 */
 	private static PostFilter filter(String q, TargetKind kind, Direction direction, LocalDate from, LocalDate to) {
 		return new PostFilter(q, kind, direction, from == null ? null : startOf(from),
-				to == null ? null : startOf(to.plusDays(1)), null);
+				to == null ? null : startOf(to.plusDays(1)), null, null);
+	}
+
+	/**
+	 * The feed's filter of the target's key {@code key} and the Warsaw days {@code [from, to]}, as the route builds it.
+	 */
+	private static PostFilter targeted(String key, LocalDate from, LocalDate to) {
+		return new PostFilter(null, null, null, from == null ? null : startOf(from),
+				to == null ? null : startOf(to.plusDays(1)), null, key);
 	}
 
 	/** The feed's filter of the words {@code search} alone. */
 	private static PostFilter searching(String search) {
-		return new PostFilter(null, null, null, null, null, search);
+		return new PostFilter(null, null, null, null, null, search, null);
 	}
 
 	private static String quoted(String words) {
@@ -552,6 +574,7 @@ class ReadCostProbe {
 			values.put("pattern", text(filter.quotePattern()));
 			values.put("kind", text(filter.kind() == null ? null : filter.kind().value()));
 			values.put("direction", text(filter.direction() == null ? null : filter.direction().value()));
+			values.put("target", text(filter.target()));
 		}
 		else if (filter.searchPattern() != null) {
 			sql = switch (order) {
@@ -628,6 +651,7 @@ class ReadCostProbe {
 		values.put("pattern", text(filter.quotePattern()));
 		values.put("kind", text(filter.kind() == null ? null : filter.kind().value()));
 		values.put("direction", text(filter.direction() == null ? null : filter.direction().value()));
+		values.put("target", text(filter.target()));
 		values.put("publishedFrom", instant(filter.publishedFrom()));
 		values.put("publishedBefore", instant(filter.publishedBefore()));
 		values.put("investmentOnly", scope == PostScope.INVESTMENT);
@@ -1681,7 +1705,8 @@ class ReadCostProbe {
 
 	private static void header(StringBuilder report, Connection db, PostgreSQLContainer postgres, Generator generator,
 			Shape shape, Stats stats, long[] facts, int changed) throws SQLException {
-		report.append("# Koszt odczytu listy, wyszukiwania, katalogu i karty celu (target-projection, S-56, S-58)\n\n");
+		report.append("# Koszt odczytu listy, wyszukiwania, katalogu i karty celu (target-projection, S-56, S-58,")
+			.append(" target-exact-feed-filter)\n\n");
 		report.append("Wygenerowane przez")
 			.append(" `szczur-radar-api/src/test/java/pl/szczurradar/api/measurement/ReadCostProbe.java`")
 			.append(" (`./mvnw -Pmeasurement test -Dtest=ReadCostProbe`), ").append(Instant.now()).append(".\n\n");
@@ -1743,6 +1768,14 @@ class ReadCostProbe {
 		report.append("- rzadkie `q`: `").append(generator.rareName()).append("` (nazwa rangi ").append(RARE_RANK)
 			.append("): ").append(n(stats.rare())).append(" (").append(percent(stats.rare(), stats.targets()))
 			.append(");\n");
+		String frequentKey = AnchorText.normalize(generator.frequentName());
+		String rareKey = AnchorText.normalize(generator.rareName());
+		long[] keyed = keyRows(db, frequentKey, rareKey);
+		report.append("- `target` (klucz, `post_targets.target_key`; udział w wierszach `post_targets`): częsty `")
+			.append(frequentKey).append("` (nazwa rangi 1): ").append(n(keyed[0])).append(" (")
+			.append(percent(keyed[0], facts[1])).append("), rzadki `").append(rareKey).append("` (rangi ")
+			.append(RARE_RANK).append("): ").append(n(keyed[1])).append(" (").append(percent(keyed[1], facts[1]))
+			.append(");\n");
 		report.append("- szerokie `q`: `").append(WIDE_Q).append("`: ").append(n(stats.wide())).append(" (")
 			.append(percent(stats.wide(), stats.targets())).append(");\n");
 		report.append("- `q` bez trafień: `").append(NO_HIT_Q).append("`: ").append(n(stats.noHit())).append(";\n");
@@ -1781,7 +1814,9 @@ class ReadCostProbe {
 			.append(" kolumnach), jak wybiera repozytorium według `PostOrder`; liczniki te same co „od najnowszych”.\n");
 		report.append("- Trasa listy: strona (").append(PAGE_SIZE).append(" postów) i liczniki obu zakresów, bez")
 			.append(" warunku celu `FEED_PAGE` i `FEED_COUNTS`, z warunkiem `TARGET_FEED_PAGE` i `TARGET_FEED_COUNT`")
-			.append(" (jedna liczba obu zakresów). Trasa katalogu: jedna transakcja, strumień wierszy celów")
+			.append(" (jedna liczba obu zakresów; warunek celu to `q`, rodzaj, kierunek albo klucz `target`, równy")
+			.append(" `post_targets.target_key`, a pusty warunek klucza jest w każdym tekście z warunkiem celu).")
+			.append(" Trasa katalogu: jedna transakcja, strumień wierszy celów")
 			.append(" (`TARGET_STANCES`, fetch size ")
 			.append(PostRepository.TARGET_STANCES_FETCH_SIZE).append(") do `TargetTally`, pierwsza strona (")
 			.append(PAGE_SIZE).append(") i liczniki okresu (`PERIOD_COUNTS`, a z `q` liczba postów z tally), bez HTTP")
@@ -1864,6 +1899,22 @@ class ReadCostProbe {
 
 	private static String seconds(long nanos) {
 		return String.format(Locale.ROOT, "%.0f s", nanos / 1e9);
+	}
+
+	/** The rows of {@code post_targets} whose key is each of {@code keys}, in their order. */
+	private static long[] keyRows(Connection db, String... keys) throws SQLException {
+		long[] rows = new long[keys.length];
+		String sql = "SELECT count(*) FROM post_targets WHERE target_key = ?";
+		try (PreparedStatement statement = db.prepareStatement(sql)) {
+			for (int i = 0; i < keys.length; i++) {
+				statement.setString(1, keys[i]);
+				try (ResultSet result = statement.executeQuery()) {
+					result.next();
+					rows[i] = result.getLong(1);
+				}
+			}
+		}
+		return rows;
 	}
 
 	private static long[] longs(Connection db, String sql) throws SQLException {

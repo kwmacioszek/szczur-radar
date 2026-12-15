@@ -21,42 +21,48 @@ class PostFilterTest {
 
 	@Test
 	void theQuoteAndTheSearchAreStrippedOfTheWhiteSpaceSetAndNothingLeftIsNoText() {
-		PostFilter filter = new PostFilter("  xtb ", null, null, null, null, "　zabka lodz\n");
+		PostFilter filter = new PostFilter("  xtb ", null, null, null, null, "　zabka lodz\n", null);
 
 		assertThat(filter.quote()).isEqualTo("xtb");
 		assertThat(filter.search()).isEqualTo("zabka lodz");
-		assertThat(new PostFilter("  \t", null, null, null, null, " \u0085 ").quote()).isNull();
-		assertThat(new PostFilter("  \t", null, null, null, null, " \u0085 ").search()).isNull();
-		assertThat(new PostFilter("", null, null, null, null, "").search()).isNull();
+		assertThat(new PostFilter("  \t", null, null, null, null, " \u0085 ", null).quote()).isNull();
+		assertThat(new PostFilter("  \t", null, null, null, null, " \u0085 ", null).search()).isNull();
+		assertThat(new PostFilter("", null, null, null, null, "", null).search()).isNull();
 	}
 
+	/** The target's key too: the caller normalizes it as a key, so the filter neither strips nor changes it. */
 	@Test
 	void theOtherComponentsAreKeptAsGiven() {
-		PostFilter filter = new PostFilter(null, TargetKind.COMPANY, Direction.BULLISH, AT, AT.plusSeconds(1), null);
+		PostFilter filter = new PostFilter(null, TargetKind.COMPANY, Direction.BULLISH, AT, AT.plusSeconds(1), null,
+				" pkn orlen ");
 
 		assertThat(filter.kind()).isEqualTo(TargetKind.COMPANY);
 		assertThat(filter.direction()).isEqualTo(Direction.BULLISH);
 		assertThat(filter.publishedFrom()).isEqualTo(AT);
 		assertThat(filter.publishedBefore()).isEqualTo(AT.plusSeconds(1));
+		assertThat(filter.target()).isEqualTo(" pkn orlen ");
 	}
 
 	@Test
 	void anyOneConditionMakesAFilterAndOnlyTheTargetsOnesATargetCondition() {
-		PostFilter none = new PostFilter(null, null, null, null, null, null);
-		PostFilter blank = new PostFilter(" ", null, null, null, null, " ");
+		PostFilter none = new PostFilter(null, null, null, null, null, null, null);
+		PostFilter blank = new PostFilter(" ", null, null, null, null, " ", null);
 
 		assertThat(none.isEmpty()).isTrue();
 		assertThat(none.hasTargetCondition()).isFalse();
 		assertThat(blank.isEmpty()).isTrue();
 		assertThat(blank.hasTargetCondition()).isFalse();
-		for (PostFilter target : new PostFilter[] { new PostFilter("xtb", null, null, null, null, null),
-				new PostFilter(null, TargetKind.ASSET, null, null, null, null),
-				new PostFilter(null, null, Direction.BEARISH, null, null, null) }) {
+		// Each condition on a target alone, the target's key too, is a target condition and so a filter.
+		for (PostFilter target : new PostFilter[] { new PostFilter("xtb", null, null, null, null, null, null),
+				new PostFilter(null, TargetKind.ASSET, null, null, null, null, null),
+				new PostFilter(null, null, Direction.BEARISH, null, null, null, null),
+				new PostFilter(null, null, null, null, null, null, "orlen") }) {
 			assertThat(target.isEmpty()).as("%s", target).isFalse();
 			assertThat(target.hasTargetCondition()).as("%s", target).isTrue();
 		}
-		for (PostFilter other : new PostFilter[] { new PostFilter(null, null, null, AT, null, null),
-				new PostFilter(null, null, null, null, AT, null), new PostFilter(null, null, null, null, null, "zabka") }) {
+		for (PostFilter other : new PostFilter[] { new PostFilter(null, null, null, AT, null, null, null),
+				new PostFilter(null, null, null, null, AT, null, null),
+				new PostFilter(null, null, null, null, null, "zabka", null) }) {
 			assertThat(other.isEmpty()).as("%s", other).isFalse();
 			assertThat(other.hasTargetCondition()).as("%s", other).isFalse();
 		}
@@ -68,7 +74,7 @@ class PostFilterTest {
 		assertThat(search("zabka  lodz\nkghm\t c++  s&p").searchWords())
 			.containsExactly("zabka", "lodz", "kghm", "c++", "s&p");
 		assertThat(search("ŁÓDŹ Żabka").searchWords()).containsExactly("ŁÓDŹ", "Żabka");
-		assertThat(new PostFilter(null, null, null, null, null, null).searchWords()).isEmpty();
+		assertThat(new PostFilter(null, null, null, null, null, null, null).searchWords()).isEmpty();
 		assertThat(search(" ").searchWords()).isEmpty();
 	}
 
@@ -81,7 +87,7 @@ class PostFilterTest {
 		assertThat(search("ab").indexWord()).isNull();
 		assertThat(search("a1b2").indexWord()).isEqualTo("a1b2");
 		assertThat(search("łódź").indexWord()).isEqualTo("łódź");
-		assertThat(new PostFilter(null, null, null, null, null, null).indexWord()).isNull();
+		assertThat(new PostFilter(null, null, null, null, null, null, null).indexWord()).isNull();
 	}
 
 	/**
@@ -121,7 +127,7 @@ class PostFilterTest {
 		assertThat(search("ab_cde").searchPattern()).isEqualTo("%ab!_cde%");
 		assertThat(search("kupuj!").searchPattern()).isEqualTo("%kupuj!!%");
 		assertThat(search("s&p ai").searchPattern()).isNull();
-		assertThat(new PostFilter(null, null, null, null, null, null).searchPattern()).isNull();
+		assertThat(new PostFilter(null, null, null, null, null, null, null).searchPattern()).isNull();
 	}
 
 	@Test
@@ -135,11 +141,11 @@ class PostFilterTest {
 	}
 
 	private static PostFilter search(String search) {
-		return new PostFilter(null, null, null, null, null, search);
+		return new PostFilter(null, null, null, null, null, search, null);
 	}
 
 	private static PostFilter quote(@Nullable String quote) {
-		return new PostFilter(quote, null, null, null, null, null);
+		return new PostFilter(quote, null, null, null, null, null, null);
 	}
 
 }
