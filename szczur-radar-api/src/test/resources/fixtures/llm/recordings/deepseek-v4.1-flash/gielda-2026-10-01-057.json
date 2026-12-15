@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-057",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:38:22.779500Z",
+  "rawText" : "{\n  \"relevance\": \"investment_related\",\n  \"modifiers\": [],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"company\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"title\",\n        \"quote\": \"ElevenLabs\"\n      },\n      \"stance\": {\n        \"direction\": \"not_expressed\",\n        \"assertiveness\": null,\n        \"claim_ids\": []\n      }\n    ,\n      \"reference\": \"explicit\"\n    },\n    {\n      \"id\": \"t2\",\n      \"kind\": \"company\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"title\",\n        \"quote\": \"GPW\"\n      },\n      \"stance\": {\n        \"direction\": \"not_expressed\",\n        \"assertiveness\": null,\n        \"claim_ids\": []\n      }\n    ,\n      \"reference\": \"explicit\"\n    }\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"factual_claim\",\n      \"attribution\": \"reported\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"pozyskał 300 mln dolarów, a jego wycena podwoiła się od początku roku\"\n      },\n      \"statement\": \"ElevenLabs pozyskał 300 mln dolarów, a jego wycena podwoiła się od początku roku.\"\n    },\n    {\n      \"id\": \"c2\",\n      \"kind\": \"factual_claim\",\n      \"attribution\": \"reported\",\n      \"target_ids\": [\"t1\", \"t2\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"za dwa lub trzy lata chce wejść na giełdę, być może równolegle na GPW\"\n      },\n      \"statement\": \"Firma za dwa lub trzy lata chce wejść na giełdę, być może równolegle na GPW.\"\n    }\n  ],\n  \"flags\": []\n}",
+  "inputTokens" : 3191,
+  "outputTokens" : 2439,
+  "cachedTokens" : 2944,
+  "durationMs" : 7430,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

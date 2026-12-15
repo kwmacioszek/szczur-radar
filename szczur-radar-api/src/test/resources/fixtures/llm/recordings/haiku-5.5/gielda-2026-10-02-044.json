@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-044",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:36:37.830348Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"POMPA\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Wyniki z rynku pracy\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Co robi rynek? POMPA\"},\"statement\":\"Autor pyta, co robi rynek, i opisuje jego ruch jako pompę.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"dużo mniej nowych etatów (29k vs 89k przewidywane)\"},\"statement\":\"Liczba nowych etatów wyniosła 29k wobec 89k przewidywanych.\"}],\"flags\":[]}",
+  "inputTokens" : 6165,
+  "outputTokens" : 1783,
+  "cachedTokens" : 0,
+  "durationMs" : 7900,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

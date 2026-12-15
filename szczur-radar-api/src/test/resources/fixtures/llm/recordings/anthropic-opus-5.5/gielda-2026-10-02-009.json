@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-009",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:24:19.655184Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#orlen\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\",\"c3\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"kupowanie #orlen jak trochę spadł i sprzedawanie jak trochę urósł. Do tej pory działało bezbłędnie.\"},\"statement\":\"Autor od lat kupował Orlen po spadkach i sprzedawał po wzrostach; do tej pory działało bezbłędnie.\"},{\"id\":\"c2\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"No ale aktualnie jestem posiadaczem 750 akcji średnio po 150\"},\"statement\":\"Autor posiada obecnie 750 akcji Orlenu ze średnią ceną 150, co sugeruje stratę na pozycji.\"},{\"id\":\"c3\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"czas dokupić, gorzej już nie będzie prawda?\"},\"statement\":\"Autor rozważa dokupienie akcji Orlenu, sugerując półżartem, że gorzej już nie będzie.\"}],\"flags\":[]}",
+  "inputTokens" : 6206,
+  "outputTokens" : 992,
+  "cachedTokens" : 5871,
+  "durationMs" : 8206,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

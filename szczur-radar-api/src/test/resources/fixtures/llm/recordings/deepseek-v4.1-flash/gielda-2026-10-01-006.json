@@ -1,0 +1,38 @@
+{
+  "post_id" : "gielda-2026-10-01-006",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:28:37.088165Z",
+  "rawText" : "{\n  \"claims\": [],\n  \"flags\": [],\n  \"modifiers\": [\"humor\"],\n  \"relevance\": \"investment_related\",\n  \"targets\": [\n    {\n      \"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"złoto\"},\n      \"id\": \"t1\",\n      \"kind\": \"asset\",\n      \"reference\": \"explicit\",\n      \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\", \"c2\"], \"direction\": \"bullish\"}\n    },\n    {\n      \"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"W\"},\n      \"id\": \"t2\",\n      \"kind\": \"macro_topic\",\n      \"reference\": \"explicit\",\n      \"stance\": {\"assertiveness\": null, \"claim_ids\": [], \"direction\": \"not_expressed\"}\n    }\n  ]\n}",
+  "inputTokens" : 3176,
+  "outputTokens" : 5066,
+  "cachedTokens" : 3008,
+  "durationMs" : 30206,
+  "attempts" : 1,
+  "status" : "failed",
+  "failureClass" : "invalid_reference",
+  "violations" : [ {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[0]",
+    "message" : "no claim with id c1"
+  }, {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[1]",
+    "message" : "no claim with id c2"
+  }, {
+    "failureClass" : "domain_invariant_violation",
+    "rule" : "D14",
+    "path" : "$.targets[0].stance.claim_ids",
+    "message" : "direction bullish needs a claim with attribution author"
+  } ]
+}

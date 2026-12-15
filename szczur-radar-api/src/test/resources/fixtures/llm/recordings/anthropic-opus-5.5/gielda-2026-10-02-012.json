@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-012",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:24:37.644776Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"unknown\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"moje spółki\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"]},\"reference\":\"unresolved\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"giełdzie\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c3\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"będę miał 12k do wydania w połowie października\"},\"statement\":\"Autor w połowie października będzie miał 12k do zainwestowania i czeka na spadki, by kupić.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"wszystkie moje spółki rosną, ewentualnie boczniak, ale żadna nie chce spaść chociaż kilka procent\"},\"statement\":\"Wszystkie spółki autora rosną lub idą bokiem, żadna nie spada choćby o kilka procent.\"},{\"id\":\"c3\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Klimat pod spadki 10-15% na giełdzie jest, ale coś nie chce jebnąć :/\"},\"statement\":\"Zdaniem autora jest klimat pod spadki rynku o 10-15%, ale na razie nie następują.\"}],\"flags\":[]}",
+  "inputTokens" : 6116,
+  "outputTokens" : 1220,
+  "cachedTokens" : 5871,
+  "durationMs" : 10605,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-043",
+  "configId" : "anthropic-sonnet-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-sonnet-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:25:16.212419Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"stópki\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"bezrobocie\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t3\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Pompujemy\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t3\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Pompujemy\"},\"statement\":\"Rynek rośnie (pompujemy) mimo słabych danych z rynku pracy.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"reported\",\"target_ids\":[\"t1\",\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"stópki pójdą w dół\"},\"statement\":\"Według logiki rynku rosnące bezrobocie oznacza, że stopy pójdą w dół, choć miesiąc temu urosły.\"}],\"flags\":[]}",
+  "inputTokens" : 6084,
+  "outputTokens" : 1455,
+  "cachedTokens" : 5871,
+  "durationMs" : 10717,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

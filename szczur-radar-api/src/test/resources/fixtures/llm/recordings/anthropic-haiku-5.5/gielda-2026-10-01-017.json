@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-017",
+  "configId" : "anthropic-haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-haiku-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:19:24.328295Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"other\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"LLMy\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Tyle są warte LLMy w wycenie spółek bez dostępu do internetu\"},\"statement\":\"Autor uważa, że LLMy mają niewielką wartość w wycenie spółek, gdy nie mają dostępu do internetu.\"},{\"id\":\"c2\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"najlepsze pomysły mam ja a nie LLM\"},\"statement\":\"Autor uważa, że to on ma najlepsze pomysły inwestycyjne, a nie LLM.\"}],\"flags\":[]}",
+  "inputTokens" : 6095,
+  "outputTokens" : 1109,
+  "cachedTokens" : 5871,
+  "durationMs" : 5526,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

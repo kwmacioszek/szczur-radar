@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-017",
+  "configId" : "luna",
+  "provider" : "openrouter",
+  "model" : "openai/gpt-6-luna",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:26:08.136341Z",
+  "rawText" : "{\n  \"relevance\": \"investment_related\",\n  \"modifiers\": [\"humor\"],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"sector\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"LLMy\"\n      },\n      \"stance\": {\n        \"direction\": \"mixed\",\n        \"assertiveness\": null,\n        \"claim_ids\": [\"c1\", \"c2\", \"c3\"]\n      },\n      \"reference\": \"explicit\"\n    }\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"investment_thesis\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Tyle są warte LLMy w wycenie spółek bez dostępu do internetu.\"\n      },\n      \"statement\": \"LLMy są niewiele warte w wycenie spółek bez dostępu do internetu.\"\n    },\n    {\n      \"id\": \"c2\",\n      \"kind\": \"opinion\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Owszem LLMy są przydatne do analiz spółek itd.\"\n      },\n      \"statement\": \"LLMy są przydatne do analiz spółek.\"\n    },\n    {\n      \"id\": \"c3\",\n      \"kind\": \"opinion\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"ale weźcie pod uwagę, że najlepsze pomysły mam ja a nie LLM\"\n      },\n      \"statement\": \"Autor twierdzi, że najlepsze pomysły ma on, a nie LLM.\"\n    }\n  ],\n  \"flags\": []\n}",
+  "inputTokens" : 3364,
+  "outputTokens" : 1207,
+  "cachedTokens" : 3215,
+  "durationMs" : 7665,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

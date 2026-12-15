@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-017",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:30:45.463330Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Tyle są warte LLMy w wycenie spółek bez dostępu do internetu.\"},\"id\":\"c1\",\"kind\":\"opinion\",\"statement\":\"Tyle są warte LLMy w wycenie spółek bez dostępu do internetu\",\"target_ids\":[]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"LLMy są przydatne do analiz spółek itd.\"},\"id\":\"c2\",\"kind\":\"opinion\",\"statement\":\"LLMy są przydatne do analiz spółek itd.\",\"target_ids\":[]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"najlepsze pomysły mam ja a nie LLM\"},\"id\":\"c3\",\"kind\":\"opinion\",\"statement\":\"Najlepsze pomysły mam ja, a nie LLM\",\"target_ids\":[]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[]}",
+  "inputTokens" : 3201,
+  "outputTokens" : 5516,
+  "cachedTokens" : 3060,
+  "durationMs" : 20248,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

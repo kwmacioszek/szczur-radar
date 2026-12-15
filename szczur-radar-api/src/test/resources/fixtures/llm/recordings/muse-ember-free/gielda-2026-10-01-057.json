@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-057",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:43:14.313669Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"title\", \"quote\": \"Polski ElevenLabs wart 22 mld dolarów.\"}, \"id\": \"c1\", \"kind\": \"factual_claim\", \"statement\": \"ElevenLabs jest wart 22 mld dolarów.\", \"target_ids\": [\"t1\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Startup Matiego Staniszewskiego i Piotra Dąbkowskiego pozyskał 300 mln dolarów, a jego wycena podwoiła się od początku roku.\"}, \"id\": \"c2\", \"kind\": \"factual_claim\", \"statement\": \"Startup Matiego Staniszewskiego i Piotra Dąbkowskiego pozyskał 300 mln dolarów, a jego wycena podwoiła się od początku roku.\", \"target_ids\": [\"t1\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"za dwa lub trzy lata chce wejść na giełdę, być może równolegle na GPW.\"}, \"id\": \"c3\", \"kind\": \"factual_claim\", \"statement\": \"Za dwa lub trzy lata chce wejść na giełdę, być może równolegle na GPW.\", \"target_ids\": [\"t1\", \"t2\"]}], \"flags\": [], \"modifiers\": [], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"title\", \"quote\": \"ElevenLabs\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": null, \"claim_ids\": [], \"direction\": \"not_expressed\"}}, {\"anchor\": {\"document\": \"item\", \"field\": \"title\", \"quote\": \"GPW\"}, \"id\": \"t2\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": null, \"claim_ids\": [], \"direction\": \"not_expressed\"}}]}",
+  "inputTokens" : 2752,
+  "outputTokens" : 10303,
+  "cachedTokens" : 2548,
+  "durationMs" : 23041,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

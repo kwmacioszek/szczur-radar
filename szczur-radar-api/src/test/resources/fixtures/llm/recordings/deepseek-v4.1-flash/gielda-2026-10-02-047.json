@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-047",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:49:27.976474Z",
+  "rawText" : "{\n  \"relevance\": \"investment_related\",\n  \"modifiers\": [],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"company\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"korłejw\"\n      },\n      \"stance\": {\n        \"direction\": \"bullish\",\n        \"assertiveness\": \"unhedged\",\n        \"claim_ids\": [\"c1\"]\n      },\n      \"reference\": \"explicit\"\n    }\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"trade_action\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"#gielda dzisiaj korłejw jest grany, siadł idealnie, 1k usd zysku i zamykam\"\n      },\n      \"statement\": \"Dzisiaj korłejw jest grany, siadł idealnie; 1k usd zysku i zamykam.\"\n    }\n  ],\n  \"flags\": []\n}",
+  "inputTokens" : 3078,
+  "outputTokens" : 3679,
+  "cachedTokens" : 2944,
+  "durationMs" : 16790,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

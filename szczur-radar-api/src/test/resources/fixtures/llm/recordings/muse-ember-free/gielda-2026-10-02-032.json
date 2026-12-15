@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-032",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:52:08.832044Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"chyba nie będzie drugiego asbisa\"}, \"id\": \"c1\", \"kind\": \"opinion\", \"statement\": \"chyba nie będzie drugiego asbisa\", \"target_ids\": [\"t1\"]}], \"flags\": [\"missing_context\"], \"modifiers\": [], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"asbisa\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": null, \"claim_ids\": [\"c1\"], \"direction\": \"unclear\"}}]}",
+  "inputTokens" : 2664,
+  "outputTokens" : 6306,
+  "cachedTokens" : 2548,
+  "durationMs" : 13052,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

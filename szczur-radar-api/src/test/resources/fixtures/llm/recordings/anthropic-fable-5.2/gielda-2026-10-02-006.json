@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-006",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:39:40.455732Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"wigusia\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"~37% x 2 wigusia w portfelu\"},\"statement\":\"Autor ma ~37% portfela w pozycji x 2 na wigusia.\"},{\"id\":\"c2\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Niewielki wymiar kary jak na ~37% x 2 wigusia w portfelu\"},\"statement\":\"Wymiar kary (strata) jest niewielki jak na ~37% x 2 wigusia w portfelu.\"}],\"flags\":[]}",
+  "inputTokens" : 6046,
+  "outputTokens" : 1312,
+  "cachedTokens" : 5871,
+  "durationMs" : 13302,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

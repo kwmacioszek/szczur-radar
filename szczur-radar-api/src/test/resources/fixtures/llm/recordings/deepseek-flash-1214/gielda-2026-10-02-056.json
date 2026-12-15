@@ -1,0 +1,28 @@
+{
+  "post_id" : "gielda-2026-10-02-056",
+  "configId" : "deepseek-flash-1214",
+  "provider" : "deepseek",
+  "model" : "deepseek-flash",
+  "channel" : "deepseek",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_mode",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:11:39.040509Z",
+  "rawText" : "{\n  \"relevance\": \"investment_related\",\n  \"modifiers\": [\"humor\"],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"asset\",\n      \"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"kursu wymiany walut\"},\n      \"stance\": {\"direction\": \"bearish\", \"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\", \"c2\"]},\n      \"reference\": \"explicit\"\n    },\n    {\n      \"id\": \"t2\",\n      \"kind\": \"company\",\n      \"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"xtb\"},\n      \"stance\": {\"direction\": \"bearish\", \"assertiveness\": \"hedged\", \"claim_ids\": [\"c3\"]},\n      \"reference\": \"explicit\"\n    },\n    {\n      \"id\": \"t3\",\n      \"kind\": \"asset\",\n      \"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"eurusd\"},\n      \"stance\": {\"direction\": \"bearish\", \"assertiveness\": \"hedged\", \"claim_ids\": [\"c4\"]},\n      \"reference\": \"explicit\"\n    }\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"investment_thesis\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Powszechnie sie uwaza ze jak kupujecie instrument na stocki z USA ktore sa wyceniane w USD to nie ma zadnego znaczenia czy instrument nominowany jest w EUR czy USD. jest to kompletna bzdura\"},\n      \"statement\": \"Autor twierdzi, że waluta nominowania instrumentu na amerykańskie akcje ma znaczenie i że powszechna opinia o jego braku jest błędna.\"\n    },\n    {\n      \"id\": \"c2\",\n      \"kind\": \"investment_thesis\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"jezeli nie chcemy dodatkowo oprocz spekulacji na gieldzie spekulowac na kursie wymiany walut musimy zabezpieczyc sie instrumentami hedgowanymi.\"},\n      \"statement\": \"Zdaniem autora, aby uniknąć dodatkowej spekulacji kursem walutowym, trzeba zabezpieczać się instrumentami hedgowanymi.\"\n    },\n    {\n      \"id\": \"c3\",\n      \"kind\": \"opinion\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t2\"],\n      \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"jeszcze placisz dodatkowo koszty przewalutowania bo masz ike w xtb hehe szczurish.\"},\n      \"statement\": \"Autor krytykuje IKE w XTB za dodatkowe koszty przewalutowania.\"\n    },\n    {\n      \"id\": \"c4\",\n      \"kind\": \"investment_thesis\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t3\"],\n      \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Ponizej symulacja zyskow jakby w 2025 nagle z pisdy kurs eurusd wyj3balo na 2,0. Nagle po 25 latach oszczedzania wasz zysk spadlby o polowe\"},\n      \"statement\": \"Autor ostrzega, że nagły wzrost kursu EURUSD do 2,0 mógłby zmniejszyć zysk z 25-letniego oszczędzania o połowę.\"\n    }\n  ],\n  \"flags\": []\n}",
+  "inputTokens" : 4504,
+  "outputTokens" : 863,
+  "cachedTokens" : 3584,
+  "durationMs" : 2810,
+  "attempts" : 1,
+  "status" : "failed",
+  "failureClass" : "fabricated_evidence",
+  "violations" : [ {
+    "failureClass" : "fabricated_evidence",
+    "rule" : "D6",
+    "path" : "$.targets[0].anchor.quote",
+    "message" : "quote is not a fragment of item.body"
+  } ]
+}

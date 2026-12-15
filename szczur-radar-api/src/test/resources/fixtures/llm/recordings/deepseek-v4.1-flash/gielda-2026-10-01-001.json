@@ -1,0 +1,63 @@
+{
+  "post_id" : "gielda-2026-10-01-001",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:27:19.808086Z",
+  "rawText" : "{\n  \"claims\": [],\n  \"flags\": [],\n  \"modifiers\": [],\n  \"relevance\": \"investment_related\",\n  \"targets\": [\n    {\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Microna\"\n      },\n      \"id\": \"t1\",\n      \"kind\": \"company\",\n      \"reference\": \"explicit\"\n    ,\n      \"stance\": {\n        \"assertiveness\": \"hedged\",\n        \"claim_ids\": [\"c1\", \"c2\", \"c3\", \"c4\"],\n        \"direction\": \"bullish\"\n      }\n    },\n    {\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"AMD\"\n      },\n      \"id\": \"t2\",\n      \"kind\": \"company\",\n      \"reference\": \"explicit\"\n    ,\n      \"stance\": {\n        \"assertiveness\": \"hedged\",\n        \"claim_ids\": [\"c3\", \"c4\"],\n        \"direction\": \"bearish\"\n      }\n    }\n  ]\n}",
+  "inputTokens" : 3141,
+  "outputTokens" : 2981,
+  "cachedTokens" : 0,
+  "durationMs" : 16118,
+  "attempts" : 1,
+  "status" : "failed",
+  "failureClass" : "invalid_reference",
+  "violations" : [ {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[0]",
+    "message" : "no claim with id c1"
+  }, {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[1]",
+    "message" : "no claim with id c2"
+  }, {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[2]",
+    "message" : "no claim with id c3"
+  }, {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[3]",
+    "message" : "no claim with id c4"
+  }, {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[1].stance.claim_ids[0]",
+    "message" : "no claim with id c3"
+  }, {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[1].stance.claim_ids[1]",
+    "message" : "no claim with id c4"
+  }, {
+    "failureClass" : "domain_invariant_violation",
+    "rule" : "D14",
+    "path" : "$.targets[0].stance.claim_ids",
+    "message" : "direction bullish needs a claim with attribution author"
+  }, {
+    "failureClass" : "domain_invariant_violation",
+    "rule" : "D14",
+    "path" : "$.targets[1].stance.claim_ids",
+    "message" : "direction bearish needs a claim with attribution author"
+  } ]
+}

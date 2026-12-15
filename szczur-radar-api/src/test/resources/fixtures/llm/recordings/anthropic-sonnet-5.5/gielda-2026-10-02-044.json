@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-044",
+  "configId" : "anthropic-sonnet-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-sonnet-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:25:26.190122Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"rynku pracy\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"POMPA\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Wyniki z rynku pracy - dużo mniej nowych etatów (29k vs 89k przewidywane)\"},\"statement\":\"Dane z rynku pracy są słabe: przybyło dużo mniej etatów niż przewidywano (29k vs 89k), a bezrobocie wyniosło 4.2% wobec prognozowanych 4.1%.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Co robi rynek? POMPA - może dlatego, że nie trzeba ludziom tyle płacić? xD\"},\"statement\":\"Mimo słabych danych z rynku pracy rynek rośnie (pompa); autor zastanawia się, czy to dlatego, że nie trzeba ludziom tyle płacić.\"}],\"flags\":[]}",
+  "inputTokens" : 6165,
+  "outputTokens" : 1252,
+  "cachedTokens" : 5871,
+  "durationMs" : 9974,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-005",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:40:07.800796Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"zobaczymy midterms jak świnia niebo\"},\"id\":\"c1\",\"kind\":\"opinion\",\"statement\":\"Midterms zobaczymy jak świnia niebo (czyli wcale) — żartobliwa uwaga o wyborach midterm.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"szykujcie gotówkę na mocne spadki XD\"},\"id\":\"c2\",\"kind\":\"investment_thesis\",\"statement\":\"Autor radzi szykować gotówkę na mocne spadki na rynku.\",\"target_ids\":[\"t2\"]}],\"flags\":[],\"modifiers\":[\"humor\"],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"midterms\"},\"id\":\"t1\",\"kind\":\"macro_topic\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"mocne spadki\"},\"id\":\"t2\",\"kind\":\"macro_topic\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"],\"direction\":\"bearish\"}}]}",
+  "inputTokens" : 3107,
+  "outputTokens" : 2915,
+  "cachedTokens" : 3008,
+  "durationMs" : 18103,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

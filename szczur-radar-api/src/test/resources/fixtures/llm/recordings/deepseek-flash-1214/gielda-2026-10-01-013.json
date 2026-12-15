@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-013",
+  "configId" : "deepseek-flash-1214",
+  "provider" : "deepseek",
+  "model" : "deepseek-flash",
+  "channel" : "deepseek",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_mode",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:09:55.505523Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"Zondacrypto\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Przemysław Kral płacił politykom, fundacjom, agencjom PR, telewizji i federacjom sportowym.\"},\"statement\":\"Przemysław Kral płacił politykom, fundacjom, agencjom PR, telewizji i federacjom sportowym.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Na marketing w Polsce Zondacrypto przeznaczała około 10 mln zł rocznie.\"},\"statement\":\"Na marketing w Polsce Zondacrypto przeznaczała około 10 mln zł rocznie.\"}],\"flags\":[]}",
+  "inputTokens" : 3714,
+  "outputTokens" : 275,
+  "cachedTokens" : 3328,
+  "durationMs" : 1091,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

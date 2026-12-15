@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-021",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:31:24.235558Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"ktoś ma w portfelu Apator?\"},\"id\":\"c1\",\"kind\":\"question\",\"statement\":\"ktoś ma w portfelu Apator?\",\"target_ids\":[\"t1\"]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Apator\"},\"id\":\"t1\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}}]}",
+  "inputTokens" : 3161,
+  "outputTokens" : 880,
+  "cachedTokens" : 3060,
+  "durationMs" : 3486,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-051",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:22:40.871461Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"olejorza\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"ambiguous\"},{\"id\":\"t2\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Synektika\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jutro o 9:00 sprzedajecie olejorza\"},\"statement\":\"Autor żartobliwie radzi jutro o 9:00 sprzedać olejorza, który ma przyprawiać inwestorów o zawały serca.\"},{\"id\":\"c2\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"kupujecie Synektika, bo roboty będą miały co operować po zawałach serca jakie wam olejorz dostarczy\"},\"statement\":\"Autor żartobliwie radzi kupić Synektika, bo roboty będą operować po zawałach wywołanych przez olejorza.\"}],\"flags\":[\"possible_sarcasm\"]}",
+  "inputTokens" : 6098,
+  "outputTokens" : 874,
+  "cachedTokens" : 5871,
+  "durationMs" : 7970,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

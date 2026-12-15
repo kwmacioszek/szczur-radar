@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-045",
+  "configId" : "anthropic-sonnet-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-sonnet-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:25:29.957514Z",
+  "rawText" : "{\"relevance\":\"not_investment_related\",\"modifiers\":[\"humor\"],\"targets\":[],\"claims\":[],\"flags\":[]}",
+  "inputTokens" : 6071,
+  "outputTokens" : 350,
+  "cachedTokens" : 5871,
+  "durationMs" : 3764,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

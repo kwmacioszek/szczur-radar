@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-033",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:34:23.200318Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Sandisk 0,14% na zielono\"}, \"id\": \"c1\", \"kind\": \"factual_claim\", \"statement\": \"Sandisk 0,14% na zielono\", \"target_ids\": [\"t1\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Hujnix -0,3%\"}, \"id\": \"c2\", \"kind\": \"factual_claim\", \"statement\": \"Hujnix -0,3%\", \"target_ids\": [\"t2\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"mikrus -3%\"}, \"id\": \"c3\", \"kind\": \"factual_claim\", \"statement\": \"mikrus -3%\", \"target_ids\": [\"t3\"]}], \"flags\": [], \"modifiers\": [\"humor\"], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Sandisk\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\"], \"direction\": \"bullish\"}}, {\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Hujnix\"}, \"id\": \"t2\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c2\"], \"direction\": \"bearish\"}}, {\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"mikrus\"}, \"id\": \"t3\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c3\"], \"direction\": \"bearish\"}}]}",
+  "inputTokens" : 3184,
+  "outputTokens" : 1997,
+  "cachedTokens" : 3060,
+  "durationMs" : 7078,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

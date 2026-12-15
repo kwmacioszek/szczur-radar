@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-016",
+  "configId" : "anthropic-haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-haiku-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:25:05.005147Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"spadź\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"unhedged\",\"claim_ids\":[\"c1\",\"c3\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"sówka i ja mieliśmy rację\"},\"statement\":\"Autor twierdzi, że on i @uzytkownik20 mieli rację co do spadku rynku.\"},{\"id\":\"c2\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Teraz se odkupię poniżej 140\"},\"statement\":\"Autor planuje odkupić poniżej 140 (nienazwany instrument).\"},{\"id\":\"c3\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"czuję satysfakcję XD\"},\"statement\":\"Autor odczuwa satysfakcję z długo oczekiwanego spadku.\"}],\"flags\":[]}",
+  "inputTokens" : 6084,
+  "outputTokens" : 2031,
+  "cachedTokens" : 5871,
+  "durationMs" : 9852,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

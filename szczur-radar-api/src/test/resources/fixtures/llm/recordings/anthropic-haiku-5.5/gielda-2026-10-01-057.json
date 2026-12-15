@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-057",
+  "configId" : "anthropic-haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-haiku-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:23:11.664591Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"ElevenLabs\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"reported\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"pozyskał 300 mln dolarów, a jego wycena podwoiła się od początku roku\"},\"statement\":\"Startup pozyskał 300 mln dolarów, a jego wycena podwoiła się od początku roku.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"reported\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"za dwa lub trzy lata chce wejść na giełdę, być może równolegle na GPW\"},\"statement\":\"Firma za dwa lub trzy lata chce wejść na giełdę, być może równolegle na GPW.\"}],\"flags\":[]}",
+  "inputTokens" : 6177,
+  "outputTokens" : 1507,
+  "cachedTokens" : 5871,
+  "durationMs" : 6971,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

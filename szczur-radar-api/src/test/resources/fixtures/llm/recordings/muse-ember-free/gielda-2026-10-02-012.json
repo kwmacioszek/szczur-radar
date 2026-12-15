@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-012",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:47:09.557011Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"wszystkie moje spółki rosną, ewentualnie boczniak, ale żadna nie chce spaść chociaż kilka procent\"}, \"id\": \"c1\", \"kind\": \"factual_claim\", \"statement\": \"wszystkie moje spółki rosną, ewentualnie boczniak, ale żadna nie chce spaść chociaż kilka procent\", \"target_ids\": [\"t1\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Klimat pod spadki 10-15% na giełdzie jest\"}, \"id\": \"c2\", \"kind\": \"investment_thesis\", \"statement\": \"Klimat pod spadki 10-15% na giełdzie jest\", \"target_ids\": [\"t2\"]}], \"flags\": [], \"modifiers\": [], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"moje spółki\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"unresolved\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\"], \"direction\": \"bearish\"}}, {\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"giełdzie\"}, \"id\": \"t2\", \"kind\": \"macro_topic\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c2\"], \"direction\": \"bearish\"}}]}",
+  "inputTokens" : 2722,
+  "outputTokens" : 9401,
+  "cachedTokens" : 2548,
+  "durationMs" : 22960,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

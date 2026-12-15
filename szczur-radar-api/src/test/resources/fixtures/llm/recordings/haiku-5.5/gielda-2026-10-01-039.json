@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-039",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:30:48.320572Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"other\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"GPW\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"WDO\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"GPW unieważni WSZYSTKIE niezrealizowane zlecenia, także WDO i te złożone z przyszłą datą.\"},\"statement\":\"GPW przechodzi z UTP na WATS; po ostatniej sesji na UTP (2.10) GPW unieważni wszystkie niezrealizowane zlecenia, także te z przyszłą datą, a zlecenia na nowy system trzeba złożyć od nowa.\"},{\"id\":\"c2\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Macie coś na WDO, co trzeba będzie wystawiać od nowa?\"},\"statement\":\"Pytanie, czy użytkownicy mają pozycje na WDO, które trzeba będzie wystawić od nowa.\"}],\"flags\":[]}",
+  "inputTokens" : 6748,
+  "outputTokens" : 1817,
+  "cachedTokens" : 0,
+  "durationMs" : 8140,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

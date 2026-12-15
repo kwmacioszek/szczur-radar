@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-027",
+  "configId" : "anthropic-haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-haiku-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:25:54.971344Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"xtb\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Czy zabawa z xtb polega na podjadaniu na coraz niższych poziomach?\"},\"statement\":\"Autor pyta, czy zabawa z XTB polega na dokupowaniu na coraz niższych poziomach ceny.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Pytam bo obserwuję od 180 i ciągle te same osoby podjadają\"},\"statement\":\"Autor obserwuje kurs od poziomu 180 i twierdzi, że ciągle te same osoby dokupują na spadkach.\"}],\"flags\":[]}",
+  "inputTokens" : 6094,
+  "outputTokens" : 1465,
+  "cachedTokens" : 5871,
+  "durationMs" : 7013,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-015",
+  "configId" : "anthropic-sonnet-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-sonnet-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:23:18.076078Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#orlen\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Szkoda że pozycja mała, no ale still wyczucie rynku 10/10\"},\"statement\":\"Autor twierdzi, że trafił zarówno moment wejścia, jak i wyjścia, choć pozycja była mała.\"},{\"id\":\"c2\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"nie byłem jeszcze pewny czy to aż tak zajebisty moment na wyjście XD\"},\"statement\":\"Autor uważa, że moment wyjścia z pozycji był bardzo dobry, choć wcześniej nie był tego pewny.\"}],\"flags\":[]}",
+  "inputTokens" : 6207,
+  "outputTokens" : 1178,
+  "cachedTokens" : 5871,
+  "durationMs" : 7978,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

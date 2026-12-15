@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-002",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:44:37.584816Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"reported\",\"evidence\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"Ceny paliw spadną teraz od 30 gr. do 1,44 PLN.\"},\"id\":\"c1\",\"kind\":\"factual_claim\",\"statement\":\"Ceny paliw spadną teraz od 30 gr. do 1,44 PLN.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"reported\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"zdecydował się podpisać ustawę o podatku od nadmiarowych zysków koncernów paliwowych\"},\"id\":\"c2\",\"kind\":\"factual_claim\",\"statement\":\"Prezydent Karol Nawrocki poinformował, że zdecydował się podpisać ustawę o podatku od nadmiarowych zysków koncernów paliwowych.\",\"target_ids\":[\"t3\",\"t2\"]},{\"attribution\":\"reported\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"obniżki na stacjach mają nastąpić od razu\"},\"id\":\"c3\",\"kind\":\"factual_claim\",\"statement\":\"Obniżki na stacjach mają nastąpić od razu.\",\"target_ids\":[\"t1\",\"t3\"]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"Ceny paliw\"},\"id\":\"t1\",\"kind\":\"asset\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"koncernów paliwowych\"},\"id\":\"t2\",\"kind\":\"sector\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"Ustawa\"},\"id\":\"t3\",\"kind\":\"macro_topic\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}}]}",
+  "inputTokens" : 3251,
+  "outputTokens" : 9052,
+  "cachedTokens" : 3060,
+  "durationMs" : 34698,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-012",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:40:33.163521Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"spadki\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"unknown\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"moje spółki\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\",\"c3\"]},\"reference\":\"unresolved\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Klimat pod spadki 10-15% na giełdzie jest, ale coś nie chce jebnąć\"},\"statement\":\"Klimat pod spadki 10-15% na giełdzie jest, ale rynek na razie nie chce spaść.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"wszystkie moje spółki rosną, ewentualnie boczniak, ale żadna nie chce spaść chociaż kilka procent\"},\"statement\":\"Wszystkie spółki autora rosną, ewentualnie idą bokiem, żadna nie chce spaść chociaż o kilka procent.\"},{\"id\":\"c3\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"będę miał 12k do wydania w połowie października\"},\"statement\":\"Autor będzie miał 12k do wydania w połowie października i czeka na spadek swoich spółek, żeby kupić.\"}],\"flags\":[]}",
+  "inputTokens" : 6116,
+  "outputTokens" : 1663,
+  "cachedTokens" : 5871,
+  "durationMs" : 15257,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

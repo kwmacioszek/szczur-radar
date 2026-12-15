@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-021",
+  "configId" : "anthropic-haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-haiku-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:25:26.918622Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"orlenu\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"O------e orlenu za 100zł było zajebistym pomysłem patrząc na to co się dzieje\"},\"statement\":\"Kupno (ocenzurowane słowo) orlenu za 100 zł było świetnym pomysłem, patrząc na obecną sytuację; możliwa ironia.\"}],\"flags\":[\"possible_sarcasm\"]}",
+  "inputTokens" : 6044,
+  "outputTokens" : 1278,
+  "cachedTokens" : 5871,
+  "durationMs" : 5788,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

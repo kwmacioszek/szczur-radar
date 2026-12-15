@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-028",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:33:13.290632Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"szczur znowu dostał kare od KNF że dziś tak szoruje po dnie?\"}, \"id\": \"c1\", \"kind\": \"question\", \"statement\": \"szczur znowu dostał kare od KNF że dziś tak szoruje po dnie?\", \"target_ids\": [\"t1\"]}], \"flags\": [], \"modifiers\": [], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"szczur\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\"], \"direction\": \"bearish\"}}]}",
+  "inputTokens" : 2678,
+  "outputTokens" : 4075,
+  "cachedTokens" : 2548,
+  "durationMs" : 6459,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

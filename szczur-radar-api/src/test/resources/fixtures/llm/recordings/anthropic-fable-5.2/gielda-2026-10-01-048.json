@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-048",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:36:48.735014Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"unknown\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"akcje z RSU\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"unresolved\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jeżeli dostanę akcje z RSU które od razu sprzedaje, to ze względu na to że jestem w drugim progu podatkowym 32% z tych akcji leci na podatki?\"},\"statement\":\"Autor pyta, czy przy natychmiastowej sprzedaży akcji otrzymanych z RSU, będąc w drugim progu podatkowym, 32% z tych akcji idzie na podatki.\"}],\"flags\":[]}",
+  "inputTokens" : 6121,
+  "outputTokens" : 1290,
+  "cachedTokens" : 5871,
+  "durationMs" : 13065,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

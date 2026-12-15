@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-031",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:29:58.954127Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"micrus\"},\"stance\":{\"direction\":\"unclear\",\"assertiveness\":null,\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"unclear\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Jak złe wyniki to kibel, bo złe wyniki, a jak zajebiste wyniki do kibel\"},\"statement\":\"Ironicznie: złe wyniki Micron kończą się spadkiem, ale i dobre wyniki też, bo następne mogą być gorsze; ironia wobec krytyki Grubego.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"reported\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Sanjaya mówi, że 2027 dalej będzie dobrym rokiem dla micrusa\"},\"statement\":\"Sanjaya mówi, że 2027 dalej będzie dobrym rokiem dla Micron (cudza opinia przytoczona).\"}],\"flags\":[\"possible_sarcasm\"]}",
+  "inputTokens" : 6128,
+  "outputTokens" : 1842,
+  "cachedTokens" : 0,
+  "durationMs" : 8391,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

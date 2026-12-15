@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-056",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:37:53.820884Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"kurs eurusd\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"xtb\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"musimy zabezpieczyc sie instrumentami hedgowanymi\"},\"statement\":\"Aby nie spekulować przypadkowo na kursie wymiany walut, inwestor powinien zabezpieczyć się instrumentami hedgowanymi.\"},{\"id\":\"c2\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jest to kompletna bzdura\"},\"statement\":\"Waluta nominowania instrumentu na akcje z USA ma istotne znaczenie dla wyniku inwestora, wbrew powszechnemu przekonaniu.\"}],\"flags\":[]}",
+  "inputTokens" : 7332,
+  "outputTokens" : 3266,
+  "cachedTokens" : 0,
+  "durationMs" : 13340,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

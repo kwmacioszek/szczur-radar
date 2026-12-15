@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-025",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:31:12.739242Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"my w NOW \\ntrzyma ktoś to jeszcze?\"},\"id\":\"c1\",\"kind\":\"trade_action\",\"statement\":\"Autor pisze, że są w NOW, i pyta, czy ktoś to jeszcze trzyma.\",\"target_ids\":[\"t1\"]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"NOW\"},\"id\":\"t1\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{ \"assertiveness\":\"unhedged\",\"claim_ids\":[\"c1\"],\"direction\":\"bullish\"}}]}",
+  "inputTokens" : 3099,
+  "outputTokens" : 2369,
+  "cachedTokens" : 2944,
+  "durationMs" : 11949,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

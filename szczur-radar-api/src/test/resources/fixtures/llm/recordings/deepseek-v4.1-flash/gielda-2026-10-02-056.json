@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-056",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:51:58.176342Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"kurs eurusd\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"xtb\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jest to kompletna bzdura\"},\"statement\":\"Twierdzenie, że nie ma znaczenia, czy instrument na akcje USA jest nominowany w EUR czy USD, jest bzdurą.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"zarabia +50% wzgledem tego eurpejczyka ktory ma EUR\"},\"statement\":\"W 2008, gdy kurs EURUSD wzrósł do 1,5, inwestor z USD na akcje USA zarobił +50% względem Europejczyka z EUR.\"},{\"id\":\"c3\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Ten kurs ma w pisde znaczenie dla was co chcecie na rynku byc przez 30 lat\"},\"statement\":\"Ironicznie: kurs waluty ma znaczenie dla tych, którzy chcą być na rynku 30 lat, podobnie jak opłaty, spready i przewalutowania.\"},{\"id\":\"c4\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"musimy zabezpieczyc sie instrumentami hedgowanymi\"},\"statement\":\"Aby nie spekulować dodatkowo na kursie walut, trzeba zabezpieczyć się instrumentami hedgowanymi.\"},{\"id\":\"c5\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"kurs eurusd wyj3balo na 2,0\"},\"statement\":\"Gdyby w 2025 kurs EURUSD wzrósł do 2,0, po 25 latach oszczędzania zysk spadłby o połowę.\"},{\"id\":\"c6\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"masz ike w xtb hehe szczurish\"},\"statement\":\"Autor narzeka na koszty przewalutowania przy IKE w XTB.\"}],\"flags\":[]}",
+  "inputTokens" : 4626,
+  "outputTokens" : 9464,
+  "cachedTokens" : 3582,
+  "durationMs" : 27706,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

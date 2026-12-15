@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-054",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:32:11.919614Z",
+  "rawText" : "{\"relevance\":\"unclear\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"unknown\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Mnie to\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"unhedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"unresolved\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Mnie to już nie uśredniajta, od razu ze stratą  sprzedajta\"},\"statement\":\"Autor odradza uśrednianie pozycji w tym przypadku i radzi sprzedać od razu ze stratą; nazwa aktywa nie jest podana.\"}],\"flags\":[\"missing_context\"]}",
+  "inputTokens" : 6040,
+  "outputTokens" : 1399,
+  "cachedTokens" : 0,
+  "durationMs" : 6926,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

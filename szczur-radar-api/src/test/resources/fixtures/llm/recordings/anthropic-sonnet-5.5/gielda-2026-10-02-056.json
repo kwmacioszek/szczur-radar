@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-056",
+  "configId" : "anthropic-sonnet-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-sonnet-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:26:38.154004Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"eurusd\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"xtb\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jest to kompletna bzdura i pi3rdolenie gadacie\"},\"statement\":\"Autor twierdzi, że waluta nominowania instrumentu na akcje z USA (EUR vs USD) ma znaczenie, a przekonanie, że nie ma, jest bzdurą.\"},{\"id\":\"c2\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jezeli nie chcemy dodatkowo oprocz spekulacji na gieldzie spekulowac na kursie wymiany walut musimy zabezpieczyc sie instrumentami hedgowanymi\"},\"statement\":\"Aby nie spekulować dodatkowo na kursie walut, trzeba używać instrumentów hedgowanych.\"},{\"id\":\"c3\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"placisz dodatkowo koszty przewalutowania bo masz ike w xtb\"},\"statement\":\"Przy IKE w XTB płaci się dodatkowo koszty przewalutowania.\"}],\"flags\":[]}",
+  "inputTokens" : 7332,
+  "outputTokens" : 1723,
+  "cachedTokens" : 5871,
+  "durationMs" : 12249,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

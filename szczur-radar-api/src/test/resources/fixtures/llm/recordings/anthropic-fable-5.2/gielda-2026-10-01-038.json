@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-038",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:35:09.394219Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"nasdaqu\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Inflacja\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t3\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"stopy\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"wszystko zaczyna przypominać 2022 rok\"},\"statement\":\"Wszystko zaczyna przypominać 2022 rok.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\",\"t2\",\"t3\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Inflacja rosła, stopy też i zwala na nasdaqu\"},\"statement\":\"W 2022 roku inflacja rosła, stopy też i była zwała na nasdaqu.\"},{\"id\":\"c3\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Ktoś coś?\"},\"statement\":\"Autor pyta, czy ktoś coś wie lub sądzi na ten temat.\"}],\"flags\":[]}",
+  "inputTokens" : 6060,
+  "outputTokens" : 1251,
+  "cachedTokens" : 5871,
+  "durationMs" : 10625,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

@@ -1,0 +1,28 @@
+{
+  "post_id" : "gielda-2026-10-01-011",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:29:23.631308Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"mam pytanie czy ktoś w niedzielę która była widział ten pana Marcina tańczącymi mikrusami\"},\"id\":\"c1\",\"kind\":\"question\",\"statement\":\"Pytanie, czy ktoś w minioną niedzielę widział pana Marcina tańczącego mikrusami (Micron).\",\"target_ids\":[\"t3\",\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"lubię też hujnixy oglądać i się zastanawiam czy ten pan się w ogóle pojawia\"},\"id\":\"c2\",\"kind\":\"question\",\"statement\":\"Autor lubi oglądać hujnixy (Hynix) i zastanawia się, czy ten pan w ogóle się pojawia.\",\"target_ids\":[\"t2\",\"t3\"]}],\"flags\":[],\"modifiers\":[\"humor\"],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"mikrusami\"},\"id\":\"t1\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"hujnixy\"},\"id\":\"t2\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"ten pana Marcina\"},\"id\":\"t3\",\"kind\":\"macro_topic\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}}]}",
+  "inputTokens" : 3133,
+  "outputTokens" : 2344,
+  "cachedTokens" : 0,
+  "durationMs" : 9270,
+  "attempts" : 1,
+  "status" : "failed",
+  "failureClass" : "fabricated_evidence",
+  "violations" : [ {
+    "failureClass" : "fabricated_evidence",
+    "rule" : "D6",
+    "path" : "$.claims[1].evidence.quote",
+    "message" : "quote is not a fragment of item.body"
+  } ]
+}

@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-015",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:29:53.553175Z",
+  "rawText" : "{\n  \"relevance\": \"investment_related\",\n  \"modifiers\": [\"humor\"],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"other\",\n      \"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"ike\"},\n      \"stance\": {\"direction\": \"not_expressed\", \"assertiveness\": null, \"claim_ids\": []}\n    ,\n      \"reference\": \"explicit\"\n    },\n    {\n      \"id\": \"t2\",\n      \"kind\": \"other\",\n      \"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"oki\"},\n      \"stance\": {\"direction\": \"not_expressed\", \"assertiveness\": null, \"claim_ids\": []}\n    ,\n      \"reference\": \"explicit\"\n    }\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"question\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\", \"t2\"],\n      \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"jakieś pomysły na pozyskanie 130k na styczeń 2027 aby wypełnić ike i oki?\"},\n      \"statement\": \"Jakieś pomysły na pozyskanie 130k na styczeń 2027, aby wypełnić IKE i OKI? Może pożyczka miesięcznej pensji od konowała?\"\n    }\n  ],\n  \"flags\": []\n}",
+  "inputTokens" : 3126,
+  "outputTokens" : 2833,
+  "cachedTokens" : 2944,
+  "durationMs" : 13773,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

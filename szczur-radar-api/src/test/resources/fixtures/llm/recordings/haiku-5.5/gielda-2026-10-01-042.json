@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-042",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:31:02.667421Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"MICRON\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"MAM DŁONIE ZZKRYPTONITU MICRON N-------J\"},\"statement\":\"Autor pisze, że ma dłonie ze kryptonitu w odniesieniu do Micron. Nie odsprzedał przy zysku 60% i 30% (wpis ironiczny, fragmenty ocenzurowane).\"}],\"flags\":[\"possible_sarcasm\"]}",
+  "inputTokens" : 6066,
+  "outputTokens" : 1484,
+  "cachedTokens" : 0,
+  "durationMs" : 8285,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

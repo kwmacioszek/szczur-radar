@@ -1,0 +1,33 @@
+{
+  "post_id" : "gielda-2026-10-02-017",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:43:52.526941Z",
+  "rawText" : "{\n  \"claims\": [],\n  \"flags\": [],\n  \"modifiers\": [],\n  \"relevance\": \"investment_related\",\n  \"targets\": [\n    {\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Dino\"\n      },\n      \"id\": \"t1\",\n      \"kind\": \"company\",\n      \"reference\": \"explicit\"\n    ,\n      \"stance\": {\n        \"assertiveness\": \"unhedged\",\n        \"claim_ids\": [\n          \"c1\"\n        ],\n        \"direction\": \"bullish\"\n      }\n    }\n  ]\n}",
+  "inputTokens" : 3080,
+  "outputTokens" : 2190,
+  "cachedTokens" : 2944,
+  "durationMs" : 9157,
+  "attempts" : 1,
+  "status" : "failed",
+  "failureClass" : "invalid_reference",
+  "violations" : [ {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[0]",
+    "message" : "no claim with id c1"
+  }, {
+    "failureClass" : "domain_invariant_violation",
+    "rule" : "D14",
+    "path" : "$.targets[0].stance.claim_ids",
+    "message" : "direction bullish needs a claim with attribution author"
+  } ]
+}

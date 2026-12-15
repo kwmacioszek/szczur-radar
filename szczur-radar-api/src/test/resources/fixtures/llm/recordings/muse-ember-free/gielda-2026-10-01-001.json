@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-001",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:26:34.322538Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"54,23 mld to przychody Microna za jeden kwartał\"}, \"id\": \"c1\", \"kind\": \"factual_claim\", \"statement\": \"54,23 mld to przychody Microna za jeden kwartał\", \"target_ids\": [\"t1\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"to co widzicie to wyniki AMD\"}, \"id\": \"c2\", \"kind\": \"factual_claim\", \"statement\": \"to co widzicie to wyniki AMD\", \"target_ids\": [\"t2\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Zyski to totalna deklasacja\"}, \"id\": \"c3\", \"kind\": \"opinion\", \"statement\": \"Zyski to totalna deklasacja\", \"target_ids\": [\"t1\", \"t2\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"różnica w kapitalizacji spółek to około 10-15%\"}, \"id\": \"c4\", \"kind\": \"factual_claim\", \"statement\": \"różnica w kapitalizacji spółek to około 10-15%\", \"target_ids\": [\"t1\", \"t2\"]}], \"flags\": [\"missing_context\"], \"modifiers\": [], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Microna\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\", \"c3\", \"c4\"], \"direction\": \"bullish\"}}, {\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"AMD\"}, \"id\": \"t2\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c2\", \"c3\", \"c4\"], \"direction\": \"bearish\"}}]}",
+  "inputTokens" : 2714,
+  "outputTokens" : 8253,
+  "cachedTokens" : 0,
+  "durationMs" : 17331,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

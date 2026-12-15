@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-041",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:35:41.913474Z",
+  "rawText" : "{\"relevance\":\"unclear\",\"modifiers\":[\"humor\"],\"targets\":[],\"claims\":[],\"flags\":[\"insufficient_content\"]}",
+  "inputTokens" : 6044,
+  "outputTokens" : 561,
+  "cachedTokens" : 5871,
+  "durationMs" : 5674,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

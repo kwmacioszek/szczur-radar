@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-029",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:32:00.107349Z",
+  "rawText" : "{\n  \"relevance\": \"not_investment_related\",\n  \"modifiers\": [\n    \"humor\"\n  ],\n  \"targets\": [],\n  \"claims\": [],\n  \"flags\": []\n}",
+  "inputTokens" : 3095,
+  "outputTokens" : 1118,
+  "cachedTokens" : 256,
+  "durationMs" : 3948,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

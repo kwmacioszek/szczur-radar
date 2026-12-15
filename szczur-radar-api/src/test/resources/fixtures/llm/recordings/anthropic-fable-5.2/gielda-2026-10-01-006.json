@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-006",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:30:46.376457Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"złoto\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Trzyma ktoś oprócz mnie złoto na wypadek W?\"},\"statement\":\"Autor trzyma złoto na wypadek W i pyta, czy ktoś jeszcze tak robi.\"},{\"id\":\"c2\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Miałem monety 1 uncjowe, ale sprzedałem je i wymieniłem na monety 1/4 uncji żeby łatwiej handlować w razie czego.\"},\"statement\":\"Autor sprzedał monety 1 uncjowe i wymienił je na monety 1/4 uncji, żeby łatwiej handlować w razie czego.\"},{\"id\":\"c3\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Jakie aktywo jeszcze polecają eksperci?\"},\"statement\":\"Autor pyta, jakie jeszcze aktywo polecają eksperci, poza srajtaśmą i tuszonką.\"}],\"flags\":[]}",
+  "inputTokens" : 6148,
+  "outputTokens" : 1128,
+  "cachedTokens" : 5871,
+  "durationMs" : 9986,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

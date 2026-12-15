@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-058",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:38:26.275530Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#PKN\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"sprzedałem cały pakiet #PKN #ORLEN rok temu za 55 zł\"},\"statement\":\"Autor sprzedał cały pakiet PKN/ORLEN rok temu za 55 zł.\"},{\"id\":\"c2\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"bo tak czułem, że tutaj coś się odwali\"},\"statement\":\"Autor przeczuwał, że wokół PKN/ORLEN coś się odwali, i cieszy się ze sprzedaży.\"}],\"flags\":[]}",
+  "inputTokens" : 3836,
+  "outputTokens" : 841,
+  "cachedTokens" : 3328,
+  "durationMs" : 3494,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

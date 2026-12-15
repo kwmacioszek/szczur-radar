@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-056",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:28:53.355916Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"eurusd\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"xtb\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t3\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"stocki z USA\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\",\"t3\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jest to kompletna bzdura i pi3rdolenie\"},\"statement\":\"Twierdzenie, że przy akcjach z USA nie ma znaczenia, czy instrument jest nominowany w EUR czy USD, jest według autora bzdurą.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"w 2008 roku kiedy kurs wyj3bal na 1,5\"},\"statement\":\"W 2008 roku kurs EURUSD wzrósł do 1,5, co dało inwestorowi w USD ok. +50% względem Europejczyka.\"},{\"id\":\"c3\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jezeli nie chcemy dodatkowo oprocz spekulacji na gieldzie spekulowac na kursie wymiany walut musimy zabezpieczyc sie instrumentami hedgowanymi\"},\"statement\":\"Aby nie spekulować dodatkowo na kursie walut, trzeba zabezpieczyć się instrumentami hedgowanymi.\"},{\"id\":\"c4\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"placisz dodatkowo koszty przewalutowania bo masz ike w xtb\"},\"statement\":\"Mając IKE w XTB, płaci się dodatkowo koszty przewalutowania.\"},{\"id\":\"c5\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Nagle po 25 latach oszczedzania wasz zysk spadlby o polowe\"},\"statement\":\"W hipotetycznej symulacji wzrostu EURUSD do 2,0 zysk po 25 latach oszczędzania spadłby o połowę.\"}],\"flags\":[\"missing_context\"]}",
+  "inputTokens" : 7332,
+  "outputTokens" : 1663,
+  "cachedTokens" : 5871,
+  "durationMs" : 14010,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

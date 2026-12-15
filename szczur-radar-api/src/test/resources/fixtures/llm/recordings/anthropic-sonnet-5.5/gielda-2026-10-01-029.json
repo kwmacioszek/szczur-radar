@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-029",
+  "configId" : "anthropic-sonnet-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-sonnet-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:20:04.325663Z",
+  "rawText" : "{\"relevance\":\"unclear\",\"modifiers\":[],\"targets\":[],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Zmienil zdanie lub robi kiwke\"},\"statement\":\"Grubas zmienił zdanie lub robi kiwkę.\"}],\"flags\":[\"missing_context\"]}",
+  "inputTokens" : 6035,
+  "outputTokens" : 491,
+  "cachedTokens" : 5871,
+  "durationMs" : 3915,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

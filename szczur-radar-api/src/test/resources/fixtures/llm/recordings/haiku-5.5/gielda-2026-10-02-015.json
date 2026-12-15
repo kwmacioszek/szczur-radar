@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-015",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:34:14.806266Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#orlen\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"czasem też moment wyjścia\"},\"statement\":\"Autor pisze, że wyszedł z małej pozycji w spółce oznaczonej #orlen w dobrym momencie, co sugeruje sprzedaż przed dalszym spadkiem.\"},{\"id\":\"c2\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"still wyczucie rynku 10/10\"},\"statement\":\"Autor ironicznie ocenia swoje wyczucie rynku na 10/10.\"}],\"flags\":[\"possible_sarcasm\"]}",
+  "inputTokens" : 6207,
+  "outputTokens" : 1736,
+  "cachedTokens" : 0,
+  "durationMs" : 8403,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

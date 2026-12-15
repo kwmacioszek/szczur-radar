@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-041",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:27:04.083291Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jebło\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"ale jebło\"},\"statement\":\"Autor komentuje gwałtowny ruch na giełdzie: „ale jebło”.\"}],\"flags\":[\"missing_context\"]}",
+  "inputTokens" : 6012,
+  "outputTokens" : 664,
+  "cachedTokens" : 5871,
+  "durationMs" : 7592,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

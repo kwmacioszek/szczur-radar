@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-044",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:55:13.975886Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"dużo mniej nowych etatów (29k vs 89k przewidywane) oraz rewizja poprzednich danych (162k w dół do 133k)\"},\"id\":\"c1\",\"kind\":\"factual_claim\",\"statement\":\"Dużo mniej nowych etatów (29k vs 89k przewidywane) oraz rewizja poprzednich danych (162k w dół do 133k).\",\"target_ids\":[\"t2\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"bezrobocie 4.2% względem 4.1% przewidywanego\"},\"id\":\"c2\",\"kind\":\"factual_claim\",\"statement\":\"Bezrobocie 4.2% względem 4.1% przewidywanego.\",\"target_ids\":[\"t2\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Co robi rynek? POMPA\"},\"id\":\"c3\",\"kind\":\"factual_claim\",\"statement\":\"Rynek robi POMPA.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"może dlatego, że nie trzeba ludziom tyle płacić? xD\"},\"id\":\"c4\",\"kind\":\"opinion\",\"statement\":\"Może dlatego, że nie trzeba ludziom tyle płacić?\",\"target_ids\":[\"t1\"]}],\"flags\":[],\"modifiers\":[\"humor\"],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"rynek\"},\"id\":\"t1\",\"kind\":\"macro_topic\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c3\",\"c4\"],\"direction\":\"bullish\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"rynku pracy\"},\"id\":\"t2\",\"kind\":\"macro_topic\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}}]}",
+  "inputTokens" : 3246,
+  "outputTokens" : 4336,
+  "cachedTokens" : 3060,
+  "durationMs" : 15348,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

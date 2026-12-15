@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-017",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:28:47.315064Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Tyle są warte LLMy w wycenie spółek bez dostępu do internetu\"},\"statement\":\"Autor uważa, że LLM-y bez dostępu do internetu mają niewielką wartość w wycenie spółek.\"}],\"flags\":[]}",
+  "inputTokens" : 6095,
+  "outputTokens" : 931,
+  "cachedTokens" : 0,
+  "durationMs" : 4580,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

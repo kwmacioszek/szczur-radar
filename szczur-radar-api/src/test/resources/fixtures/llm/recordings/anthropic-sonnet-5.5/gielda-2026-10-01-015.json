@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-015",
+  "configId" : "anthropic-sonnet-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-sonnet-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:19:02.793804Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[],\"claims\":[{\"id\":\"c1\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jakieś pomysły na pozyskanie 130k na styczeń 2027 aby wypełnić ike i oki?\"},\"statement\":\"Autor pyta o pomysły na zdobycie 130k do stycznia 2027, aby wypełnić limity IKE i OKI.\"}],\"flags\":[]}",
+  "inputTokens" : 6073,
+  "outputTokens" : 514,
+  "cachedTokens" : 5871,
+  "durationMs" : 5739,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

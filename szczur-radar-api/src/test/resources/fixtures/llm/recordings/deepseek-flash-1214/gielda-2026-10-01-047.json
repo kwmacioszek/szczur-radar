@@ -1,0 +1,33 @@
+{
+  "post_id" : "gielda-2026-10-01-047",
+  "configId" : "deepseek-flash-1214",
+  "provider" : "deepseek",
+  "model" : "deepseek-flash",
+  "channel" : "deepseek",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_mode",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:10:30.297992Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"other\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"śmieciuchów\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]}},{\"id\":\"t2\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Microsoft\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]}}],\"claims\":[],\"flags\":[]}",
+  "inputTokens" : 3672,
+  "outputTokens" : 118,
+  "cachedTokens" : 3456,
+  "durationMs" : 701,
+  "attempts" : 1,
+  "status" : "failed",
+  "failureClass" : "schema_violation",
+  "violations" : [ {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:required",
+    "path" : "$.targets[0]",
+    "message" : "nie znaleziono wymaganej właściwości „reference”."
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:required",
+    "path" : "$.targets[1]",
+    "message" : "nie znaleziono wymaganej właściwości „reference”."
+  } ]
+}

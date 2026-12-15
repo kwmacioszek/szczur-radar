@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-028",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:42:35.180511Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"xtb\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"serio xtb spada bo jakieś biuro dało prognozę 150-200mln zysku?\"},\"statement\":\"Autor pyta, czy xtb serio spada dlatego, że jakieś biuro dało prognozę 150-200mln zysku.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"reported\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jakieś biuro dało prognozę 150-200mln zysku\"},\"statement\":\"Jakieś biuro dało prognozę 150-200mln zysku dla xtb.\"}],\"flags\":[]}",
+  "inputTokens" : 6039,
+  "outputTokens" : 675,
+  "cachedTokens" : 5871,
+  "durationMs" : 6102,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

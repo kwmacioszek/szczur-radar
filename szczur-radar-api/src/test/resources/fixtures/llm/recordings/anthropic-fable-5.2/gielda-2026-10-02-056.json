@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-056",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:52:19.262554Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"eurusd\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"stocki z USA\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t3\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"xtb\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\",\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jest to kompletna bzdura i pi3rdolenie\"},\"statement\":\"Powszechne przekonanie, ze przy instrumencie na stocki z USA nie ma znaczenia czy jest nominowany w EUR czy USD, to kompletna bzdura.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\",\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"No i widzimy ze Haburger majacy USD kupujacy instrument w USD na stocki USA w USD zarabia +50% wzgledem tego eurpejczyka\"},\"statement\":\"W 2008, gdy kurs poszedl na 1,5, Amerykanin kupujacy instrument w USD na stocki USA zarabial +50% wzgledem Europejczyka kupujacego instrument w EUR.\"},{\"id\":\"c3\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jezeli nie chcemy dodatkowo oprocz spekulacji na gieldzie spekulowac na kursie wymiany walut musimy zabezpieczyc sie instrumentami hedgowanymi\"},\"statement\":\"Jezeli nie chcemy oprocz spekulacji na gieldzie spekulowac na kursie wymiany walut, musimy zabezpieczyc sie instrumentami hedgowanymi.\"},{\"id\":\"c4\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t3\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"realizujesz mniejszy zysk i jeszcze placisz dodatkowo koszty przewalutowania bo masz ike w xtb hehe szczurish\"},\"statement\":\"Przy niekorzystnym kursie w momencie sprzedazy realizujesz mniejszy zysk i dodatkowo placisz koszty przewalutowania, bo masz ike w xtb.\"},{\"id\":\"c5\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Ponizej symulacja zyskow jakby w 2025 nagle z pisdy kurs eurusd wyj3balo na 2,0. Nagle po 25 latach oszczedzania wasz zysk spadlby o polowe\"},\"statement\":\"Wedlug symulacji, gdyby w 2025 kurs eurusd nagle skoczyl na 2,0, zysk po 25 latach oszczedzania spadlby o polowe.\"}],\"flags\":[\"missing_context\"]}",
+  "inputTokens" : 7332,
+  "outputTokens" : 3092,
+  "cachedTokens" : 5871,
+  "durationMs" : 25823,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

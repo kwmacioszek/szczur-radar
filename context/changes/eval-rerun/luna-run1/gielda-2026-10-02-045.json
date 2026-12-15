@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-045",
+  "configId" : "luna",
+  "provider" : "openrouter",
+  "model" : "openai/gpt-6-luna",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:33:23.668538Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"promotion\"],\"targets\":[],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Uwaga dziś zaczęła sie emisja giełdowego anime FX Senshi Kurumi-chan\"},\"statement\":\"Dziś zaczęła się emisja giełdowego anime FX Senshi Kurumi-chan.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"można podpatrzec porady jak stonkować swoje zyski\"},\"statement\":\"Można podpatrzeć porady, jak stonkować swoje zyski.\"}],\"flags\":[]}",
+  "inputTokens" : 3349,
+  "outputTokens" : 1222,
+  "cachedTokens" : 3215,
+  "durationMs" : 7944,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

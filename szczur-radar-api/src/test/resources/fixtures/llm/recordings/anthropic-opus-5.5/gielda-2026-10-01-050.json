@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-050",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:22:32.897005Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"unimot\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]}, \"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"K---a unimot to nie wiem ile będę uśredniał, Jezu Chryste\"},\"statement\":\"Autor narzeka, że ciągle musi uśredniać pozycję w Unimot (kurs spada) i nie wie, ile jeszcze będzie musiał to robić.\"}],\"flags\":[]}",
+  "inputTokens" : 6039,
+  "outputTokens" : 600,
+  "cachedTokens" : 5871,
+  "durationMs" : 7032,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

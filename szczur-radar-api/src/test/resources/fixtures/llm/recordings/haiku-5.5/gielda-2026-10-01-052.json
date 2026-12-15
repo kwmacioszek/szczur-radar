@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-052",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:32:00.793612Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Orlenu\"},\"stance\":{\"direction\":\"unclear\",\"assertiveness\":null,\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Jako akcjonariusz Orlenu uważam, że to dobrze że Pan Prezydent podpisał ustawę rządu o nadzwyczajnych zyskach Orlenu.\"},\"statement\":\"Jako akcjonariusz Orlenu autor uważa, że dobrze, iż prezydent podpisał ustawę rządu o nadzwyczajnych zyskach Orlenu.\"}],\"flags\":[]}",
+  "inputTokens" : 6100,
+  "outputTokens" : 1656,
+  "cachedTokens" : 0,
+  "durationMs" : 7728,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

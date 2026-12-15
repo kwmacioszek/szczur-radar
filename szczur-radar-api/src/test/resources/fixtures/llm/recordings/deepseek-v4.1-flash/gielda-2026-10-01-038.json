@@ -1,0 +1,38 @@
+{
+  "post_id" : "gielda-2026-10-01-038",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:34:17.175619Z",
+  "rawText" : "{\n  \"claims\": [],\n  \"flags\": [],\n  \"modifiers\": [],\n  \"relevance\": \"investment_related\",\n  \"targets\": [\n    {\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"nasdaqu\"\n      },\n      \"id\": \"t1\",\n      \"kind\": \"asset\",\n      \"reference\": \"explicit\"\n    ,\n      \"stance\": {\n        \"assertiveness\": \"hedged\",\n        \"claim_ids\": [\"c1\", \"c2\"],\n        \"direction\": \"bearish\"\n      }\n    },\n    {\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Inflacja\"\n      },\n      \"id\": \"t2\",\n      \"kind\": \"macro_topic\",\n      \"reference\": \"explicit\"\n    ,\n      \"stance\": {\n        \"assertiveness\": null,\n        \"claim_ids\": [],\n        \"direction\": \"not_expressed\"\n      }\n    },\n    {\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"stopy\"\n      },\n      \"id\": \"t3\",\n      \"kind\": \"macro_topic\",\n      \"reference\": \"explicit\"\n    ,\n      \"stance\": {\n        \"assertiveness\": null,\n        \"claim_ids\": [],\n        \"direction\": \"not_expressed\"\n      }\n    }\n  ]\n}",
+  "inputTokens" : 3108,
+  "outputTokens" : 3197,
+  "cachedTokens" : 3008,
+  "durationMs" : 20294,
+  "attempts" : 1,
+  "status" : "failed",
+  "failureClass" : "invalid_reference",
+  "violations" : [ {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[0]",
+    "message" : "no claim with id c1"
+  }, {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[1]",
+    "message" : "no claim with id c2"
+  }, {
+    "failureClass" : "domain_invariant_violation",
+    "rule" : "D14",
+    "path" : "$.targets[0].stance.claim_ids",
+    "message" : "direction bearish needs a claim with attribution author"
+  } ]
+}

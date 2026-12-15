@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-021",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:44:15.751289Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"orlenu\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"O------e orlenu za 100zł było zajebistym pomysłem patrząc na to co się dzieje\"},\"statement\":\"Kupno Orlenu za 100 zł było zajebistym pomysłem patrząc na to, co się dzieje (ironicznie).\"}],\"flags\":[\"possible_sarcasm\"]}",
+  "inputTokens" : 3817,
+  "outputTokens" : 1579,
+  "cachedTokens" : 3328,
+  "durationMs" : 5925,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

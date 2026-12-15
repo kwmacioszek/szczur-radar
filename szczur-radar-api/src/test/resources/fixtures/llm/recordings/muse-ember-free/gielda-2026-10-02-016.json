@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-016",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:48:19.610888Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Teraz se odkupię poniżej 140 i gitara.\"}, \"id\": \"c1\", \"kind\": \"trade_action\", \"statement\": \"Teraz se odkupię poniżej 140\", \"target_ids\": [\"t1\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Długo na to wyczekiwałem jako spadź, czuję satysfakcję XD\"}, \"id\": \"c2\", \"kind\": \"investment_thesis\", \"statement\": \"Długo na to wyczekiwałem jako spadź, czuję satysfakcję\", \"target_ids\": [\"t1\"]}], \"flags\": [\"missing_context\"], \"modifiers\": [\"humor\"], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"poniżej 140\"}, \"id\": \"t1\", \"kind\": \"unknown\", \"reference\": \"unresolved\", \"stance\": {\"assertiveness\": \"unhedged\", \"claim_ids\": [\"c1\", \"c2\"], \"direction\": \"bearish\"}}]}",
+  "inputTokens" : 2706,
+  "outputTokens" : 7480,
+  "cachedTokens" : 2548,
+  "durationMs" : 19097,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

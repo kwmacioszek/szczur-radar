@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-015",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:24:58.344618Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#orlen\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Ale tak o-----ć jedno i drugie no to czapki z głów dla mnie proszę państwa. Szkoda że pozycja mała\"},\"statement\":\"Autor trafnie wyczuł moment wejścia i wyjścia z pozycji (#orlen); szkoda, że pozycja była mała.\"},{\"id\":\"c2\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"nie byłem jeszcze pewny czy to aż tak zajebisty moment na wyjście XD\"},\"statement\":\"Autor sugeruje, że wyjście z pozycji okazało się bardzo dobrym momentem, wcześniej nie był tego pewien.\"}],\"flags\":[\"missing_context\"]}",
+  "inputTokens" : 6207,
+  "outputTokens" : 874,
+  "cachedTokens" : 5871,
+  "durationMs" : 8166,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

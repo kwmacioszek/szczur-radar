@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-016",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:25:05.900661Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"unknown\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"poniżej 140\"},\"stance\":{\"direction\":\"mixed\",\"assertiveness\":null,\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"unresolved\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"i co @uzytkownik20 sówka i ja mieliśmy rację\"},\"statement\":\"Autor twierdzi, że on i inni mieli rację co do spadku i czuje satysfakcję jako spadkowicz.\"},{\"id\":\"c2\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Teraz se odkupię poniżej 140 i gitara.\"},\"statement\":\"Autor planuje odkupić aktywo poniżej 140.\"}],\"flags\":[\"missing_context\"]}",
+  "inputTokens" : 6084,
+  "outputTokens" : 729,
+  "cachedTokens" : 5871,
+  "durationMs" : 7552,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

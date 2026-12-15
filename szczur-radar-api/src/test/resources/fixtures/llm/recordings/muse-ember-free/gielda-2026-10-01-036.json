@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-036",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:35:14.875828Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"BYD siódmy miesiąc z rzędu poprawia wynik sprzedaży. We wrześniu sprzedane globalnie 463,6 tys. samochodów, tj. wzrost o +17% r/r i +5,3% m/m\"},\"id\":\"c1\",\"kind\":\"factual_claim\",\"statement\":\"BYD siódmy miesiąc z rzędu poprawia wynik sprzedaży; we wrześniu sprzedane globalnie 463,6 tys. samochodów, wzrost o +17% r/r i +5,3% m/m\",\"target_ids\":[\"t1\"]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"BYD\"},\"id\":\"t1\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"],\"direction\":\"bullish\"}}]}",
+  "inputTokens" : 3236,
+  "outputTokens" : 5880,
+  "cachedTokens" : 3060,
+  "durationMs" : 23035,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

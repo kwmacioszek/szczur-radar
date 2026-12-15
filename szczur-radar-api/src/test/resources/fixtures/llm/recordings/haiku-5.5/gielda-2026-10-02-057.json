@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-057",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:37:58.609163Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"bessa\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jak przyjdzie bessa wszyscy skończymy na wycinaniu gąbek w parku trampolinowym\"},\"statement\":\"Autor żartobliwie zakłada nadejście bessy i pisze, że wszyscy skończą na wycinaniu gąbek w parku trampolinowym.\"}],\"flags\":[]}",
+  "inputTokens" : 6047,
+  "outputTokens" : 981,
+  "cachedTokens" : 0,
+  "durationMs" : 4785,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

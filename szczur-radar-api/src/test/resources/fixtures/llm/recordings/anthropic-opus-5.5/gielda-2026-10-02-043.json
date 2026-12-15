@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-043",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:27:19.192882Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"stópki\"},\"stance\":{\"direction\":\"unclear\",\"assertiveness\":null,\"claim_ids\":[\"c2\"]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"bezrobocie\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t3\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Pompujemy\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c3\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Uwielbiam logikę giełdy.\"},\"statement\":\"Autor ironicznie komentuje logikę giełdy.\"},{\"id\":\"c2\",\"kind\":\"investment_thesis\",\"attribution\":\"unclear\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Mało pracy, bezrobocie rośnie? Ty no To stópki pójdą w dół!!! (Mimo, że urosły miesiąc temu)\"},\"statement\":\"Ironiczne przedstawienie logiki rynku: rosnące bezrobocie ma oznaczać obniżkę stóp, mimo że wzrosły miesiąc temu.\"},{\"id\":\"c3\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t3\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Pompujemy\"},\"statement\":\"Rynek rośnie (pompa) w reakcji na oczekiwania obniżki stóp.\"}],\"flags\":[\"possible_sarcasm\"]}",
+  "inputTokens" : 6084,
+  "outputTokens" : 1415,
+  "cachedTokens" : 5871,
+  "durationMs" : 12165,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

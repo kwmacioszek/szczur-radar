@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-027",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:50:45.574604Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Czy zabawa z xtb polega na podjadaniu na coraz niższych poziomach?\"}, \"id\": \"c1\", \"kind\": \"question\", \"statement\": \"Czy zabawa z xtb polega na podjadaniu na coraz niższych poziomach?\", \"target_ids\": [\"t1\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Pytam bo obserwuję od 180 i ciągle te same osoby podjadają\"}, \"id\": \"c2\", \"kind\": \"factual_claim\", \"statement\": \"obserwuję od 180 i ciągle te same osoby podjadają\", \"target_ids\": [\"t1\"]}], \"flags\": [], \"modifiers\": [\"humor\"], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"xtb\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\", \"c2\"], \"direction\": \"bearish\"}}]}",
+  "inputTokens" : 2712,
+  "outputTokens" : 4353,
+  "cachedTokens" : 2548,
+  "durationMs" : 8040,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

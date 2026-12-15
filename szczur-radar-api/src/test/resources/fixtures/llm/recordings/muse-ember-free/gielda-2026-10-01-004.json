@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-004",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:27:26.045527Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"reported\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"MU PRICE TARGET: 1100\\n\\nRATING: HOLD\\n\\nANALYST: @uzytkownik8 (WKP Research)\"},\"id\":\"c1\",\"kind\":\"investment_thesis\",\"statement\":\"Analityk @uzytkownik8 (WKP Research) podaje: MU PRICE TARGET: 1100, RATING: HOLD\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Rynki juz zareagowaly.\"},\"id\":\"c2\",\"kind\":\"factual_claim\",\"statement\":\"Rynki juz zareagowaly.\",\"target_ids\":[\"t2\"]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"MU\"},\"id\":\"t1\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Rynki\"},\"id\":\"t2\",\"kind\":\"macro_topic\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}}]}",
+  "inputTokens" : 3196,
+  "outputTokens" : 6281,
+  "cachedTokens" : 3060,
+  "durationMs" : 27443,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

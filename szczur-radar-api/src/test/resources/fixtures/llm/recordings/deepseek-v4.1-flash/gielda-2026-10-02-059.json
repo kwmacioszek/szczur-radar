@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-059",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:52:46.605264Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"31% w trochę ponad 60dni.\"},\"statement\":\"Autor zarobił 31% w trochę ponad 60 dni.\"},{\"id\":\"c2\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"kto nie ryzykuje ten nie pije szampana. A piłem go we Wrześniu sporo.\"},\"statement\":\"Kto nie ryzykuje, ten nie pije szampana; autor pił go sporo we wrześniu.\"}],\"flags\":[\"missing_context\"]}",
+  "inputTokens" : 3116,
+  "outputTokens" : 5289,
+  "cachedTokens" : 2944,
+  "durationMs" : 26156,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

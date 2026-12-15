@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-032",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:32:22.637055Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#gielda można podjeść szczurka czy chory?\"},\"id\":\"c1\",\"kind\":\"question\",\"statement\":\"Czy można kupić XTB, czy spółka jest w słabej kondycji?\",\"target_ids\":[\"t1\"]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"szczurka\"},\"id\":\"t1\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[\"c1\"],\"direction\":\"unclear\"}}]}",
+  "inputTokens" : 3086,
+  "outputTokens" : 1319,
+  "cachedTokens" : 3008,
+  "durationMs" : 9374,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

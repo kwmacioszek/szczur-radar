@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-054",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:37:56.237165Z",
+  "rawText" : "{\"relevance\":\"unclear\",\"modifiers\":[\"humor\"],\"targets\":[],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Mnie to już nie uśredniajta\"},\"statement\":\"Autor żartobliwie stwierdza, żeby już nie uśredniać, tylko od razu sprzedawać ze stratą.\"}],\"flags\":[]}",
+  "inputTokens" : 6040,
+  "outputTokens" : 1264,
+  "cachedTokens" : 5871,
+  "durationMs" : 12768,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

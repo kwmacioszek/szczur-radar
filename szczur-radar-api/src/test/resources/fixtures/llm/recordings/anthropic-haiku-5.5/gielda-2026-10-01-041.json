@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-041",
+  "configId" : "anthropic-haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-haiku-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:21:42.266228Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"tak źle\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"no tak źle to dawno nie było, ostatnio to chyba z 2 tygodnie temu\"},\"statement\":\"Obecna sytuacja na rynku jest bardzo zła i dawno nie było tak źle; poprzedni podobny moment był mniej więcej 2 tygodnie temu.\"}],\"flags\":[]}",
+  "inputTokens" : 6044,
+  "outputTokens" : 1068,
+  "cachedTokens" : 5871,
+  "durationMs" : 5431,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

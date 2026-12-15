@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-044",
+  "configId" : "anthropic-haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-haiku-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:27:15.772398Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"POMPA\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Co robi rynek? POMPA\"},\"statement\":\"Autor opisuje, że rynek poszedł w górę (pompa) mimo słabych danych z rynku pracy.\"},{\"id\":\"c2\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"może dlatego, że nie trzeba ludziom tyle płacić? xD\"},\"statement\":\"Autor ironicznie sugeruje, że wzrost może wynikać z tego, że nie trzeba płacić ludziom tyle.\"},{\"id\":\"c3\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"dużo mniej nowych etatów (29k vs 89k przewidywane)\"},\"statement\":\"Dane z rynku pracy: 29k nowych etatów wobec 89k przewidywanych, rewizja poprzednich danych z 162k na 133k, bezrobocie 4,2% wobec 4,1% przewidywanego.\"}],\"flags\":[\"possible_sarcasm\"]}",
+  "inputTokens" : 6165,
+  "outputTokens" : 2095,
+  "cachedTokens" : 5871,
+  "durationMs" : 9207,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

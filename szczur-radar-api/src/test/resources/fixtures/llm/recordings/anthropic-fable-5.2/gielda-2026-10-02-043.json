@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-043",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:49:54.304166Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Pompujemy\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c4\"]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"stópki\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Pompujemy\"},\"statement\":\"Rynek rośnie (pompujemy) mimo słabych danych o pracy i rosnącego bezrobocia.\"},{\"id\":\"c2\",\"kind\":\"opinion\",\"attribution\":\"reported\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Mało pracy, bezrobocie rośnie? Ty no To stópki pójdą w dół!!!\"},\"statement\":\"Według logiki giełdy: skoro mało pracy i bezrobocie rośnie, to stopy pójdą w dół.\"},{\"id\":\"c3\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Mimo, że urosły miesiąc temu\"},\"statement\":\"Stopy urosły miesiąc temu.\"},{\"id\":\"c4\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Uwielbiam logikę giełdy.\"},\"statement\":\"Autor ironicznie komentuje logikę giełdy, która rośnie na złych danych z rynku pracy w oczekiwaniu na spadek stóp.\"}],\"flags\":[]}",
+  "inputTokens" : 6084,
+  "outputTokens" : 2084,
+  "cachedTokens" : 5871,
+  "durationMs" : 18285,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

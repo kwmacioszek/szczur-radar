@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-058",
+  "configId" : "anthropic-sonnet-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-sonnet-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:22:14.730196Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#ORLEN\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"unhedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"sprzedałem cały pakiet #PKN #ORLEN rok temu za 55 zł\"},\"statement\":\"Autor sprzedał cały pakiet PKN Orlen rok temu za 55 zł.\"},{\"id\":\"c2\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"tak czułem, że tutaj coś się odwali\"},\"statement\":\"Autor czuł, że przy spółce coś się odwali, i uważa sprzedaż za dobrą decyzję.\"}],\"flags\":[]}",
+  "inputTokens" : 6076,
+  "outputTokens" : 379,
+  "cachedTokens" : 5871,
+  "durationMs" : 2510,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

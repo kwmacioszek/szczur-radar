@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-017",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:19:21.117268Z",
+  "rawText" : "{\"relevance\":\"unclear\",\"modifiers\":[],\"targets\":[],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Owszem LLMy są przydatne do analiz spółek itd. ale weźcie pod uwagę, że najlepsze pomysły mam ja a nie LLM\"},\"statement\":\"LLMy są przydatne do analiz spółek, ale według autora najlepsze pomysły ma on, a nie LLM; bez dostępu do internetu LLMy mało są warte w wycenie spółek.\"}],\"flags\":[\"missing_context\"]}",
+  "inputTokens" : 6095,
+  "outputTokens" : 437,
+  "cachedTokens" : 5871,
+  "durationMs" : 5367,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

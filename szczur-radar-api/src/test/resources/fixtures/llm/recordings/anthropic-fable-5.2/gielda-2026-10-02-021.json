@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-021",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:41:53.857754Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"orlenu\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"O------e orlenu za 100zł było zajebistym pomysłem patrząc na to co się dzieje\"},\"statement\":\"Autor twierdzi, że pozbycie się orlenu za 100zł było świetnym pomysłem, patrząc na to, co się dzieje.\"}],\"flags\":[\"possible_sarcasm\"]}",
+  "inputTokens" : 6044,
+  "outputTokens" : 1560,
+  "cachedTokens" : 5871,
+  "durationMs" : 15132,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

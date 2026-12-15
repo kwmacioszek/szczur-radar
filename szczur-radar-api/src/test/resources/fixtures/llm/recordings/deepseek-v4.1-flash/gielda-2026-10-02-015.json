@@ -1,0 +1,33 @@
+{
+  "post_id" : "gielda-2026-10-02-015",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:43:23.113160Z",
+  "rawText" : "{\n  \"relevance\": \"investment_related\",\n  \"modifiers\": [\"humor\"],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"company\",\n      \"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"#orlen\"},\n      \"stance\": {\"direction\": \"unclear\", \"assertiveness\": null, \"claim_ids\": [\"c1\", \"c2\", \"c3\"]},\n      \"reference\": \"explicit\"\n    }\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"trade_action\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Ale tak o-----ć jedno i drugie no to czapki z głów dla mnie proszę państwa.\"}\n    , \"statement\": \"Autor przyznaje, że zepsuł zarówno moment wejścia, jak i wyjścia z pozycji na Orlenie.\"}\n  ],\n  \"flags\": [\"possible_sarcasm\", \"missing_context\"]\n}",
+  "inputTokens" : 3210,
+  "outputTokens" : 9243,
+  "cachedTokens" : 2944,
+  "durationMs" : 50750,
+  "attempts" : 1,
+  "status" : "failed",
+  "failureClass" : "invalid_reference",
+  "violations" : [ {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[1]",
+    "message" : "no claim with id c2"
+  }, {
+    "failureClass" : "invalid_reference",
+    "rule" : "D3",
+    "path" : "$.targets[0].stance.claim_ids[2]",
+    "message" : "no claim with id c3"
+  } ]
+}

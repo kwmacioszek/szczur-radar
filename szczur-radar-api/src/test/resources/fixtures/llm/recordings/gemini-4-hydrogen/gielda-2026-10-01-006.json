@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-006",
+  "configId" : "gemini-4-hydrogen",
+  "provider" : "openrouter",
+  "model" : "google/gemini-4-hydrogen",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:40:17.170380Z",
+  "rawText" : "{\n  \"relevance\": \"investment_related\",\n  \"modifiers\": [],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"asset\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"złoto\"\n      },\n      \"stance\": {\n        \"direction\": \"bullish\",\n        \"assertiveness\": \"hedged\",\n        \"claim_ids\": [\"c1\", \"c2\"]\n      },\n      \"reference\": \"explicit\"\n    }\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"trade_action\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Trzyma ktoś oprócz mnie złoto na wypadek W?\"\n      },\n      \"statement\": \"Autor trzyma złoto na wypadek W i pyta, czy ktoś inny również je posiada.\"\n    },\n    {\n      \"id\": \"c2\",\n      \"kind\": \"trade_action\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Miałem monety 1 uncjowe, ale sprzedałem je i wymieniłem na monety 1/4 uncji żeby łatwiej handlować w razie czego.\"\n      },\n      \"statement\": \"Autor sprzedał złote monety 1-uncjowe i wymienił je na monety 1/4 uncji dla łatwiejszego handlu w razie kryzysu.\"\n    },\n    {\n      \"id\": \"c3\",\n      \"kind\": \"question\",\n      \"attribution\": \"author\",\n      \"target_ids\": [],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Jakie aktywo jeszcze polecają eksperci?\"\n      },\n      \"statement\": \"Autor pyta, jakie jeszcze aktywo polecają inni użytkownicy na wypadek kryzysu.\"\n    }\n  ],\n  \"flags\": []\n}",
+  "inputTokens" : 4072,
+  "outputTokens" : 1705,
+  "cachedTokens" : 0,
+  "durationMs" : 11460,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

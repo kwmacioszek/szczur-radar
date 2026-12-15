@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-053",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:41:25.985822Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"#gielda a kto mi zapłaci wyrównane od straconych zysków na Orlenie?\"}, \"id\": \"c1\", \"kind\": \"question\", \"statement\": \"Kto zapłaci mi wyrównane od straconych zysków na Orlenie?\", \"target_ids\": [\"t1\"]}], \"flags\": [], \"modifiers\": [\"humor\"], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Orlenie\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\"], \"direction\": \"bearish\"}}]}",
+  "inputTokens" : 2675,
+  "outputTokens" : 5431,
+  "cachedTokens" : 2548,
+  "durationMs" : 13442,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

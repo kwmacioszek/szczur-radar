@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-025",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:50:12.371956Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"nie sadzilem ze kazdy wykopek jest po kule w xtb zaladowany\"}, \"id\": \"c1\", \"kind\": \"opinion\", \"statement\": \"nie sadzilem ze kazdy wykopek jest po kule w xtb zaladowany\", \"target_ids\": [\"t1\"]}], \"flags\": [], \"modifiers\": [\"humor\"], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"xtb\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": null, \"claim_ids\": [], \"direction\": \"not_expressed\"}}]}",
+  "inputTokens" : 2678,
+  "outputTokens" : 6610,
+  "cachedTokens" : 2548,
+  "durationMs" : 14913,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

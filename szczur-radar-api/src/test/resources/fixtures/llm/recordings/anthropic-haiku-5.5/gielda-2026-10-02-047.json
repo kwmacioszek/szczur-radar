@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-047",
+  "configId" : "anthropic-haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-haiku-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:27:28.662312Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"korłejw\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"unhedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"1k usd zysku i zamykam\"},\"statement\":\"Autor zamyka pozycję w korłejw z zyskiem 1k USD.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"siadł idealnie, 1k usd zysku\"},\"statement\":\"Autor twierdzi, że korłejw siadł idealnie i przyniósł 1k USD zysku.\"}],\"flags\":[]}",
+  "inputTokens" : 6043,
+  "outputTokens" : 1043,
+  "cachedTokens" : 5871,
+  "durationMs" : 4596,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

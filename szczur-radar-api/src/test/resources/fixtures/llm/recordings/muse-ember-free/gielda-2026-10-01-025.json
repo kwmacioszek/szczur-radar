@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-025",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:32:34.096024Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"my w NOW\"},\"id\":\"c1\",\"kind\":\"trade_action\",\"statement\":\"Autor jest w NOW\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"trzyma ktoś to jeszcze?\"},\"id\":\"c2\",\"kind\":\"question\",\"statement\":\"Autor pyta, czy ktoś jeszcze trzyma NOW\",\"target_ids\":[\"t1\"]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"NOW\"},\"id\":\"t1\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"],\"direction\":\"bullish\"}}]}",
+  "inputTokens" : 3176,
+  "outputTokens" : 5651,
+  "cachedTokens" : 3060,
+  "durationMs" : 23226,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

@@ -1,0 +1,28 @@
+{
+  "post_id" : "gielda-2026-10-01-004",
+  "configId" : "deepseek-flash-1214",
+  "provider" : "deepseek",
+  "model" : "deepseek-flash",
+  "channel" : "deepseek",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_mode",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:09:46.277485Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"MU\"},\"stance\":{\"direction\":\"neutral\",\"assertiveness\":\"unhedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"investment_thesis\",\"attribution\":\"reported\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"MU PRICE TARGET: 1100\"},\"statement\":\"Analityk @uzytkownik8 (WKP Research) podaje cenę docelową dla MU na poziomie 1100.\"},{\"id\":\"c2\",\"kind\":\"investment_thesis\",\"attribution\":\"reported\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"RATING: HOLD\"},\"statement\":\"Analityk @uzytkownik8 (WKP Research) wystawia rekomendację HOLD dla MU.\"},{\"id\":\"c3\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Rynki juz zareagowaly.\"},\"statement\":\"Rynki już zareagowały.\"}],\"flags\":[]}",
+  "inputTokens" : 3685,
+  "outputTokens" : 293,
+  "cachedTokens" : 3456,
+  "durationMs" : 1349,
+  "attempts" : 1,
+  "status" : "failed",
+  "failureClass" : "domain_invariant_violation",
+  "violations" : [ {
+    "failureClass" : "domain_invariant_violation",
+    "rule" : "D14",
+    "path" : "$.targets[0].stance.claim_ids",
+    "message" : "direction neutral needs a claim with attribution author"
+  } ]
+}

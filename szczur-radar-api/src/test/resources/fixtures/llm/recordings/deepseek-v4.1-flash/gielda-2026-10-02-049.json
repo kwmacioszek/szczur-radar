@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-049",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:49:48.032373Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Portfel USA 100tys zł zysku 🫡\"},\"id\":\"c1\",\"kind\":\"factual_claim\",\"statement\":\"Portfel USA przyniósł 100 tys. zł zysku.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"a portfel PL to k---a szkoda gadać 😅\"},\"id\":\"c2\",\"kind\":\"opinion\",\"statement\":\"Portfel PL wypada źle — szkoda o tym gadać.\",\"target_ids\":[\"t2\"]}],\"flags\":[],\"modifiers\":[\"humor\"],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Portfel USA\"},\"id\":\"t1\",\"kind\":\"macro_topic\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"unhedged\",\"claim_ids\":[\"c1\"],\"direction\":\"bullish\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"portfel PL\"},\"id\":\"t2\",\"kind\":\"macro_topic\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"],\"direction\":\"bearish\"}}]}",
+  "inputTokens" : 3113,
+  "outputTokens" : 1761,
+  "cachedTokens" : 3008,
+  "durationMs" : 10995,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

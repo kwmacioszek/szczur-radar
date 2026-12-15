@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-018",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:30:53.803965Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"co sądzicie o takim tworze jak ETFBNQ3LV dostępnym na XTB?\"},\"id\":\"c1\",\"kind\":\"question\",\"statement\":\"co sądzicie o takim tworze jak ETFBNQ3LV dostępnym na XTB?\",\"target_ids\":[\"t1\",\"t2\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Lewarek x3 kusi tanią dupą.\"},\"id\":\"c2\",\"kind\":\"investment_thesis\",\"statement\":\"Lewarek x3 kusi tanią dupą.\",\"target_ids\":[\"t1\"]}],\"flags\":[],\"modifiers\":[\"humor\"],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"ETFBNQ3LV\"},\"id\":\"t1\",\"kind\":\"asset\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"],\"direction\":\"bullish\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"XTB\"},\"id\":\"t2\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}}]}",
+  "inputTokens" : 3192,
+  "outputTokens" : 2555,
+  "cachedTokens" : 3060,
+  "durationMs" : 8334,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

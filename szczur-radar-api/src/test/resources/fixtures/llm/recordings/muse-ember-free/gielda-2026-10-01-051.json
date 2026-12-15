@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-051",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:40:58.256889Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"sprzedajecie olejorza\"}, \"id\": \"c1\", \"kind\": \"trade_action\", \"statement\": \"jutro o 9:00 sprzedajecie olejorza\", \"target_ids\": [\"t1\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"kupujecie Synektika\"}, \"id\": \"c2\", \"kind\": \"trade_action\", \"statement\": \"jutro o 9:00 kupujecie Synektika\", \"target_ids\": [\"t2\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"roboty będą miały co operować po zawałach serca jakie wam olejorz dostarczy\"}, \"id\": \"c3\", \"kind\": \"investment_thesis\", \"statement\": \"roboty będą miały co operować po zawałach serca jakie wam olejorz dostarczy\", \"target_ids\": [\"t1\", \"t2\"]}], \"flags\": [], \"modifiers\": [\"humor\"], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"olejorza\"}, \"id\": \"t1\", \"kind\": \"other\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"unhedged\", \"claim_ids\": [\"c1\", \"c3\"], \"direction\": \"bearish\"}}, {\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Synektika\"}, \"id\": \"t2\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"unhedged\", \"claim_ids\": [\"c2\", \"c3\"], \"direction\": \"bullish\"}}]}",
+  "inputTokens" : 2713,
+  "outputTokens" : 6459,
+  "cachedTokens" : 2548,
+  "durationMs" : 11838,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

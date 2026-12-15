@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-056",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:42:51.269919Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"Cierpliwości trzeba, a nie zmieniać zdanie co tydzień\"}, \"id\": \"c1\", \"kind\": \"opinion\", \"statement\": \"Cierpliwości trzeba, a nie zmieniać zdanie co tydzień\", \"target_ids\": []}], \"flags\": [\"missing_context\"], \"modifiers\": [], \"relevance\": \"unclear\", \"targets\": []}",
+  "inputTokens" : 2679,
+  "outputTokens" : 4620,
+  "cachedTokens" : 2548,
+  "durationMs" : 8058,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

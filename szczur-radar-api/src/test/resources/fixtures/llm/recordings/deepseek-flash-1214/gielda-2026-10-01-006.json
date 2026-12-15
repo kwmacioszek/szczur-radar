@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-006",
+  "configId" : "deepseek-flash-1214",
+  "provider" : "deepseek",
+  "model" : "deepseek-flash",
+  "channel" : "deepseek",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_mode",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:09:48.806619Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"asset\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"złoto\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Miałem monety 1 uncjowe, ale sprzedałem je i wymieniłem na monety 1/4 uncji żeby łatwiej handlować w razie czego.\"},\"statement\":\"Autor miał złote monety 1-uncjowe, sprzedał je i wymienił na monety 1/4 uncji, by łatwiej handlować w razie potrzeby.\"},{\"id\":\"c2\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Trzyma ktoś oprócz mnie złoto na wypadek W?\"},\"statement\":\"Autor pyta, czy ktoś oprócz niego trzyma złoto na wypadek W.\"},{\"id\":\"c3\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Jakie aktywo jeszcze polecają eksperci? Poza srajtaśmą i tuszonka.\"},\"statement\":\"Autor pyta, jakie inne aktywo polecają eksperci, poza papierem toaletowym i tuszonką.\"}],\"flags\":[]}",
+  "inputTokens" : 3736,
+  "outputTokens" : 382,
+  "cachedTokens" : 3584,
+  "durationMs" : 1598,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

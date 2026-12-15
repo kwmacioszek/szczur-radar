@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-036",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:30:30.392065Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"BYD\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"BYD siódmy miesiąc z rzędu poprawia wynik sprzedaży\"},\"statement\":\"BYD poprawia wynik sprzedaży siódmy miesiąc z rzędu; we wrześniu 463,6 tys. aut globalnie, +17% r/r i +5,3% m/m.\"}],\"flags\":[]}",
+  "inputTokens" : 6138,
+  "outputTokens" : 1102,
+  "cachedTokens" : 0,
+  "durationMs" : 5402,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

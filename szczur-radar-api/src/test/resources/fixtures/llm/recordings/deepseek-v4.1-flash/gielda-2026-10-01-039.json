@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-039",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:35:01.823380Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Po sesji GPW unieważni WSZYSTKIE niezrealizowane zlecenia, także WDO i te złożone z przyszłą datą.\"},\"id\":\"c1\",\"kind\":\"factual_claim\",\"statement\":\"GPW przechodzi z UTP na nowy system WATS; po ostatniej sesji na UTP (pt 2.10) GPW unieważni wszystkie niezrealizowane zlecenia, także WDO i z przyszłą datą.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"serwisy maklerskie mogą nie działać (mBank, PKO już uprzedzają)\"},\"id\":\"c2\",\"kind\":\"factual_claim\",\"statement\":\"W weekend 3–4.10 migracja; serwisy maklerskie mBanku i PKO mogą nie działać.\",\"target_ids\":[\"t2\",\"t3\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"pon 5.10 pierwsza sesja na WATS. Zlecenia, które mają dalej czekać, trzeba złożyć od nowa\"},\"id\":\"c3\",\"kind\":\"factual_claim\",\"statement\":\"W poniedziałek 5.10 pierwsza sesja na WATS; zlecenia, które mają dalej czekać, trzeba złożyć od nowa.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"aukcja otwarcia kończy się losowo, do 30 s później (zamknięcie do 30 s wcześniej)\"},\"id\":\"c4\",\"kind\":\"factual_claim\",\"statement\":\"Zmiany w handlu: aukcja otwarcia kończy się losowo do 30 s później, w aukcji widać tylko TKO i TWO, PKC i PCR wykonują się od razu albo przepadają, znikają PEG i MWW.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"limit ceny dla spółek z WIG20 maks. ±40% od kursu odniesienia\"},\"id\":\"c5\",\"kind\":\"factual_claim\",\"statement\":\"Limit ceny dla spółek z WIG20 maks. ±40% od kursu odniesienia.\",\"target_ids\":[\"t4\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Plan B GPW: sesje 5–8.10 pod nadzorem, przy poważnych problemach powrót do UTP w weekend 10–11.10 (sesja 9.10 odwołana).\"},\"id\":\"c6\",\"kind\":\"factual_claim\",\"statement\":\"Plan B GPW: sesje 5–8.10 pod nadzorem, przy poważnych problemach powrót do UTP w weekend 10–11.10 (sesja 9.10 odwołana).\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Macie coś na WDO, co trzeba będzie wystawiać od nowa?\"},\"id\":\"c7\",\"kind\":\"question\",\"statement\":\"Pytanie do czytelników, czy mają zlecenia WDO, które trzeba będzie wystawiać od nowa.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Zrobiłem o tym film (6,5 min, wszystko po kolei, źródła w opisie)\"},\"id\":\"c8\",\"kind\":\"factual_claim\",\"statement\":\"Autor zrobił film o migracji na WATS (6,5 min, źródła w opisie).\",\"target_ids\":[]}],\"flags\":[],\"modifiers\":[\"promotion\"],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"GPW\"},\"id\":\"t1\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"mBank\"},\"id\":\"t2\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"PKO\"},\"id\":\"t3\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"WIG20\"},\"id\":\"t4\",\"kind\":\"asset\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":null,\"claim_ids\":[],\"direction\":\"not_expressed\"}}]}",
+  "inputTokens" : 3582,
+  "outputTokens" : 7373,
+  "cachedTokens" : 3008,
+  "durationMs" : 44641,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-057",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:23:10.974662Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"ElevenLabs\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"other\",\"anchor\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"GPW\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"Polski ElevenLabs wart 22 mld dolarów.\"},\"statement\":\"ElevenLabs jest wyceniany na 22 mld dolarów.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"pozyskał 300 mln dolarów, a jego wycena podwoiła się od początku roku\"},\"statement\":\"Startup pozyskał 300 mln dolarów, a jego wycena podwoiła się od początku roku.\"},{\"id\":\"c3\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Firma zatrudnia ponad 800 osób, obsługuje 15 mln rozmów tygodniowo w 90 językach\"},\"statement\":\"Firma zatrudnia ponad 800 osób i obsługuje 15 mln rozmów tygodniowo w 90 językach.\"},{\"id\":\"c4\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\",\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"za dwa lub trzy lata chce wejść na giełdę, być może równolegle na GPW\"},\"statement\":\"Firma za dwa lub trzy lata chce wejść na giełdę, być może równolegle na GPW.\"}],\"flags\":[]}",
+  "inputTokens" : 6177,
+  "outputTokens" : 1090,
+  "cachedTokens" : 5871,
+  "durationMs" : 9713,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

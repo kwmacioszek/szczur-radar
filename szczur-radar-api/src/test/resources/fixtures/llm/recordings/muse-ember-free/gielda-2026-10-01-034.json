@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-034",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:34:40.597072Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Nic nie rośnie, kolejny dzień p---y.\"},\"id\":\"c1\",\"kind\":\"factual_claim\",\"statement\":\"Nic nie rośnie, kolejny dzień p---y.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Trzeba było se obligacje mieć tylko…\"},\"id\":\"c2\",\"kind\":\"investment_thesis\",\"statement\":\"Trzeba było se obligacje mieć tylko…\",\"target_ids\":[\"t2\"]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Nic nie rośnie\"},\"id\":\"t1\",\"kind\":\"macro_topic\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"],\"direction\":\"bearish\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"obligacje\"},\"id\":\"t2\",\"kind\":\"asset\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"],\"direction\":\"bullish\"}}]}",
+  "inputTokens" : 3176,
+  "outputTokens" : 4721,
+  "cachedTokens" : 3060,
+  "durationMs" : 17393,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

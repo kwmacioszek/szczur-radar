@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-015",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:48:00.511104Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"dobrze wyczuć moment wejścia, czasem też moment wyjścia\"}, \"id\": \"c1\", \"kind\": \"trade_action\", \"statement\": \"Autor dobrze wyczuł moment wejścia, czasem też moment wyjścia\", \"target_ids\": [\"t1\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"nie byłem jeszcze pewny czy to aż tak zajebisty moment na wyjście XD\"}, \"id\": \"c2\", \"kind\": \"opinion\", \"statement\": \"Autor nie był pewny, czy to aż tak zajebisty moment na wyjście\", \"target_ids\": [\"t1\"]}], \"flags\": [], \"modifiers\": [\"humor\"], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"#orlen\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\", \"c2\"], \"direction\": \"bearish\"}}]}",
+  "inputTokens" : 2778,
+  "outputTokens" : 8389,
+  "cachedTokens" : 2548,
+  "durationMs" : 20537,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

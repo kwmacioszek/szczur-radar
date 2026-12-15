@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-020",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:31:20.745568Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"title\", \"quote\": \"Meta kontra Amazon. Kto zarobi, gdy AI zacznie robić za nas zakupy?\"}, \"id\": \"c1\", \"kind\": \"question\", \"statement\": \"Kto zarobi, gdy AI zacznie robić za nas zakupy?\", \"target_ids\": [\"t1\", \"t2\"]}, {\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"We wrześniu Meta (Facebook) uruchomiła Muse agenta AI, który potrafi samodzielnie przeglądać strony, znajdować produkty, porównywać oferty i przejść przez kolejne etapy zakupu.\"}, \"id\": \"c2\", \"kind\": \"factual_claim\", \"statement\": \"We wrześniu Meta (Facebook) uruchomiła Muse agenta AI, który potrafi samodzielnie przeglądać strony, znajdować produkty, porównywać oferty i przejść przez kolejne etapy zakupu.\", \"target_ids\": [\"t1\"]}], \"flags\": [\"missing_context\"], \"modifiers\": [], \"relevance\": \"unclear\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"title\", \"quote\": \"Meta\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": null, \"claim_ids\": [], \"direction\": \"not_expressed\"}}, {\"anchor\": {\"document\": \"item\", \"field\": \"title\", \"quote\": \"Amazon\"}, \"id\": \"t2\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": null, \"claim_ids\": [], \"direction\": \"not_expressed\"}}]}",
+  "inputTokens" : 2728,
+  "outputTokens" : 6704,
+  "cachedTokens" : 2548,
+  "durationMs" : 13307,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

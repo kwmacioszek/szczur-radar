@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-008",
+  "configId" : "anthropic-fable-5.2",
+  "provider" : "openrouter",
+  "model" : "claude-fable-5-2",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:31:03.753808Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"iranem\"},\"stance\":{\"direction\":\"unclear\",\"assertiveness\":null,\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Gruby już wie że nie dogadali się z iranem czy robi półzmyłke i zaraz będzie ogłoszenie pokoju?\"},\"statement\":\"Autor pyta, czy gruby już wie, że nie dogadali się z Iranem, czy robi półzmyłkę i zaraz będzie ogłoszenie pokoju.\"}],\"flags\":[]}",
+  "inputTokens" : 6058,
+  "outputTokens" : 1255,
+  "cachedTokens" : 5871,
+  "durationMs" : 11950,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

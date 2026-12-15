@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-046",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:35:43.945250Z",
+  "rawText" : "{\n  \"relevance\": \"investment_related\",\n  \"modifiers\": [\"humor\"],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"sector\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"pamięciorzach\"\n      },\n      \"stance\": {\n        \"direction\": \"unclear\",\n        \"assertiveness\": null,\n        \"claim_ids\": [\"c1\"]\n      }\n    ,\n      \"reference\": \"explicit\"\n    }\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"factual_claim\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Ale zmyłkę z---------ł na pamięciorzach grubasek xD\"\n      },\n      \"statement\": \"Grubasek zrobił zmyłkę na pamięciorzach.\"\n    }\n  ],\n  \"flags\": []\n}",
+  "inputTokens" : 3095,
+  "outputTokens" : 2257,
+  "cachedTokens" : 2816,
+  "durationMs" : 11228,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

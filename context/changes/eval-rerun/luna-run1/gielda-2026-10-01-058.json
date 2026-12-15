@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-058",
+  "configId" : "luna",
+  "provider" : "openrouter",
+  "model" : "openai/gpt-6-luna",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:29:45.004522Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#PKN\"},\"stance\":{\"direction\":\"bearish\",\"assertiveness\":\"unhedged\",\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"trade_action\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Dobrze, że sprzedałem cały pakiet #PKN #ORLEN rok temu za 55 zł, bo tak czułem, że tutaj coś się odwali.\"},\"statement\":\"Sprzedałem cały pakiet #PKN #ORLEN rok temu za 55 zł; dobrze, że sprzedałem, bo czułem, że coś się odwali.\"}],\"flags\":[]}",
+  "inputTokens" : 3352,
+  "outputTokens" : 573,
+  "cachedTokens" : 3215,
+  "durationMs" : 3642,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

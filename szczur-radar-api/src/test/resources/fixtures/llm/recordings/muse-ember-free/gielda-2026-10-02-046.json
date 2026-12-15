@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-046",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:55:29.423051Z",
+  "rawText" : "{\"claims\":[],\"flags\":[\"insufficient_content\"],\"modifiers\":[\"humor\"],\"relevance\":\"not_investment_related\",\"targets\":[]}",
+  "inputTokens" : 3160,
+  "outputTokens" : 2231,
+  "cachedTokens" : 3060,
+  "durationMs" : 8089,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-045",
+  "configId" : "haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "anthropic/claude-haiku-5.5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:36:44.553323Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"promotion\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"unknown\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"FX Senshi Kurumi-chan\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Uwaga dziś zaczęła sie emisja giełdowego anime FX Senshi Kurumi-chan\"},\"statement\":\"Dziś rozpoczęła się emisja giełdowego anime FX Senshi Kurumi-chan.\"},{\"id\":\"c2\",\"kind\":\"investment_thesis\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"można podpatrzec porady jak stonkować swoje zyski\"},\"statement\":\"Autor sugeruje, że można podejrzeć porady, jak zarabiać na tej emisji.\"}],\"flags\":[]}",
+  "inputTokens" : 6071,
+  "outputTokens" : 1505,
+  "cachedTokens" : 0,
+  "durationMs" : 6719,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

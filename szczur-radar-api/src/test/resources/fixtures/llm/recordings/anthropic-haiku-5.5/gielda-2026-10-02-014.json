@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-014",
+  "configId" : "anthropic-haiku-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-haiku-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:24:42.881288Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#xtb\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"question\",\"attribution\":\"author\",\"target_ids\":[],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"to jak dobrze rozumiem mogę odliczyć ulgę od dochodowego w przypadku strat kapitałowych?\"},\"statement\":\"Pytanie, czy straty kapitałowe można odliczyć od dochodu w ramach ulgi, skoro autor płaci podatek Belki od zysków kapitałowych.\"}],\"flags\":[]}",
+  "inputTokens" : 6092,
+  "outputTokens" : 1163,
+  "cachedTokens" : 5871,
+  "durationMs" : 5682,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

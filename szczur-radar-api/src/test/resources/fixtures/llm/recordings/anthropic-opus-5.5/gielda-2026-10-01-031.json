@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-031",
+  "configId" : "anthropic-opus-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-opus-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:20:34.343494Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[\"humor\"],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"micrus\"},\"stance\":{\"direction\":\"bullish\",\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\",\"c3\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Grubasowi znowu się micrus nie podoba.\"},\"statement\":\"Duży gracz znowu sprzedaje / zbija kurs micrusa.\"},{\"id\":\"c2\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Jak złe wyniki to kibel, bo złe wyniki, a jak zajebiste wyniki do kibel, bo następne mogą być gorsze\"},\"statement\":\"Autor ironizuje, że kurs micrusa spada niezależnie od wyników, nawet przy bardzo dobrych wynikach.\"},{\"id\":\"c3\",\"kind\":\"investment_thesis\",\"attribution\":\"reported\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Sanjaya mówi, że 2027 dalej będzie dobrym rokiem dla micrusa\"},\"statement\":\"Według Sanjayi rok 2027 nadal będzie dobrym rokiem dla micrusa.\"}],\"flags\":[]}",
+  "inputTokens" : 6128,
+  "outputTokens" : 1051,
+  "cachedTokens" : 5871,
+  "durationMs" : 10089,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

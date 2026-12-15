@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-049",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:40:33.111357Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"oby jutro kapitał z olejorza popłynął na szczura\"},\"id\":\"c1\",\"kind\":\"investment_thesis\",\"statement\":\"Oby jutro kapitał z olejorza popłynął na szczura\",\"target_ids\":[\"t1\",\"t2\"]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"olejorza\"},\"id\":\"t1\",\"kind\":\"unknown\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"],\"direction\":\"bearish\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"szczura\"},\"id\":\"t2\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"],\"direction\":\"bullish\"}}]}",
+  "inputTokens" : 3168,
+  "outputTokens" : 10144,
+  "cachedTokens" : 3060,
+  "durationMs" : 41302,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

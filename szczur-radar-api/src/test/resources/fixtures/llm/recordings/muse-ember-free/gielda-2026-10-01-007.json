@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-007",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:27:52.530822Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"o c--j chodzi z wzrostem ropy i spadek nasdaq\"},\"id\":\"c1\",\"kind\":\"question\",\"statement\":\"Autor pyta, o co chodzi ze wzrostem ropy\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"o c--j chodzi z wzrostem ropy i spadek nasdaq\"},\"id\":\"c2\",\"kind\":\"question\",\"statement\":\"Autor pyta, o co chodzi ze spadkiem nasdaq\",\"target_ids\":[\"t2\"]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"ropy\"},\"id\":\"t1\",\"kind\":\"asset\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"],\"direction\":\"bullish\"}},{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"nasdaq\"},\"id\":\"t2\",\"kind\":\"asset\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c2\"],\"direction\":\"bearish\"}}]}",
+  "inputTokens" : 3167,
+  "outputTokens" : 1799,
+  "cachedTokens" : 3060,
+  "durationMs" : 6455,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

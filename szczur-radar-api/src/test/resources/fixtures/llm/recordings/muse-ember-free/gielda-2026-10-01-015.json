@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-015",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:30:13.921989Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jakieś pomysły na pozyskanie 130k na styczeń 2027 aby wypełnić ike i oki?\"},\"id\":\"c1\",\"kind\":\"question\",\"statement\":\"jakieś pomysły na pozyskanie 130k na styczeń 2027 aby wypełnić ike i oki?\",\"target_ids\":[]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"może jakaś pożyczka miesięcznej pensji od konowała?\"},\"id\":\"c2\",\"kind\":\"question\",\"statement\":\"może jakaś pożyczka miesięcznej pensji od konowała?\",\"target_ids\":[]}],\"flags\":[],\"modifiers\":[],\"relevance\":\"investment_related\",\"targets\":[]}",
+  "inputTokens" : 3195,
+  "outputTokens" : 6096,
+  "cachedTokens" : 3060,
+  "durationMs" : 25031,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

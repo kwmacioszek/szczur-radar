@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-007",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:40:58.106547Z",
+  "rawText" : "{\n  \"relevance\": \"unclear\",\n  \"modifiers\": [],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"unknown\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"tam\"\n      },\n      \"stance\": {\n        \"direction\": \"not_expressed\",\n        \"assertiveness\": null,\n        \"claim_ids\": []\n      },\n      \"reference\": \"unresolved\"\n    }\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"opinion\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\n        \"t1\"\n      ],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Dzisiaj nie ma co nawet tam wchodzić. To nic nie da. Nie dałoby nic.\"\n      },\n      \"statement\": \"Dzisiaj nie ma co nawet tam wchodzić, bo to nic nie da i nie dałoby nic.\"\n    }\n  ],\n  \"flags\": [\n    \"missing_context\"\n  ]\n}",
+  "inputTokens" : 3100,
+  "outputTokens" : 3615,
+  "cachedTokens" : 2944,
+  "durationMs" : 13150,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

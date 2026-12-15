@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-043",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:48:57.774007Z",
+  "rawText" : "{\n  \"claims\": [\n    {\n      \"attribution\": \"author\",\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Mało pracy, bezrobocie rośnie?\"\n      },\n      \"id\": \"c1\",\n      \"kind\": \"factual_claim\",\n      \"statement\": \"Mało pracy, bezrobocie rośnie.\",\n      \"target_ids\": [\n        \"t3\"\n      ]\n    },\n    {\n      \"attribution\": \"author\",\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"To stópki pójdą w dół!!! (Mimo, że urosły miesiąc temu)\"\n      },\n      \"id\": \"c2\",\n      \"kind\": \"investment_thesis\",\n      \"statement\": \"Stopy pójdą w dół, mimo że miesiąc temu wzrosły.\",\n      \"target_ids\": [\n        \"t1\"\n      ]\n    },\n    {\n      \"attribution\": \"author\",\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Pompujemy\"\n      },\n      \"id\": \"c3\",\n      \"kind\": \"investment_thesis\",\n      \"statement\": \"Pompujemy – rynek rośnie.\",\n      \"target_ids\": [\n        \"t2\"\n      ]\n    }\n  ],\n  \"flags\": [],\n  \"modifiers\": [\n    \"humor\"\n  ],\n  \"relevance\": \"investment_related\",\n  \"targets\": [\n    {\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"stópki\"\n      },\n      \"id\": \"t1\",\n      \"kind\": \"macro_topic\",\n      \"reference\": \"explicit\"\n    ,\n      \"stance\": {\n        \"assertiveness\": \"hedged\",\n        \"claim_ids\": [\n          \"c2\"\n        ],\n        \"direction\": \"bearish\"\n      }\n    },\n    {\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Pompujemy\"\n      },\n      \"id\": \"t2\",\n      \"kind\": \"macro_topic\",\n      \"reference\": \"explicit\"\n    ,\n      \"stance\": {\n        \"assertiveness\": \"hedged\",\n        \"claim_ids\": [\n          \"c3\"\n        ],\n        \"direction\": \"bullish\"\n      }\n    },\n    {\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"bezrobocie\"\n      },\n      \"id\": \"t3\",\n      \"kind\": \"macro_topic\",\n      \"reference\": \"explicit\"\n    ,\n      \"stance\": {\n        \"assertiveness\": null,\n        \"claim_ids\": [],\n        \"direction\": \"not_expressed\"\n      }\n    }\n  ]\n}",
+  "inputTokens" : 3131,
+  "outputTokens" : 8252,
+  "cachedTokens" : 3008,
+  "durationMs" : 50693,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

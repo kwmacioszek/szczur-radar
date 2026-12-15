@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-024",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:32:10.865599Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"potraktujcie to jako okazje do taniego dokupienia jakiegoś ETFa i zapomnijcie o tym KRACHU\"}, \"id\": \"c1\", \"kind\": \"investment_thesis\", \"statement\": \"Potraktujcie to jako okazje do taniego dokupienia jakiegoś ETFa i zapomnijcie o tym KRACHU.\", \"target_ids\": [\"t1\", \"t2\"]}], \"flags\": [], \"modifiers\": [\"humor\"], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"jakiegoś ETFa\"}, \"id\": \"t1\", \"kind\": \"asset\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"unhedged\", \"claim_ids\": [\"c1\"], \"direction\": \"bullish\"}}, {\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"KRACHU\"}, \"id\": \"t2\", \"kind\": \"macro_topic\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\"], \"direction\": \"bullish\"}}]}",
+  "inputTokens" : 3196,
+  "outputTokens" : 4584,
+  "cachedTokens" : 3060,
+  "durationMs" : 16023,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-006",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:27:46.071401Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Trzyma ktoś oprócz mnie złoto na wypadek W?\"},\"id\":\"c1\",\"kind\":\"question\",\"statement\":\"Trzyma ktoś oprócz mnie złoto na wypadek W?\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Miałem monety 1 uncjowe, ale sprzedałem je i wymieniłem na monety 1/4 uncji żeby łatwiej handlować w razie czego.\"},\"id\":\"c2\",\"kind\":\"trade_action\",\"statement\":\"Sprzedałem monety 1 uncjowe i wymieniłem je na monety 1/4 uncji, żeby łatwiej handlować w razie czego.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Jakie aktywo jeszcze polecają eksperci? Poza srajtaśmą i tuszonka.\"},\"id\":\"c3\",\"kind\":\"question\",\"statement\":\"Jakie aktywo jeszcze polecają eksperci? Poza srajtaśmą i tuszonka.\",\"target_ids\":[]}],\"flags\":[],\"modifiers\":[\"humor\"],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"złoto\"},\"id\":\"t1\",\"kind\":\"asset\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\"],\"direction\":\"bullish\"}}]}",
+  "inputTokens" : 3240,
+  "outputTokens" : 4428,
+  "cachedTokens" : 3060,
+  "durationMs" : 13970,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

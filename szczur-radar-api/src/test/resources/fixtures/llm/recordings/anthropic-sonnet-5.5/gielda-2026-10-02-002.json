@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-002",
+  "configId" : "anthropic-sonnet-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-sonnet-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:22:26.693798Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"sector\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"koncernów paliwowych\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"Ceny paliw\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"reported\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"zdecydował się podpisać ustawę o podatku od nadmiarowych zysków koncernów paliwowych\"},\"statement\":\"Prezydent zdecydował się podpisać ustawę o podatku od nadmiarowych zysków koncernów paliwowych.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"reported\",\"target_ids\":[\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"Ceny paliw spadną teraz od 30 gr. do 1,44 PLN.\"},\"statement\":\"Ceny paliw spadną teraz od 30 gr do 1,44 PLN (według analizy eksperta).\"}],\"flags\":[\"missing_context\"]}",
+  "inputTokens" : 6190,
+  "outputTokens" : 1189,
+  "cachedTokens" : 5871,
+  "durationMs" : 7575,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

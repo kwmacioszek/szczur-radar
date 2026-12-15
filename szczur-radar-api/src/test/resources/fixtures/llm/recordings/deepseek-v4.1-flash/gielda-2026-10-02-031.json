@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-031",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:46:37.630032Z",
+  "rawText" : "{\n  \"relevance\": \"investment_related\",\n  \"modifiers\": [\"humor\"],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"unknown\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"kurs\"\n      },\n      \"stance\": {\n        \"direction\": \"unclear\",\n        \"assertiveness\": null,\n        \"claim_ids\": [\"c1\"]\n      }\n    ,\n      \"reference\": \"unresolved\"\n    }\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"factual_claim\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Guru przemówił to teraz kababiarze wyciągają kurs\"\n      },\n      \"statement\": \"Guru przemówił to teraz kababiarze wyciągają kurs\"\n    }\n  ],\n  \"flags\": [\"missing_context\", \"possible_sarcasm\"]\n}",
+  "inputTokens" : 3095,
+  "outputTokens" : 5620,
+  "cachedTokens" : 2944,
+  "durationMs" : 29134,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

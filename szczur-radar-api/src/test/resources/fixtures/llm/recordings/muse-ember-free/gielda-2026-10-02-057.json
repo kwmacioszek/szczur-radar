@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-057",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:58:45.394275Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"jak przyjdzie bessa wszyscy skończymy na wycinaniu gąbek w parku trampolinowym\"}, \"id\": \"c1\", \"kind\": \"investment_thesis\", \"statement\": \"jak przyjdzie bessa wszyscy skończymy na wycinaniu gąbek w parku trampolinowym\", \"target_ids\": [\"t1\"]}], \"flags\": [], \"modifiers\": [\"humor\"], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"bessa\"}, \"id\": \"t1\", \"kind\": \"macro_topic\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\"], \"direction\": \"bearish\"}}]}",
+  "inputTokens" : 2679,
+  "outputTokens" : 4282,
+  "cachedTokens" : 2548,
+  "durationMs" : 7944,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

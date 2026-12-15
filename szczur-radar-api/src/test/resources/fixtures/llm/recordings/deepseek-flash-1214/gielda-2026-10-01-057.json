@@ -1,0 +1,33 @@
+{
+  "post_id" : "gielda-2026-10-01-057",
+  "configId" : "deepseek-flash-1214",
+  "provider" : "deepseek",
+  "model" : "deepseek-flash",
+  "channel" : "deepseek",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_mode",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:10:39.925555Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"Polski ElevenLabs\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]}},{\"id\":\"t2\",\"kind\":\"macro_topic\",\"anchor\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"GPW\"},\"stance\":{\"direction\":\"not_expressed\",\"assertiveness\":null,\"claim_ids\":[]}}],\"claims\":[{\"id\":\"c1\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"title\",\"quote\":\"Polski ElevenLabs wart 22 mld dolarów.\"},\"statement\":\"Polski ElevenLabs jest wyceniany na 22 mld dolarów.\"},{\"id\":\"c2\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Startup Matiego Staniszewskiego i Piotra Dąbkowskiego pozyskał 300 mln dolarów, a jego wycena podwoiła się od początku roku.\"},\"statement\":\"Startup pozyskał 300 mln dolarów, a jego wycena podwoiła się od początku roku.\"},{\"id\":\"c3\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Firma zatrudnia ponad 800 osób, obsługuje 15 mln rozmów tygodniowo w 90 językach\"},\"statement\":\"Firma zatrudnia ponad 800 osób i obsługuje 15 mln rozmów tygodniowo w 90 językach.\"},{\"id\":\"c4\",\"kind\":\"factual_claim\",\"attribution\":\"author\",\"target_ids\":[\"t1\",\"t2\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"za dwa lub trzy lata chce wejść na giełdę, być może równolegle na GPW.\"},\"statement\":\"Firma chce wejść na giełdę za dwa lub trzy lata, być może równolegle na GPW.\"}],\"flags\":[]}",
+  "inputTokens" : 3751,
+  "outputTokens" : 502,
+  "cachedTokens" : 3456,
+  "durationMs" : 1566,
+  "attempts" : 1,
+  "status" : "failed",
+  "failureClass" : "schema_violation",
+  "violations" : [ {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:required",
+    "path" : "$.targets[0]",
+    "message" : "nie znaleziono wymaganej właściwości „reference”."
+  }, {
+    "failureClass" : "schema_violation",
+    "rule" : "schema:required",
+    "path" : "$.targets[1]",
+    "message" : "nie znaleziono wymaganej właściwości „reference”."
+  } ]
+}

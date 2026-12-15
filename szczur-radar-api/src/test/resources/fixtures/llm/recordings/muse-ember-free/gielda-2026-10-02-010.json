@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-010",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:46:32.850325Z",
+  "rawText" : "{\"claims\": [{\"attribution\": \"author\", \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"moje pieniądze pracują w xtb\"}, \"id\": \"c1\", \"kind\": \"factual_claim\", \"statement\": \"moje pieniądze pracują w xtb\", \"target_ids\": [\"t1\"]}], \"flags\": [], \"modifiers\": [], \"relevance\": \"investment_related\", \"targets\": [{\"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"xtb\"}, \"id\": \"t1\", \"kind\": \"company\", \"reference\": \"explicit\", \"stance\": {\"assertiveness\": \"hedged\", \"claim_ids\": [\"c1\"], \"direction\": \"bullish\"}}]}",
+  "inputTokens" : 2663,
+  "outputTokens" : 5954,
+  "cachedTokens" : 2548,
+  "durationMs" : 11403,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

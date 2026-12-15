@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-031",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:34:09.284840Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Jak złe wyniki to kibel, bo złe wyniki, a jak zajebiste wyniki do kibel, bo następne mogą być gorsze\"},\"id\":\"c1\",\"kind\":\"factual_claim\",\"statement\":\"Jak złe wyniki to kibel, a jak zajebiste wyniki to też kibel, bo następne mogą być gorsze.\",\"target_ids\":[\"t1\"]},{\"attribution\":\"reported\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Sanjaya mówi, że 2027 dalej będzie dobrym rokiem dla micrusa\"},\"id\":\"c2\",\"kind\":\"investment_thesis\",\"statement\":\"Sanjaya mówi, że 2027 dalej będzie dobrym rokiem dla micrusa.\",\"target_ids\":[\"t1\"]}],\"flags\":[],\"modifiers\":[\"humor\"],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"micrus\"},\"id\":\"t1\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\"],\"direction\":\"bearish\"}}]}",
+  "inputTokens" : 3226,
+  "outputTokens" : 7618,
+  "cachedTokens" : 3060,
+  "durationMs" : 22692,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

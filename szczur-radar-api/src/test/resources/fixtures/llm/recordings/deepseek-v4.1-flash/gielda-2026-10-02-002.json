@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-002",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:39:26.001596Z",
+  "rawText" : "{\n  \"relevance\": \"investment_related\",\n  \"modifiers\": [],\n  \"targets\": [\n    {\n      \"id\": \"t1\",\n      \"kind\": \"asset\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"title\",\n        \"quote\": \"Ceny paliw\"\n      },\n      \"stance\": {\n        \"direction\": \"not_expressed\",\n        \"assertiveness\": null,\n        \"claim_ids\": []\n      }\n    ,\"reference\":\"explicit\"},\n    {\n      \"id\": \"t2\",\n      \"kind\": \"sector\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"koncernów paliwowych\"\n      },\n      \"stance\": {\n        \"direction\": \"not_expressed\",\n        \"assertiveness\": null,\n        \"claim_ids\": []\n      }\n    ,\"reference\":\"explicit\"},\n    {\n      \"id\": \"t3\",\n      \"kind\": \"macro_topic\",\n      \"anchor\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"ustawę o podatku od nadmiarowych zysków\"\n      },\n      \"stance\": {\n        \"direction\": \"not_expressed\",\n        \"assertiveness\": null,\n        \"claim_ids\": []\n      }\n    ,\"reference\":\"explicit\"}\n  ],\n  \"claims\": [\n    {\n      \"id\": \"c1\",\n      \"kind\": \"factual_claim\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t3\", \"t2\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Prezydent Polski Karol Nawrocki poinformował w trakcie czwartkowego orędzia, że zdecydował się podpisać ustawę o podatku od nadmiarowych zysków koncernów paliwowych, stawiając jednocześnie warunek: obniżki na stacjach mają nastąpić od razu.\"\n      }\n    ,\"statement\":\"Prezydent Polski Karol Nawrocki podpisał ustawę o podatku od nadmiarowych zysków koncernów paliwowych, stawiając warunek: obniżki na stacjach mają nastąpić od razu.\"},\n    {\n      \"id\": \"c2\",\n      \"kind\": \"investment_thesis\",\n      \"attribution\": \"reported\",\n      \"target_ids\": [\"t1\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"title\",\n        \"quote\": \"Ceny paliw spadną teraz od 30 gr. do 1,44 PLN. Analiza ekspert\"\n      }\n    ,\"statement\":\"Ceny paliw spadną teraz od 30 gr. do 1,44 PLN według analizy ekspertów.\"},\n    {\n      \"id\": \"c3\",\n      \"kind\": \"factual_claim\",\n      \"attribution\": \"author\",\n      \"target_ids\": [\"t3\"],\n      \"evidence\": {\n        \"document\": \"item\",\n        \"field\": \"body\",\n        \"quote\": \"Ustawa wchodzi w życie\"\n      }\n    ,\"statement\":\"Ustawa wchodzi w życie.\"}\n  ],\n  \"flags\": [\"missing_context\"]\n}",
+  "inputTokens" : 3205,
+  "outputTokens" : 9764,
+  "cachedTokens" : 2944,
+  "durationMs" : 48915,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

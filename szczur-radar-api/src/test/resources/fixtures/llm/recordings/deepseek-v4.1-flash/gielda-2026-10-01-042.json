@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-01-042",
+  "configId" : "deepseek-v4.1-flash",
+  "provider" : "openrouter",
+  "model" : "deepseek/deepseek-v4.1-flash",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:35:14.250136Z",
+  "rawText" : "{\"relevance\": \"investment_related\", \"modifiers\": [\"humor\"], \"targets\": [{\"id\": \"t1\", \"kind\": \"company\", \"anchor\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"MICRON\"}, \"stance\": {\"direction\": \"bullish\", \"assertiveness\": \"unhedged\", \"claim_ids\": [\"c1\", \"c2\"]}, \"reference\": \"explicit\"}], \"claims\": [{\"id\": \"c1\", \"kind\": \"trade_action\", \"attribution\": \"author\", \"target_ids\": [\"t1\"], \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"MAM DŁONIE ZZKRYPTONITU MICRON\"}, \"statement\": \"Autor trzyma Micron („dłonie z kryptonitu”) i nie zamierza sprzedawać.\"}, {\"id\": \"c2\", \"kind\": \"trade_action\", \"attribution\": \"author\", \"target_ids\": [\"t1\"], \"evidence\": {\"document\": \"item\", \"field\": \"body\", \"quote\": \"60% zysku\"}, \"statement\": \"Autor nie sprzedaje pozycji przy 60% zysku ani przy 30%.\"}], \"flags\": []}",
+  "inputTokens" : 3798,
+  "outputTokens" : 1702,
+  "cachedTokens" : 3582,
+  "durationMs" : 5844,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

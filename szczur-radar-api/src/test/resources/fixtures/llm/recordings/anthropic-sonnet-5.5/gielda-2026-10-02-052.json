@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-052",
+  "configId" : "anthropic-sonnet-5.5",
+  "provider" : "openrouter",
+  "model" : "claude-sonnet-5-5",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-14T19:25:57.838027Z",
+  "rawText" : "{\"relevance\":\"investment_related\",\"modifiers\":[],\"targets\":[{\"id\":\"t1\",\"kind\":\"company\",\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#rklb\"},\"stance\":{\"direction\":\"unclear\",\"assertiveness\":null,\"claim_ids\":[\"c1\"]},\"reference\":\"explicit\"}],\"claims\":[{\"id\":\"c1\",\"kind\":\"opinion\",\"attribution\":\"author\",\"target_ids\":[\"t1\"],\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"Czuje niepokoj widzac ten zielony kolor.\"},\"statement\":\"Autor czuje niepokój, widząc zielony kolor (wzrost), ale nie wiadomo, czy oczekuje odwrócenia, czy to ironia.\"}],\"flags\":[\"missing_context\",\"possible_sarcasm\"]}",
+  "inputTokens" : 6034,
+  "outputTokens" : 668,
+  "cachedTokens" : 5871,
+  "durationMs" : 5562,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}

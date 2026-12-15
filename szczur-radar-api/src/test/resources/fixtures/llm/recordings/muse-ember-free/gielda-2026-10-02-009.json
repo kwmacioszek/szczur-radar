@@ -1,0 +1,23 @@
+{
+  "post_id" : "gielda-2026-10-02-009",
+  "configId" : "muse-ember-free",
+  "provider" : "openrouter",
+  "model" : "meta/muse-ember-1.1:free",
+  "channel" : "openrouter",
+  "serviceTier" : "default",
+  "flexFallback" : false,
+  "reasoningEffort" : null,
+  "outputMode" : "json_schema",
+  "promptVersion" : "v2.5",
+  "contractVersion" : "V2",
+  "recordedAt" : "2026-12-10T06:46:21.444364Z",
+  "rawText" : "{\"claims\":[{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"jestem posiadaczem 750 akcji średnio po 150\"},\"id\":\"c1\",\"kind\":\"factual_claim\",\"statement\":\"Aktualnie jestem posiadaczem 750 akcji średnio po 150\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"czas dokupić\"},\"id\":\"c2\",\"kind\":\"trade_action\",\"statement\":\"Czas dokupić\",\"target_ids\":[\"t1\"]},{\"attribution\":\"author\",\"evidence\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"nie będzie prawda?\"},\"id\":\"c3\",\"kind\":\"investment_thesis\",\"statement\":\"Gorzej już nie będzie, prawda?\",\"target_ids\":[\"t1\"]}],\"flags\":[],\"modifiers\":[\"humor\"],\"relevance\":\"investment_related\",\"targets\":[{\"anchor\":{\"document\":\"item\",\"field\":\"body\",\"quote\":\"#orlen\"},\"id\":\"t1\",\"kind\":\"company\",\"reference\":\"explicit\",\"stance\":{\"assertiveness\":\"hedged\",\"claim_ids\":[\"c1\",\"c2\",\"c3\"],\"direction\":\"bullish\"}}]}",
+  "inputTokens" : 3276,
+  "outputTokens" : 6580,
+  "cachedTokens" : 3060,
+  "durationMs" : 26348,
+  "attempts" : 1,
+  "status" : "ok",
+  "failureClass" : null,
+  "violations" : [ ]
+}
