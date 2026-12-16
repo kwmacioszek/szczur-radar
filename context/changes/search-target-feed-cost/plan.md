@@ -301,19 +301,19 @@ Bez migracji i zmiennych środowiskowych. Wycofanie to revert commita.
 
 #### Automated
 
-- [x] 1.1 Sonda mierzy osiem nowych tras i zapisuje raport: `./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.out=../context/changes/search-target-feed-cost/evidence/read-cost-before.md` kończy się kodem 0
-- [x] 1.2 Raport ma osiem nowych tras z oznaczeniem „w bramce”, a poza bramką są nadal dokładnie trzy
-- [x] 1.3 Testy jednostkowe przechodzą: `./mvnw -B test`
+- [x] 1.1 Sonda mierzy osiem nowych tras i zapisuje raport: `./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.out=../context/changes/search-target-feed-cost/evidence/read-cost-before.md` kończy się kodem 0 — a9ff68e5
+- [x] 1.2 Raport ma osiem nowych tras z oznaczeniem „w bramce”, a poza bramką są nadal dokładnie trzy — a9ff68e5
+- [x] 1.3 Testy jednostkowe przechodzą: `./mvnw -B test` — a9ff68e5
 
 ### Phase 2: Zapytania, reguła wyboru i JIT
 
 #### Automated
 
-- [ ] 2.1 Testy jednostkowe i integracyjne przechodzą: `./mvnw -B verify`
-- [ ] 2.2 Testy mutacyjne rdzenia przechodzą: `./mvnw -B -Pmutation test`
-- [ ] 2.3 Każdy z dwóch tekstów raz zepsuty ręcznie (G bez warunku kierunku, E bez `GROUP BY`) daje czerwony `PostRepositoryIT`, potem zmiana jest cofnięta
-- [ ] 2.4 Sonda z progiem jest zielona: `./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450 -Dcost.out=../context/changes/search-target-feed-cost/evidence/read-cost-after.md` kończy się kodem 0
-- [ ] 2.5 Raport „po” pokazuje JIT wyłączony, a żadna trasa bez wyszukiwania z warunkiem celu nie wzrosła względem „przed” jednocześnie o ponad 25 % i 25 ms (przy przekroczeniu rozstrzyga drugi bieg)
+- [x] 2.1 Testy jednostkowe i integracyjne przechodzą: `./mvnw -B verify`
+- [x] 2.2 Testy mutacyjne rdzenia przechodzą: `./mvnw -B -Pmutation test`
+- [x] 2.3 Każdy z dwóch tekstów raz zepsuty ręcznie (G bez warunku kierunku, E bez `GROUP BY`) daje czerwony `PostRepositoryIT`, potem zmiana jest cofnięta
+- [x] 2.4 Sonda z progiem jest zielona: `./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450 -Dcost.out=../context/changes/search-target-feed-cost/evidence/read-cost-after.md` kończy się kodem 0
+- [x] 2.5 Raport „po” pokazuje JIT wyłączony, a żadna trasa bez wyszukiwania z warunkiem celu nie wzrosła względem „przed” jednocześnie o ponad 25 % i 25 ms (przy przekroczeniu rozstrzyga drugi bieg)
 
 ### Phase 3: Dokumentacja i PR
 

@@ -125,6 +125,21 @@ public record PostFilter(@Nullable String quote, @Nullable TargetKind kind, @Nul
 		return word == null ? null : contains(word);
 	}
 
+	/**
+	 * Whether a search with a target condition starts from the posts with the word the trigram index can find
+	 * ({@link PostRepository#SEARCH_TARGET_FEED_INDEXED}), not from the matching targets
+	 * ({@link PostRepository#SEARCH_TARGET_FEED}): only with an index word ({@link #searchPattern()}) and exactly one
+	 * wide condition on a target, its {@link #kind()} or its {@link #direction()}, without {@link #quote()},
+	 * {@link #target()} or a publication bound. One such condition matches the targets of most posts, so the posts with
+	 * the word are fewer to read than the posts of the matching targets; both of them, a quote, a key or the bounds
+	 * narrow the targets, which are then the cheaper start. Measured by {@code measurement/ReadCostProbe} on both plans
+	 * ({@code context/changes/search-target-feed-cost/evidence/read-cost-after.md}).
+	 */
+	public boolean searchesByWordFirst() {
+		return searchPattern() != null && quote == null && target == null && publishedFrom == null
+				&& publishedBefore == null && (kind == null) != (direction == null);
+	}
+
 	/** The most letters or digits in a row in {@code word}, by code point. */
 	static int longestAlphanumericRun(String word) {
 		int longest = 0;

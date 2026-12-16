@@ -40,8 +40,12 @@ import pl.szczurradar.api.agents.assessor.AssessmentResult;
 import pl.szczurradar.api.agents.assessor.ContractFixtures;
 import pl.szczurradar.api.agents.assessor.Prefilter;
 import pl.szczurradar.api.agents.assessor.Provenance;
+import pl.szczurradar.api.agents.assessor.contract.AssessmentOutputV2;
+import pl.szczurradar.api.agents.assessor.contract.Assertiveness;
 import pl.szczurradar.api.agents.assessor.contract.Direction;
 import pl.szczurradar.api.agents.assessor.contract.ItemType;
+import pl.szczurradar.api.agents.assessor.contract.Target;
+import pl.szczurradar.api.agents.assessor.contract.TargetKind;
 import pl.szczurradar.api.agents.assessor.validation.FailureClass;
 import pl.szczurradar.api.agents.assessor.validation.Violation;
 import pl.szczurradar.api.cli.MigrateCommand;
@@ -482,7 +486,8 @@ class PostRepositoryIT {
 	/**
 	 * The feed and the catalogue read the facts alone: an assessed post with an {@code ok} assessment but without its
 	 * facts (an older instance assessed it during a deploy) is in no scope of the feed, with a target condition or
-	 * without, and neither in the period's counts nor among the targets of the catalogue.
+	 * without, with a search too — each of its four texts —, and neither in the period's counts nor among the targets of
+	 * the catalogue.
 	 */
 	@Test
 	void anAssessedPostWithoutFactsIsNeitherInTheFeedNorInTheCatalogue() {
@@ -494,9 +499,13 @@ class PostRepositoryIT {
 		Instant from = Instant.parse("2026-10-01T00:00:00Z");
 		Instant until = Instant.parse("2026-10-02T00:00:00Z");
 
-		for (PostFilter filter : List.of(new PostFilter(null, null, null, null, null, null, null),
+		// Both posts' text is "treść".
+		List<PostFilter> searches = List.of(search(null, "treść"), search(null, "tr"),
+				targetSearch(TargetKind.COMPANY, null, "treść"), targetSearch(TargetKind.COMPANY, Direction.BULLISH, "treść"));
+		assertThat(searches).extracting(PostFilter::searchesByWordFirst).containsExactly(false, false, true, false);
+		for (PostFilter filter : Stream.concat(Stream.of(new PostFilter(null, null, null, null, null, null, null),
 				new PostFilter("xtb", null, null, null, null, null, null),
-				new PostFilter(null, null, Direction.BULLISH, from, until, null, null))) {
+				new PostFilter(null, null, Direction.BULLISH, from, until, null, null)), searches.stream()).toList()) {
 			for (PostScope scope : PostScope.values()) {
 				FeedPage page = posts.findAssessedPage(filter, scope, PostOrder.NEWEST, 0, 10);
 				assertThat(page.posts()).as("%s %s", filter, scope).extracting(Post::getId).containsExactly(withFacts);
@@ -510,35 +519,48 @@ class PostRepositoryIT {
 	}
 
 	/**
-	 * FR-036: each of the three texts of a search ({@link PostRepository#SEARCH_FEED_INDEXED},
-	 * {@link PostRepository#SEARCH_FEED_SCANNED}, {@link PostRepository#SEARCH_TARGET_FEED}) gives the page newest
-	 * first, equal times by the greatest id, and both counts as counted here in Java over the same posts; and each
-	 * text oldest first (S-54, the same names {@code _OLDEST}) the page oldest first, equal times by the smallest id,
-	 * with the same counts.
+	 * FR-036: each of the four texts of a search ({@link PostRepository#SEARCH_FEED_INDEXED},
+	 * {@link PostRepository#SEARCH_FEED_SCANNED}, and with a target condition {@link PostRepository#SEARCH_TARGET_FEED}
+	 * from the targets and {@link PostRepository#SEARCH_TARGET_FEED_INDEXED} from the word, by the kind alone and by the
+	 * direction alone) gives the page newest first, equal times by the greatest id, and both counts as counted here in
+	 * Java over the same posts — a post with a target that meets every condition of the filter itself, each post once
+	 * however many of its targets do —; and each text oldest first (S-54, the same names {@code _OLDEST}) the page
+	 * oldest first, equal times by the smallest id, with the same counts.
 	 */
 	@Test
 	void eachSearchTextGivesThePageAndTheCountsOfThePostsWithEveryWord() {
-		Instant at = Instant.parse("2026-10-06T10:00:00Z");
-		List<Searched> seeded = List.of(searched("80601", "2026-10-01T08:00:00Z", true, "Żabka", "rośnie"),
-				searched("80602", "2026-10-01T09:00:00Z", true, null, "ŻABKA spada, AI"),
-				searched("80603", "2026-10-01T09:00:00Z", true, null, "zabka i ai"),
-				searched("80604", "2026-10-01T10:00:00Z", false, null, "Żabka AI"),
-				searched("80605", "2026-10-01T11:00:00Z", true, null, "Orlen"),
-				searched("80606", "2026-10-01T12:00:00Z", false, null, "orlen ai"));
-		for (Searched post : seeded) {
-			assess(post.id(), post.investment() ? ok(at) : prefiltered(at));
-		}
+		// validOutput(): the company XTB with a bullish stance and the company CDR without one.
+		AssessmentOutputV2 valid = ContractFixtures.validOutput();
+		List<Searched> seeded = List.of(searched("80601", "2026-10-01T08:00:00Z", valid, "Żabka", "rośnie"),
+				searched("80602", "2026-10-01T09:00:00Z", valid, null, "ŻABKA spada, AI"),
+				searched("80603", "2026-10-01T09:00:00Z", valid, null, "zabka i ai"),
+				searched("80604", "2026-10-01T10:00:00Z", null, null, "Żabka AI"),
+				searched("80605", "2026-10-01T11:00:00Z", valid, null, "Orlen"),
+				searched("80606", "2026-10-01T12:00:00Z", null, null, "orlen ai"),
+				// The kind of one target and the direction of another: no target is a bullish company.
+				searched("80607", "2026-10-01T13:00:00Z",
+						targets(target("XTB", TargetKind.COMPANY, Direction.BEARISH),
+								target("CDR", TargetKind.ASSET, Direction.BULLISH)),
+						null, "Żabka kupuj, ai"),
+				// No bullish target.
+				searched("80608", "2026-10-01T14:00:00Z",
+						targets(target("CDR", TargetKind.COMPANY, Direction.NOT_EXPRESSED)), null, "zabka stoi, AI"));
 		Map<String, String> fold = searchFold();
-
-		for (PostFilter filter : List.of(search(null, "zabka"), search(null, "ai"), search(null, "ŻABKA ai"),
+		List<PostFilter> filters = List.of(search(null, "zabka"), search(null, "ai"), search(null, "ŻABKA ai"),
 				search(null, "orlen"), search(null, "nikt"), search("xtb", "zabka"), search("xtb", "ai"),
-				search("cdr", "orlen"))) {
+				search("cdr", "orlen"), targetSearch(TargetKind.COMPANY, null, "zabka"),
+				targetSearch(TargetKind.ASSET, null, "zabka"), targetSearch(null, Direction.BULLISH, "zabka"),
+				targetSearch(null, Direction.BULLISH, "ai ŻABKA"), targetSearch(null, Direction.NOT_EXPRESSED, "orlen"),
+				targetSearch(TargetKind.COMPANY, Direction.BULLISH, "zabka"), targetSearch(TargetKind.COMPANY, null, "ai"),
+				targetSearch(null, Direction.BULLISH, "ai"));
+
+		for (PostFilter filter : filters) {
 			List<Searched> matching = seeded.stream()
 				.filter(post -> filter.searchWords()
 					.stream()
 					.allMatch(word -> fold(post.text(), fold).contains(fold(word, fold))))
-				// validOutput(): every investment post has the targets XTB and CDR, a hidden one none.
-				.filter(post -> !filter.hasTargetCondition() || post.investment())
+				.filter(post -> !filter.hasTargetCondition()
+						|| post.targets().stream().anyMatch(target -> meets(filter, target)))
 				.sorted(Comparator.comparing(Searched::publishedAt).thenComparing(post -> post.id().toString()))
 				.toList();
 			long investment = matching.stream().filter(Searched::investment).count();
@@ -551,7 +573,7 @@ class PostRepositoryIT {
 					.toList();
 				for (PostOrder order : PostOrder.values()) {
 					List<UUID> inScope = order == PostOrder.OLDEST ? oldestFirst : oldestFirst.reversed();
-					for (int page = 0; page <= 2; page++) {
+					for (int page = 0; page <= inScope.size() / 2; page++) {
 						FeedPage found = posts.findAssessedPage(filter, scope, order, page, 2);
 						assertThat(found.counts()).as("%s %s %s page %d", filter, scope, order, page).isEqualTo(expected);
 						assertThat(found.posts()).as("%s %s %s page %d", filter, scope, order, page)
@@ -562,10 +584,111 @@ class PostRepositoryIT {
 				}
 			}
 		}
-		// The words of the filters above take each of the three texts.
+		// The filters above take each of the four texts.
 		assertThat(search(null, "zabka").searchPattern()).isNotNull();
 		assertThat(search(null, "ai").searchPattern()).isNull();
-		assertThat(search("xtb", "zabka").hasTargetCondition()).isTrue();
+		assertThat(filters).filteredOn(PostFilter::searchesByWordFirst)
+			.contains(targetSearch(TargetKind.COMPANY, null, "zabka"), targetSearch(null, Direction.BULLISH, "zabka"));
+		assertThat(filters).filteredOn(PostFilter::hasTargetCondition)
+			.filteredOn(filter -> !filter.searchesByWordFirst())
+			.contains(search("xtb", "zabka"), targetSearch(TargetKind.COMPANY, Direction.BULLISH, "zabka"),
+					targetSearch(TargetKind.COMPANY, null, "ai"));
+	}
+
+	/**
+	 * A post with two targets that meet the condition is one post of the page and of the counts, from the targets
+	 * ({@link PostRepository#SEARCH_TARGET_FEED}, their {@code GROUP BY}) and from the word
+	 * ({@link PostRepository#SEARCH_TARGET_FEED_INDEXED}, its {@code EXISTS}).
+	 */
+	@Test
+	void aPostWithTwoMatchingTargetsIsCountedOnceFromTheTargetsAndFromTheWord() {
+		// validOutput(): two companies, XTB and CDR.
+		Searched twice = searched("80701", "2026-10-01T08:00:00Z", ContractFixtures.validOutput(), null, "Żabka i AI");
+		searched("80702", "2026-10-01T09:00:00Z", targets(target("PKO", TargetKind.ASSET, Direction.BULLISH)), null,
+				"Żabka i AI");
+		PostFilter fromTheWord = targetSearch(TargetKind.COMPANY, null, "zabka");
+		PostFilter fromTheTargets = targetSearch(TargetKind.COMPANY, null, "ai");
+		PostFilter fromTheTargetsByTheBound = new PostFilter(null, TargetKind.COMPANY, null,
+				Instant.parse("2026-10-01T00:00:00Z"), null, "zabka", null);
+
+		assertThat(fromTheWord.searchesByWordFirst()).isTrue();
+		assertThat(fromTheTargets.searchesByWordFirst()).isFalse();
+		assertThat(fromTheTargetsByTheBound.searchesByWordFirst()).isFalse();
+		for (PostFilter filter : List.of(fromTheWord, fromTheTargets, fromTheTargetsByTheBound)) {
+			for (PostScope scope : PostScope.values()) {
+				for (PostOrder order : PostOrder.values()) {
+					FeedPage found = posts.findAssessedPage(filter, scope, order, 0, 10);
+					assertThat(found.posts()).as("%s %s %s", filter, scope, order)
+						.extracting(Post::getId)
+						.containsExactly(twice.id());
+					assertThat(found.counts()).as("%s %s %s", filter, scope, order).isEqualTo(new ScopeCounts(1, 1));
+				}
+			}
+		}
+	}
+
+	/**
+	 * From the targets ({@link PostRepository#SEARCH_TARGET_FEED}), the kind and the direction hold for the same
+	 * target: the kind of one and the direction of another make no match.
+	 */
+	@Test
+	void theKindOfOneTargetAndTheDirectionOfAnotherMakeNoMatchFromTheTargets() {
+		Searched split = searched("80711", "2026-10-01T08:00:00Z",
+				targets(target("XTB", TargetKind.COMPANY, Direction.BEARISH),
+						target("CDR", TargetKind.ASSET, Direction.BULLISH)),
+				null, "Żabka rośnie");
+		Searched assetBullish = searched("80712", "2026-10-01T09:00:00Z",
+				targets(target("CDR", TargetKind.ASSET, Direction.BULLISH)), null, "Żabka rośnie");
+		PostFilter apart = targetSearch(TargetKind.COMPANY, Direction.BULLISH, "zabka");
+		PostFilter together = targetSearch(TargetKind.ASSET, Direction.BULLISH, "zabka");
+
+		assertThat(apart.searchesByWordFirst()).isFalse();
+		assertThat(together.searchesByWordFirst()).isFalse();
+		for (PostScope scope : PostScope.values()) {
+			FeedPage none = posts.findAssessedPage(apart, scope, PostOrder.NEWEST, 0, 10);
+			assertThat(none.posts()).as("%s", scope).isEmpty();
+			assertThat(none.counts()).as("%s", scope).isEqualTo(new ScopeCounts(0, 0));
+			FeedPage found = posts.findAssessedPage(together, scope, PostOrder.NEWEST, 0, 10);
+			assertThat(found.posts()).as("%s", scope)
+				.extracting(Post::getId)
+				.containsExactly(assetBullish.id(), split.id());
+			assertThat(found.counts()).as("%s", scope).isEqualTo(new ScopeCounts(2, 2));
+		}
+	}
+
+	/**
+	 * FR-035 with a search and a target condition, which then always starts from the targets
+	 * ({@link PostRepository#SEARCH_TARGET_FEED}), with the kind and the direction and with the kind or the direction
+	 * alone: the bound from is inclusive, the bound before exclusive, to the microsecond, on the page and on both
+	 * counts.
+	 */
+	@Test
+	void publicationBoundsNarrowASearchWithATargetCondition() {
+		Instant from = Instant.parse("2026-10-10T22:00:00Z");
+		Instant before = Instant.parse("2026-10-11T22:00:00Z");
+		AssessmentOutputV2 valid = ContractFixtures.validOutput();
+		searched("80721", "2026-10-10T21:59:59.999999Z", valid, null, "Żabka rośnie");
+		Searched atFrom = searched("80722", "2026-10-10T22:00:00Z", valid, null, "Żabka rośnie");
+		Searched lastIn = searched("80723", "2026-10-11T21:59:59.999999Z", valid, null, "Żabka rośnie");
+		searched("80724", "2026-10-11T22:00:00Z", valid, null, "Żabka rośnie");
+
+		for (PostFilter filter : List.of(
+				new PostFilter(null, TargetKind.COMPANY, Direction.BULLISH, from, before, "zabka", null),
+				new PostFilter(null, TargetKind.COMPANY, null, from, before, "zabka", null),
+				new PostFilter(null, null, Direction.BULLISH, from, before, "zabka", null))) {
+			assertThat(filter.searchesByWordFirst()).as("%s", filter).isFalse();
+			for (PostScope scope : PostScope.values()) {
+				FeedPage newest = posts.findAssessedPage(filter, scope, PostOrder.NEWEST, 0, 10);
+				assertThat(newest.posts()).as("%s %s", filter, scope)
+					.extracting(Post::getId)
+					.containsExactly(lastIn.id(), atFrom.id());
+				assertThat(newest.counts()).as("%s %s", filter, scope).isEqualTo(new ScopeCounts(2, 2));
+				assertThat(posts.findAssessedPage(filter, scope, PostOrder.OLDEST, 0, 10).posts())
+					.as("%s %s oldest", filter, scope)
+					.extracting(Post::getId)
+					.containsExactly(atFrom.id(), lastIn.id());
+			}
+		}
 	}
 
 	/** The rule of folding is one, the database's: the SPA's copy in {@code rules.json} is what it does. */
@@ -619,21 +742,58 @@ class PostRepositoryIT {
 		}
 	}
 
-	/** A searched post: its id, publication time, scope and the text of its title and body. */
-	private record Searched(UUID id, Instant publishedAt, boolean investment, String text) {
+	/**
+	 * A searched post: its id, publication time, scope, the text of its title and body and its targets, which only an
+	 * investment post has.
+	 */
+	private record Searched(UUID id, Instant publishedAt, boolean investment, String text, List<Target> targets) {
 	}
 
-	/** An assessed post with {@code title} and {@code body}; {@link #assess} gives it its facts. */
-	private Searched searched(String sourceItemId, String publishedAt, boolean investment, @Nullable String title,
-			String body) {
+	/**
+	 * An assessed post with {@code title} and {@code body} and its facts ({@link #assess}): an investment post with
+	 * {@code output}'s targets, or, for {@code null}, a post the prefilter hid, without targets.
+	 */
+	private Searched searched(String sourceItemId, String publishedAt, @Nullable AssessmentOutputV2 output,
+			@Nullable String title, String body) {
 		UUID id = stage(post(ItemType.POST, sourceItemId, publishedAt), PostStage.ASSESSED, 0);
 		jdbc.update("UPDATE posts SET title = ?, body = ? WHERE id = ?", title, body, id);
-		return new Searched(id, Instant.parse(publishedAt), investment, (title == null ? "" : title) + " " + body);
+		Instant at = Instant.parse("2026-10-06T10:00:00Z");
+		assess(id, output == null ? prefiltered(at) : ok(at, output));
+		return new Searched(id, Instant.parse(publishedAt), output != null, (title == null ? "" : title) + " " + body,
+				output == null ? List.of() : output.targets());
+	}
+
+	/** An investment assessment with {@code targets} and no claims: the facts read only the targets. */
+	private static AssessmentOutputV2 targets(Target... targets) {
+		return ContractFixtures.investment(List.of(targets), List.of());
+	}
+
+	/** A target of {@code kind} anchored on {@code anchor}, with the author's stance {@code direction}. */
+	private static Target target(String anchor, TargetKind kind, Direction direction) {
+		return ContractFixtures.target("t-" + anchor, kind, anchor, direction,
+				direction == Direction.NOT_EXPRESSED ? null : Assertiveness.UNHEDGED);
+	}
+
+	/**
+	 * Whether {@code target} meets every condition of {@code filter} on one target that this class's searches use: its
+	 * text contains the quote, ignoring case, and it has the kind and the direction, each only when given.
+	 */
+	private static boolean meets(PostFilter filter, Target target) {
+		assertThat(filter.target()).as("a key is no condition of these searches").isNull();
+		String quote = filter.quote();
+		return (quote == null || target.anchor().quote().toLowerCase(Locale.ROOT).contains(quote.toLowerCase(Locale.ROOT)))
+				&& (filter.kind() == null || target.kind() == filter.kind())
+				&& (filter.direction() == null || target.stance().direction() == filter.direction());
 	}
 
 	/** A filter of {@code search} and the target text {@code quote} alone. */
 	private static PostFilter search(@Nullable String quote, String search) {
 		return new PostFilter(quote, null, null, null, null, search, null);
+	}
+
+	/** A filter of {@code search} and the target's {@code kind} and {@code direction}, each {@code null} for none. */
+	private static PostFilter targetSearch(@Nullable TargetKind kind, @Nullable Direction direction, String search) {
+		return new PostFilter(null, kind, direction, null, null, search, null);
 	}
 
 	/** {@code searchFold} of {@code rules.json}: {@code from} and {@code to}. */
@@ -790,8 +950,12 @@ class PostRepositoryIT {
 
 	/** A model's {@code ok} answer at {@code at}: an investment post with targets. */
 	private static AssessmentResult ok(Instant at) {
-		return new AssessmentResult(AssessmentResult.Status.OK, ContractFixtures.validOutput(), null, List.of(),
-				modelProvenance(at), "{}");
+		return ok(at, ContractFixtures.validOutput());
+	}
+
+	/** A model's {@code ok} answer at {@code at} with {@code output}. */
+	private static AssessmentResult ok(Instant at, AssessmentOutputV2 output) {
+		return new AssessmentResult(AssessmentResult.Status.OK, output, null, List.of(), modelProvenance(at), "{}");
 	}
 
 	/** The no-content prefilter's {@code ok} decision at {@code at}, without a model call. */
