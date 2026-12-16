@@ -1,9 +1,9 @@
 // The feed filter in the address
 // (`/?search=orlen&target=orlen&q=cdr&kind=company&direction=bullish&from=2026-10-11&to=2026-10-12&order=oldest`), so a
 // refresh, a link and back/forward keep it. Read leniently: a hand-made link drops what the API would refuse with a 400
-// (an unknown value, a U+0000 in the text, more words of the search than the API takes, a target's key that is blank or
-// longer than the API takes, a page above the API's largest, a day that is none, a reversed range, an order the API
-// does not know).
+// (an unknown value, a U+0000 in the text, more words of the search than the API takes, a target's key that is empty
+// once normalized or longer than the API takes, a page above the API's largest, a day that is none, a reversed range,
+// an order the API does not know).
 import type { LocationQuery, LocationQueryValue } from 'vue-router'
 import { DIRECTIONS, MAX_PAGE, type PostFilter, type PostScope, TARGET_KINDS } from './api/posts'
 import { TARGET_KEY_MAX_LENGTH } from './api/targets'
@@ -48,14 +48,20 @@ export function normalizeQuery(text: string | undefined): string | undefined {
 }
 
 /**
+ * A text the rule of a target's key (`text/AnchorText`) makes empty: only `#` and white space of §10, which it takes
+ * off at the start. A check of emptiness, not the rule: NFC and lower case neither make nor take those characters.
+ */
+const NO_KEY = new RegExp(`^[#${WHITE_SPACE}]*$`)
+
+/**
  * A target's key as the list sends it (`target`, a key of `/api/targets` from a card's link): as it is, never
  * normalized here — the API normalizes it by the rule of a target's key —, but undefined where the API would answer a
- * 400: blank once the white space of §10 is dropped (a key normalized to nothing, as `#` alone, still is the API's
- * 400), with a U+0000, or longer than `TARGET_KEY_MAX_LENGTH` UTF-16 units.
+ * 400: empty once normalized (blank, or only `#` and the white space of §10: `#`, `# #`), with a U+0000, or longer
+ * than `TARGET_KEY_MAX_LENGTH` UTF-16 units.
  */
 function targetKey(text: string | undefined): string | undefined {
   if (text === undefined || text.includes('\u0000') || text.length > TARGET_KEY_MAX_LENGTH) return undefined
-  return strip(text) ? text : undefined
+  return NO_KEY.test(text) ? undefined : text
 }
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/

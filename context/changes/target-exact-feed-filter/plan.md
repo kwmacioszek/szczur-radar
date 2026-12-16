@@ -543,6 +543,14 @@ Projekt UI i jego prototypy dostają nazwę znacznika `q` i znacznik `target`. W
 - Ostatni pełny raport sondy: `context/archive/2026-12-12-post-list-sorting/evidence/read-cost-order.md`
 - Ostatni plan o tym samym kształcie (API → SPA → wzorce): `context/archive/2026-12-12-daily-overview/plan.md`
 
+## Odchylenia od planu
+
+- **Końcowe NFC w regule klucza** (faza 1, `ea360c7d`). Plan przewidywał w `text/AnchorText` tylko zmianę javadocu, a jego lista kroków kończyła się obcięciem spacji. `AnchorText.normalize` i `target_key()` (V19) kończą się jednak drugim NFC (`Normalizer.normalize(key, NFC)`, `pg_catalog.normalize(…, 'NFC')`).
+  - Powód: zmiana na małe litery może zostawić tekst, który nie jest w NFC (`İ` + U+033B, `H` + U+0331, `W` + U+030A). Bez końcowego NFC reguła nie jest punktem stałym, a od tego zależy równość karty i listy: SPA odsyła klucz z `/api/targets`, a `TargetKey.parse` normalizuje go ponownie.
+  - Wpływ: zmienia się definicja w Javie, z której korzysta też miara S-60 (`AnchorText.namesChannel`), ale tylko dla tych sekwencji znaków łączących. Mock (`dev/mock-api.js`) i kopia w `mockApi.test.ts` mają to samo NFC.
+  - Testy: `AnchorTextTest` (punkt stały dla trzech wejść), `TargetKeyRuleIT` (punkt stały dla całego korpusu, w bazie domyślnej i `C`).
+  - Opisane w V19, `deploy-plan.md` (sekcja `target-exact-feed-filter`), `REPOSITORY_GUIDELINES.md` i opisie PR #218 („Do decyzji właściciela”). Ustalenie F1 z `reviews/impl-review.md`.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.

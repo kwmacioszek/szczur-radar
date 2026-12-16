@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Local end-to-end test of the backup tool, without Railway and S3 (F-01, production-data-gate; see
 # README.md). A Postgres 18 database (production's image) gets the repo's Flyway migrations, a
-# flyway_schema_history like Flyway's and sample rows including an activation link, a notification and
-# a session (tables.sh is checked first: 11 required and 7 counted tables at V9, a malformed entry
-# fails); then:
+# flyway_schema_history like Flyway's and sample rows including an activation link, a notification, a
+# session and one target per post (post_targets) (tables.sh is checked first: 11 required and 7 counted
+# tables at V9, a malformed entry fails); then:
 #   1. backup.sh into a local rclone remote: dump and manifest uploaded (counts of every counted table
 #      in tables.sh, notifications and pipeline_run_steps among them, never activation_tokens; compared
 #      with no earlier manifest), no session data in the dump, restore check passed (so every migrated
-#      table is classified), monthly copy made;
+#      table is classified), monthly copy made; the dump restored again with --serve keeps the posts'
+#      targets with their key post_targets.target_key, computed again by target_key() (V19) while
+#      pg_restore runs with an empty search_path, in C.UTF-8 (target-exact-feed-filter);
 #   2. retention: 20 older daily and 15 older monthly dumps are cut to 14 and 12; a file with another
 #      name is left alone; the run compares its counts with the first run's manifest;
 #   3. shrink and consent: a manifest dated in the future is skipped; 5 deleted posts fail the run before
@@ -258,6 +260,11 @@ insert into assessments (post_id, run_id, status, input, input_hash, output, vio
     select id, first_run_id, 'ok', '{}', repeat('c', 64), '{}', '[]', 'model', 'openrouter', 'test-model',
         'openrouter', 'default', false, 'json_schema', 'test', 'v2', now(), 1, 1
     from posts;
+-- One target per post, as posts/PostFacts writes them for an investment post: its key (V19) is computed again
+-- when the dump is restored, so the restored key is checked after the first run.
+update posts set investment = true;
+insert into post_targets (post_id, ordinal, published_at, quote, kind, direction)
+    select id, 1, published_at, '# #ŁÓDŹ  Orlen', 'company', 'bullish' from posts;
 insert into activation_tokens (user_id, token_hash, expires_at)
     select id, repeat('d', 64), now() + interval '1 day' from users where email = 'admin@example.com';
 insert into notifications (recipient_id, kind, run_id)
@@ -271,7 +278,7 @@ SQL
 # The migrations add system accounts (V6: the daily run's scheduler), so count the users instead of
 # assuming one.
 users=$(db_psql -Atc 'select count(*) from users')
-pass "sample rows: 1 admin ($users users with the migrations' system accounts), 1 run with 1 step, $posts posts with RAW and assessments, 1 activation link, 1 notification, 1 session"
+pass "sample rows: 1 admin ($users users with the migrations' system accounts), 1 run with 1 step, $posts posts with RAW, assessments and 1 target each, 1 activation link, 1 notification, 1 session"
 
 step "1. backup.sh into :local:/out"
 # The scheme in capitals: the rule takes https in any case.
@@ -295,6 +302,7 @@ jq -e --argjson posts "$posts" --argjson users "$users" --arg version "$version"
     '.file == $file and .sha256 == $sha and .flyway_version == $version and .restore_check.ok == true
      and .counts_before.posts == $posts and .counts_after.posts == $posts and .counts_after.users == $users
      and .counts_before.notifications == 1 and .counts_after.pipeline_run_steps == 1
+     and .counts_before.post_targets == $posts and .counts_after.post_targets == $posts
      and (.counts_before | has("activation_tokens") | not)
      and .compared_with == null and .accepted_shrink == false' \
     "${manifests[0]}" >/dev/null || { echo "manifest:"; cat "${manifests[0]}"; exit 1; }
@@ -302,7 +310,28 @@ month=$(date -u +%Y-%m)
 [[ -s /out/monthly/szczur-radar-$month.dump && -s /out/monthly/szczur-radar-$month.manifest.json ]] \
     || { echo "no monthly copy for $month"; ls -l /out/monthly || true; exit 1; }
 SH
-pass "dump + manifest in daily/ (sha256, Flyway, counts with notifications and pipeline_run_steps, no activation_tokens, restore_check, compared with nothing), no session data, monthly copy"
+pass "dump + manifest in daily/ (sha256, Flyway, counts with notifications, pipeline_run_steps and post_targets, no activation_tokens, restore_check, compared with nothing), no session data, monthly copy"
+# The generated key (V19) is not in the dump: pg_restore computes it again with target_key(), under an empty
+# search_path, in the C.UTF-8 cluster of restore-check.sh. Restored with --serve and read over its socket
+# (trusted, no password; the password --serve needs is a random one, never printed).
+in_image "$posts" <<'SH' || die "the restored targets' key"
+set -euo pipefail
+posts=$1
+dumps=(/out/daily/*.dump)
+RESTORE_CHECK_PASSWORD=$(head -c 18 /dev/urandom | base64) restore-check.sh "${dumps[0]}" --serve 2>/tmp/serve.log &
+for attempt in $(seq 1 300); do
+    # The trusted socket stays in restore-check.sh's temporary directory.
+    sock=$(compgen -G '/tmp/restore-check.*' | head -n 1 || true)
+    grep -q 'serving database' /tmp/serve.log && pg_isready -q -h "$sock" -U postgres && break
+    kill -0 $! 2>/dev/null || { cat /tmp/serve.log; exit 1; }
+    [ "$attempt" -lt 300 ] || { cat /tmp/serve.log; echo "the restored database did not come up"; exit 1; }
+    sleep 0.2
+done
+keys=$(psql -X -A -t -v ON_ERROR_STOP=1 -h "$sock" -U postgres -d restored \
+    -c "select target_key || ' ' || count(*) from post_targets group by target_key")
+[[ $keys == "łódź orlen $posts" ]] || { echo "restored keys: $keys (expected 'łódź orlen $posts')"; exit 1; }
+SH
+pass "restored with --serve: $posts targets, their key target_key 'łódź orlen' computed again by target_key() (V19) in C.UTF-8"
 echo "backup.sh log (what Railway shows for a cron run):"
 sed 's/^/    /' "$tmp/run1.log"
 

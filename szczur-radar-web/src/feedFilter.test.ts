@@ -401,16 +401,22 @@ describe('a target\'s key in the address (target, exactly)', () => {
     expect(filterFromQuery(filterToQuery(filter))).toEqual(filter)
   })
 
-  it('drops a key the API would refuse with a 400: blank once the §10 white space goes, with a NUL, or too long', () => {
+  it('drops a key the API would refuse with a 400: empty once normalized (blank, or only `#` and §10 white space), with a NUL, or too long', () => {
     expect(filterFromQuery({ target: '' })).toEqual({})
     expect(filterFromQuery({ target: null })).toEqual({})
     expect(filterFromQuery({ target: ' \u00A0\u3000\u0085' })).toEqual({})
     expect(filterFromQuery({ target: 'or\u0000len', q: 'cdr' })).toEqual({ q: 'cdr' })
     expect(filterFromQuery({ target: 'a'.repeat(TARGET_KEY_MAX_LENGTH) })).toEqual({ target: 'a'.repeat(TARGET_KEY_MAX_LENGTH) })
     expect(filterFromQuery({ target: 'a'.repeat(TARGET_KEY_MAX_LENGTH + 1) })).toEqual({})
-    // U+FEFF is no white space of §10: the API keeps it, a key of its own. `#` alone is the API's 400, sent as it is.
+    // Only `#` and §10 white space: the rule of a key takes them off at the start, the API's 400.
+    expect(filterFromQuery({ target: '#', q: 'cdr' })).toEqual({ q: 'cdr' })
+    expect(filterFromQuery({ target: '# #' })).toEqual({})
+    expect(filterFromQuery({ target: ' #\u3000#\u0085' })).toEqual({})
+    // A `#` before a key is the API's to take off: sent as it is.
+    expect(filterFromQuery({ target: '#orlen' })).toEqual({ target: '#orlen' })
+    // U+FEFF is no white space of §10: the API keeps it, a key of its own.
     expect(filterFromQuery({ target: '\uFEFF' })).toEqual({ target: '\uFEFF' })
-    expect(filterFromQuery({ target: '#' })).toEqual({ target: '#' })
+    expect(filterFromQuery({ target: '#\uFEFF' })).toEqual({ target: '#\uFEFF' })
   })
 
   it('is a condition: active, its marker after the words and before the rest, and the filters differ by it alone', () => {
