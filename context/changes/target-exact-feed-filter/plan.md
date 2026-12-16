@@ -599,4 +599,4 @@ Projekt UI i jego prototypy dostają nazwę znacznika `q` i znacznik `target`. W
 
 #### Manual
 
-- [ ] 4.10 Właściciel akceptuje znaczniki i prototypy na zrzutach; wiersz w sekcji „Decyzja właściciela”
+- [x] 4.10 Właściciel akceptuje znaczniki i prototypy na zrzutach; wiersz w sekcji „Decyzja właściciela”
