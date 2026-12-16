@@ -309,20 +309,20 @@ Bez migracji i zmiennych środowiskowych. Wycofanie to revert commita.
 
 #### Automated
 
-- [x] 2.1 Testy jednostkowe i integracyjne przechodzą: `./mvnw -B verify`
-- [x] 2.2 Testy mutacyjne rdzenia przechodzą: `./mvnw -B -Pmutation test`
-- [x] 2.3 Każdy z dwóch tekstów raz zepsuty ręcznie (G bez warunku kierunku, E bez `GROUP BY`) daje czerwony `PostRepositoryIT`, potem zmiana jest cofnięta
-- [x] 2.4 Sonda z progiem jest zielona: `./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450 -Dcost.out=../context/changes/search-target-feed-cost/evidence/read-cost-after.md` kończy się kodem 0
-- [x] 2.5 Raport „po” pokazuje JIT wyłączony, a żadna trasa bez wyszukiwania z warunkiem celu nie wzrosła względem „przed” jednocześnie o ponad 25 % i 25 ms (przy przekroczeniu rozstrzyga drugi bieg)
+- [x] 2.1 Testy jednostkowe i integracyjne przechodzą: `./mvnw -B verify` — 90f287e1
+- [x] 2.2 Testy mutacyjne rdzenia przechodzą: `./mvnw -B -Pmutation test` — 90f287e1
+- [x] 2.3 Każdy z dwóch tekstów raz zepsuty ręcznie (G bez warunku kierunku, E bez `GROUP BY`) daje czerwony `PostRepositoryIT`, potem zmiana jest cofnięta — 90f287e1
+- [x] 2.4 Sonda z progiem jest zielona: `./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450 -Dcost.out=../context/changes/search-target-feed-cost/evidence/read-cost-after.md` kończy się kodem 0 — 90f287e1
+- [x] 2.5 Raport „po” pokazuje JIT wyłączony, a żadna trasa bez wyszukiwania z warunkiem celu nie wzrosła względem „przed” jednocześnie o ponad 25 % i 25 ms (przy przekroczeniu rozstrzyga drugi bieg) — 90f287e1
 
 ### Phase 3: Dokumentacja i PR
 
 #### Automated
 
-- [ ] 3.1 Dokumenty nie mówią już o trzech tekstach wyszukiwania jako stanie obecnym: `grep -nE "three texts|between the three" REPOSITORY_GUIDELINES.md szczur-radar-api/src/test/java/pl/szczurradar/api/measurement/README.md szczur-radar-api/src/test/java/pl/szczurradar/api/posts/PostRepositoryIT.java` nic nie zwraca
+- [x] 3.1 Dokumenty nie mówią już o trzech tekstach wyszukiwania jako stanie obecnym: `grep -nE "three texts|between the three" REPOSITORY_GUIDELINES.md szczur-radar-api/src/test/java/pl/szczurradar/api/measurement/README.md szczur-radar-api/src/test/java/pl/szczurradar/api/posts/PostRepositoryIT.java` nic nie zwraca
 - [ ] 3.2 CI na PR jest zielone: `gh pr checks <N>`
 - [ ] 3.3 W PR env `/api/ready` na publicznym adresie odpowiada 200, więc baza Railway przyjmuje połączenia z `jit=off`
-- [ ] 3.4 Issue o koszcie wielu częstych słów istnieje i jest podlinkowane w PR: `gh issue view <M>`
+- [x] 3.4 Issue o koszcie wielu częstych słów istnieje i jest podlinkowane w PR: `gh issue view <M>`
 
 #### Manual
 

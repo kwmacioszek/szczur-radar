@@ -217,7 +217,9 @@ visibility map).
 Each route sends the repositories' own SQL (`PostRepository` and `AssessmentRepository` constants, with the values
 `findAssessedPage`, `findTargetStances`, `countPublishedIn`, `findCardPosts` and `findLatestOk` bind) as parameters of a statement prepared on the server, on a connection
 with `plan_cache_mode = force_custom_plan` and on one with `force_generic_plan` (the pool's connections reach the
-generic plan), 3 warm-up runs and 10 measured ones each. A feed route is its page and its counts; a catalogue route is
+generic plan) and the application's session options — `options` = `-c jit=off`, read from `application.properties` (since
+`search-target-feed-cost` the API's connections run without Postgres' JIT, so the probe's do too) —, 3 warm-up runs and
+10 measured ones each. A feed route is its page and its counts; a catalogue route is
 `TargetCatalog.page` without HTTP and JSON (the targets streamed into `TargetTally`, its first page and the period's
 counts); a card route is `TargetCatalog.card` without HTTP and JSON, in one `REPEATABLE READ` transaction (the same
 stream into `TargetTally.card` — the most frequent name in 30 days, the rare one in 7 —, then `CARD_POSTS` and
@@ -262,18 +264,23 @@ posts with the rare word and the size of `ix_posts_search_trgm`. A change of the
 random draw after it, so the report of an earlier commit is not comparable with a later one's.
 
 **Search routes (S-56).** Each is the statement `PostRepository.findSearchedPage` chooses for its filter —
-`SEARCH_FEED_INDEXED`, `SEARCH_FEED_SCANNED` or, with a target condition, `SEARCH_TARGET_FEED` — with the values it binds
-(the ten word slots, an unused one `''`), run as one statement for the page's ids and both counts, followed by the
-page's posts read by key; the choice between the three is the one place the probe copies from the repository. The
+`SEARCH_FEED_INDEXED`, `SEARCH_FEED_SCANNED` or, with a target condition, `SEARCH_TARGET_FEED_INDEXED` (from the word,
+when `PostFilter.searchesByWordFirst()`) or `SEARCH_TARGET_FEED` (from the targets) — with the values it binds (the ten
+word slots, an unused one `''`), run as one statement for the page's ids and both counts, followed by the page's posts
+read by key; the choice among the four is the one place the probe copies from the repository, and it asks
+`searchesByWordFirst()` instead of copying that rule. The
 routes, all in the investment scope, page 0 unless named: the rare word `zabka`; no hits (`xiaomiq`); a frequent word
 (`jest`); a medium one (`market`); `usd`; two, five and ten words; `zabka` with a week of dates; `jest` on page 40; `market`
-with the rare target `q`; `jest` with a kind and direction; and `s&p`, the 2-letter `ai` and `na`. A route of the older
+with the rare target `q`; `jest` with a kind and direction; and `s&p`, the 2-letter `ai` and `na`. Since
+`search-target-feed-cost` (#217) eight more, each with a wide target condition and in the gate: the ten words with the kind
+and direction and with the kind alone; `jest` with the kind alone; `zabka` with the kind and direction; and `na` and `nie`
+(a word in about 74 000 of the probe's posts) each with the kind and direction and with the kind alone. A route of the older
 list keeps its column "Przed"; a search has "—" there (nothing before the change to compare with), and the probe fails if
 a route of the report "before" is not among those measured.
 
 **Oldest first (S-54, `post-list-sorting`).** `GET /api/posts?order=oldest` reads a text of its own on every path
 (`FEED_PAGE_OLDEST`, `TARGET_FEED_PAGE_OLDEST`, `SEARCH_FEED_INDEXED_OLDEST`, `SEARCH_FEED_SCANNED_OLDEST`,
-`SEARCH_TARGET_FEED_OLDEST`: the same text with both columns of both `ORDER BY` ascending), which the probe chooses by
+`SEARCH_TARGET_FEED_OLDEST`, `SEARCH_TARGET_FEED_INDEXED_OLDEST`: the same text with both columns of both `ORDER BY` ascending), which the probe chooses by
 the order as `PostRepository.findAssessedPage` and `findSearchedPage` do; the counts are the same texts in both orders.
 Its routes, in the investment scope: the list without a filter, its far page (2000), the kind and direction, the frequent
 word `jest`, and `jest` on page 40 — each named "od najstarszych", with "—" in the columns "Przed" and "Po
@@ -284,13 +291,13 @@ key, `post_targets.target_key` (V19: the anchor normalized by `text/AnchorText`'
 `ix_post_targets_target_key`), equals it — the posts a target's card counts. Its condition is one more line of
 `MATCHING_TARGETS`, `CAST(:target AS text) IS NULL OR t.target_key = CAST(:target AS text)`, so every text with a target
 condition (`TARGET_FEED_PAGE`, `TARGET_FEED_COUNT`, `SEARCH_TARGET_FEED` and their `_OLDEST` texts) carries it, empty on
-the older routes; the probe binds `target` on each of them as the repository does. Its routes, in the investment scope,
+the older routes (not `SEARCH_TARGET_FEED_INDEXED`, which a filter with a key never takes); the probe binds `target` on each of them as the repository does. Its routes, in the investment scope,
 page 0 unless named, with the keys of the most frequent name (rank 1) and the rare one (rank 4) as the catalogue answers
 them: the frequent `target`; the rare `target`; the rare `target` with a week of dates; `jest` with the frequent
 `target`; the frequent `target` on page 40; and the frequent `target` oldest first — "—" in the columns "Przed" and "Po
 target-projection". The header gives the rows of `post_targets` of each key. The older routes with a target condition
-are measured again with the empty condition, and the search `jest` with a kind and direction (#217) is reported as
-before, for that change's baseline.
+are measured again with the empty condition; the search `jest` with a kind and direction (#217) was the baseline of
+`search-target-feed-cost` (below).
 
 **The gate and the searches without a word for the index.** `-Dcost.threshold` judges every route but the unindexed
 ones: a search with no target condition and no word of a run of three letters or digits (`PostFilter.searchPattern()` is
@@ -301,16 +308,30 @@ them with their medians; they are never in the list of routes above the threshol
 three are the unindexed ones, so a route that falls out of the index by a change of the rule shows as a failed run, not as
 a quiet exemption.
 
-**The slowest route in the gate (S-56 implementation review, F1).** A search with a target condition
-(`SEARCH_TARGET_FEED`) checks the words on the posts of the matching targets through `t.post_id IN (SELECT p.id FROM posts
-p WHERE <words>)`, without the trigram index. With many matching targets (`jest` with a kind and a direction: 3 602 posts)
-the custom plan reads the texts of every post: 439.1 ms against the gate's 450 ms, the closest route to it
-(`context/changes/post-content-search/evidence/read-cost-search.md`). A fourth text with the index pattern in that subquery
-was measured on 2026-12-11 and rejected: that route fell only to 399.5 ms (custom plan; the generic one 289 → 178 ms),
-while `market` with a rare `q` rose from 97.6 to 222.9 ms, because for a few hundred posts it is cheaper to read their
-texts than to walk the index over every post with a frequent word. When a change of the corpus or the data makes this route
-red, the next step is a shape chosen with `EXPLAIN` on the probe's database (for example: the texts checked only for the
-posts of the matching targets), not that fourth text.
+**The searches with a target condition (`search-target-feed-cost`, #217).** Until that change one text,
+`SEARCH_TARGET_FEED`, checked the words through `t.post_id IN (SELECT p.id FROM posts p WHERE <words>)`. The planner
+cannot tell how many posts the words keep, so the custom plan read the texts of every post and the generic one probed a
+post by key for every matching target row: `jest` with a kind and direction 408.9 ms, the ten words with the kind (with
+or without the direction) about 590 ms, over the gate (`context/changes/search-target-feed-cost/evidence/read-cost-before.md`).
+Now there are two texts, each with one way for the planner, chosen in Java by `PostFilter.searchesByWordFirst()`:
+`SEARCH_TARGET_FEED_INDEXED` (from the word: `WITH searched AS MATERIALIZED (<SEARCH_INDEXED_ROWS>)`, then the posts with
+a target of the kind or direction) when the condition is the kind alone or the direction alone — no `q`, `target` or
+dates — and a word has a run for the index; `SEARCH_TARGET_FEED` otherwise (from the targets: the posts of the matching
+targets, grouped, then each one's text by its key in a `LATERAL … OFFSET 0`). The first costs as many posts as have the
+word, the second as many as the matching targets have; `AS MATERIALIZED` and `OFFSET 0` are the shape, not noise. After
+the change `jest` with a kind and direction is 203.8 ms and the slowest routes in the gate are the ten words with the kind
+alone (430.1 ms; 407.4 in a second run), `nie` with the kind alone (393.7) and `na` with the kind alone (382.0) — the
+table "Przed / po" of `context/changes/search-target-feed-cost/evidence/read-cost-after.md`. Two shapes were measured and
+rejected (`research.md` of the change, "Uzupełnienie z planowania"): the trigram pattern written into the subquery (S-56's
+fourth text), whose custom plan is unstable — about 112 ms on two databases of the same data, 416 ms on a third, where the
+planner went back to every post's text; and an `EXISTS … OFFSET 0` barrier, lost to JIT — the planner multiplies the
+subquery's cost by every row of `post_targets`, crosses `jit_above_cost` and compiles for 90–160 ms. That compilation is
+why the API's connections run with `jit=off` (`application.properties`): it put `na` with the kind alone over the gate.
+Its price, accepted by the owner on 2026-12-16: the generic plan of "Lista, rzadki `target` i tydzień dat" rose from
+about 49 to about 82 ms, still near the other `target` routes. A search of many frequent words (ten frequent Polish words
+with the kind: about 820 ms in psql; without a target condition about 790 ms) stays over the gate and is no route of the
+probe, whose ten words are English (11 % of the posts): #219. When a change of the corpus or the data makes one of these
+routes red, measure the shapes with `EXPLAIN` on the probe's database before changing the rule.
 
 The evidence of S-52 and S-57 (`context/archive/2026-12-02-investment-posts-by-default/evidence/feed-scope-cost.md`,
 `context/archive/2026-12-07-target-catalog/evidence/targets-cost.md`) came from `FeedScopeCostProbe`; archived and
