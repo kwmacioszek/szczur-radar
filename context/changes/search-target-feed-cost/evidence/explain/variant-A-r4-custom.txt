@@ -1,0 +1,54 @@
+                                                                          QUERY PLAN                                                                          
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=11540.13..11540.14 rows=4 width=40) (actual time=96.437..98.326 rows=50.00 loops=1)
+   Sort Key: matching_1.published_at DESC, matching_1.id DESC
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=31928 read=718
+   CTE matching
+     ->  Group  (cost=11539.52..11539.58 rows=9 width=25) (actual time=96.091..98.059 rows=413.00 loops=1)
+           Group Key: t.post_id, t.published_at
+           Buffers: shared hit=31928 read=718
+           InitPlan 1
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 2
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           ->  Sort  (cost=11539.50..11539.52 rows=9 width=24) (actual time=96.085..97.990 rows=429.00 loops=1)
+                 Sort Key: t.post_id, t.published_at
+                 Sort Method: quicksort  Memory: 41kB
+                 Buffers: shared hit=31928 read=718
+                 ->  Gather  (cost=1000.42..11539.35 rows=9 width=24) (actual time=0.596..97.879 rows=429.00 loops=1)
+                       Workers Planned: 2
+                       Workers Launched: 2
+                       Buffers: shared hit=31928 read=718
+                       ->  Nested Loop  (cost=0.42..10538.45 rows=4 width=24) (actual time=0.448..94.229 rows=143.00 loops=3)
+                             Buffers: shared hit=31928 read=718
+                             ->  Parallel Seq Scan on post_targets t  (cost=0.00..6121.89 rows=629 width=24) (actual time=0.072..62.101 rows=2157.33 loops=3)
+                                   Filter: (quote_lower ~~ like_escape((InitPlan 1).col1, '!'::text))
+                                   Rows Removed by Filter: 98424
+                                   Buffers: shared hit=3518 read=718
+                             ->  Index Scan using posts_pkey on posts p  (cost=0.42..7.02 rows=1 width=16) (actual time=0.015..0.015 rows=0.07 loops=6472)
+                                   Index Cond: (id = t.post_id)
+                                   Filter: ((search_text ~~ '%market%'::text) AND (strpos(search_text, (InitPlan 2).col1) > 0))
+                                   Rows Removed by Filter: 1
+                                   Index Searches: 6472
+                                   Buffers: shared hit=28410
+   ->  Nested Loop Left Join  (cost=0.45..0.51 rows=4 width=40) (actual time=96.417..96.430 rows=50.00 loops=1)
+         Buffers: shared hit=31928 read=718
+         ->  Aggregate  (cost=0.23..0.24 rows=1 width=16) (actual time=96.292..96.293 rows=1.00 loops=1)
+               Buffers: shared hit=31928 read=718
+               ->  CTE Scan on matching  (cost=0.00..0.18 rows=9 width=1) (actual time=96.093..96.260 rows=413.00 loops=1)
+                     Storage: Memory  Maximum Storage: 39kB
+                     Buffers: shared hit=31928 read=718
+         ->  Limit  (cost=0.22..0.23 rows=4 width=24) (actual time=0.123..0.130 rows=50.00 loops=1)
+               ->  Sort  (cost=0.22..0.23 rows=4 width=24) (actual time=0.123..0.125 rows=50.00 loops=1)
+                     Sort Key: matching_1.published_at DESC, matching_1.id DESC
+                     Sort Method: top-N heapsort  Memory: 31kB
+                     ->  CTE Scan on matching matching_1  (cost=0.00..0.18 rows=4 width=24) (actual time=0.001..0.047 rows=413.00 loops=1)
+                           Filter: investment
+                           Storage: Memory  Maximum Storage: 39kB
+ Planning:
+   Buffers: shared hit=21
+ Planning Time: 0.410 ms
+ Execution Time: 98.356 ms
+(50 rows)
+

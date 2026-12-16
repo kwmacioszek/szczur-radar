@@ -1,0 +1,56 @@
+                                                                           QUERY PLAN                                                                            
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=35479.90..35480.02 rows=50 width=40) (actual time=483.012..483.306 rows=50.00 loops=1)
+   Sort Key: matching_1.published_at DESC, matching_1.id DESC
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=59578 read=23901
+   CTE matching
+     ->  Group  (cost=35130.37..35360.92 rows=1898 width=25) (actual time=478.952..480.831 rows=3602.00 loops=1)
+           Group Key: t.post_id, t.published_at
+           Buffers: shared hit=59578 read=23901
+           InitPlan 1
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.001 rows=1.00 loops=1)
+           ->  Gather Merge  (cost=35130.36..35351.42 rows=1898 width=24) (actual time=478.950..480.096 rows=4508.00 loops=1)
+                 Workers Planned: 2
+                 Workers Launched: 2
+                 Buffers: shared hit=59578 read=23901
+                 ->  Sort  (cost=34130.34..34132.32 rows=791 width=24) (actual time=455.971..456.069 rows=1502.67 loops=3)
+                       Sort Key: t.post_id, t.published_at
+                       Sort Method: quicksort  Memory: 106kB
+                       Buffers: shared hit=59578 read=23901
+                       Worker 0:  Sort Method: quicksort  Memory: 106kB
+                       Worker 1:  Sort Method: quicksort  Memory: 110kB
+                       ->  Parallel Hash Join  (cost=27910.09..34092.26 rows=791 width=24) (actual time=361.788..455.613 rows=1502.67 loops=3)
+                             Hash Cond: (t.post_id = p.id)
+                             Buffers: shared hit=59548 read=23901
+                             ->  Parallel Seq Scan on post_targets t  (cost=0.00..6121.89 rows=22964 width=24) (actual time=0.086..91.027 rows=18407.33 loops=3)
+                                   Filter: ((kind = 'company'::text) AND (direction = 'bullish'::text))
+                                   Rows Removed by Filter: 82174
+                                   Buffers: shared hit=846 read=3390
+                             ->  Parallel Hash  (cost=27873.50..27873.50 rows=2927 width=16) (actual time=361.632..361.634 rows=5224.00 loops=3)
+                                   Buckets: 16384 (originally 8192)  Batches: 1 (originally 1)  Memory Usage: 960kB
+                                   Buffers: shared hit=58702 read=20511
+                                   ->  Parallel Seq Scan on posts p  (cost=0.00..27873.50 rows=2927 width=16) (actual time=21.345..356.136 rows=5224.00 loops=3)
+                                         Filter: ((search_text ~~ '%jest%'::text) AND (strpos(search_text, (InitPlan 1).col1) > 0))
+                                         Rows Removed by Filter: 62776
+                                         Buffers: shared hit=58702 read=20511
+   ->  Nested Loop Left Join  (cost=116.94..117.57 rows=50 width=40) (actual time=482.986..483.002 rows=50.00 loops=1)
+         Buffers: shared hit=19996 read=8548
+         ->  Aggregate  (cost=47.45..47.46 rows=1 width=16) (actual time=481.854..481.855 rows=1.00 loops=1)
+               Buffers: shared hit=19996 read=8548
+               ->  CTE Scan on matching  (cost=0.00..37.96 rows=1898 width=1) (actual time=478.954..481.533 rows=3602.00 loops=1)
+                     Storage: Memory  Maximum Storage: 229kB
+                     Buffers: shared hit=19996 read=8548
+         ->  Limit  (cost=69.49..69.61 rows=50 width=24) (actual time=1.121..1.129 rows=50.00 loops=1)
+               ->  Sort  (cost=69.49..71.86 rows=949 width=24) (actual time=1.121..1.124 rows=50.00 loops=1)
+                     Sort Key: matching_1.published_at DESC, matching_1.id DESC
+                     Sort Method: top-N heapsort  Memory: 30kB
+                     ->  CTE Scan on matching matching_1  (cost=0.00..37.96 rows=949 width=24) (actual time=0.001..0.558 rows=3602.00 loops=1)
+                           Filter: investment
+                           Storage: Memory  Maximum Storage: 229kB
+ Planning:
+   Buffers: shared hit=21
+ Planning Time: 0.386 ms
+ Execution Time: 483.341 ms
+(52 rows)
+

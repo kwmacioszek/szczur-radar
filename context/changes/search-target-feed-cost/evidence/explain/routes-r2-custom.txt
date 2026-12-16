@@ -1,0 +1,62 @@
+                                                                                      QUERY PLAN                                                                                      
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=34954.80..34954.93 rows=50 width=40) (actual time=298.905..299.606 rows=50.00 loops=1)
+   Sort Key: matching_1.published_at DESC, matching_1.id DESC
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=52958 read=22439
+   CTE matching
+     ->  Group  (cost=33733.11..34542.32 rows=6662 width=25) (actual time=297.673..298.818 rows=1585.00 loops=1)
+           Group Key: t.post_id, t.published_at
+           Buffers: shared hit=52958 read=22439
+           InitPlan 1
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.001 rows=1.00 loops=1)
+           ->  Gather Merge  (cost=33733.10..34509.00 rows=6662 width=24) (actual time=297.671..298.604 rows=1711.00 loops=1)
+                 Workers Planned: 2
+                 Workers Launched: 2
+                 Buffers: shared hit=52958 read=22439
+                 ->  Sort  (cost=32733.07..32740.01 rows=2776 width=24) (actual time=295.673..295.702 rows=570.33 loops=3)
+                       Sort Key: t.post_id, t.published_at
+                       Sort Method: quicksort  Memory: 46kB
+                       Buffers: shared hit=52958 read=22439
+                       Worker 0:  Sort Method: quicksort  Memory: 47kB
+                       Worker 1:  Sort Method: quicksort  Memory: 47kB
+                       ->  Parallel Hash Join  (cost=4795.48..32574.30 rows=2776 width=24) (actual time=5.195..295.459 rows=570.33 loops=3)
+                             Hash Cond: (p.id = t.post_id)
+                             Buffers: shared hit=52928 read=22439
+                             ->  Parallel Seq Scan on posts p  (cost=0.00..27661.00 rows=28333 width=16) (actual time=0.143..242.469 rows=5224.00 loops=3)
+                                   Filter: (strpos(search_text, (InitPlan 1).col1) > 0)
+                                   Rows Removed by Filter: 62776
+                                   Buffers: shared hit=48714 read=22439
+                             ->  Parallel Hash  (cost=4691.39..4691.39 rows=8327 width=24) (actual time=4.253..4.256 rows=6649.67 loops=3)
+                                   Buckets: 32768  Batches: 1  Memory Usage: 1408kB
+                                   Buffers: shared hit=4214
+                                   ->  Parallel Bitmap Heap Scan on post_targets t  (cost=351.31..4691.39 rows=8327 width=24) (actual time=0.533..3.291 rows=6649.67 loops=3)
+                                         Recheck Cond: (target_key = 'łęto'::text)
+                                         Heap Blocks: exact=1903
+                                         Buffers: shared hit=4214
+                                         Worker 0:  Heap Blocks: exact=1162
+                                         Worker 1:  Heap Blocks: exact=1131
+                                         ->  Bitmap Index Scan on ix_post_targets_target_key  (cost=0.00..346.31 rows=19985 width=0) (actual time=1.035..1.035 rows=19949.00 loops=1)
+                                               Index Cond: (target_key = 'łęto'::text)
+                                               Index Searches: 1
+                                               Buffers: shared hit=18
+   ->  Nested Loop Left Join  (cost=410.44..411.08 rows=50 width=40) (actual time=298.887..298.899 rows=50.00 loops=1)
+         Buffers: shared hit=17786 read=7897
+         ->  Aggregate  (cost=166.55..166.56 rows=1 width=16) (actual time=298.537..298.538 rows=1.00 loops=1)
+               Buffers: shared hit=17786 read=7897
+               ->  CTE Scan on matching  (cost=0.00..133.24 rows=6662 width=1) (actual time=297.674..298.435 rows=1585.00 loops=1)
+                     Storage: Memory  Maximum Storage: 103kB
+                     Buffers: shared hit=17786 read=7897
+         ->  Limit  (cost=243.89..244.02 rows=50 width=24) (actual time=0.347..0.353 rows=50.00 loops=1)
+               ->  Sort  (cost=243.89..252.22 rows=3331 width=24) (actual time=0.346..0.349 rows=50.00 loops=1)
+                     Sort Key: matching_1.published_at DESC, matching_1.id DESC
+                     Sort Method: top-N heapsort  Memory: 31kB
+                     ->  CTE Scan on matching matching_1  (cost=0.00..133.24 rows=3331 width=24) (actual time=0.001..0.160 rows=1585.00 loops=1)
+                           Filter: investment
+                           Storage: Memory  Maximum Storage: 103kB
+ Planning:
+   Buffers: shared hit=20
+ Planning Time: 0.394 ms
+ Execution Time: 299.643 ms
+(58 rows)
+

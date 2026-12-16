@@ -1,0 +1,69 @@
+                                                                                                                                                                                                                                                                                       QUERY PLAN                                                                                                                                                                                                                                                                                       
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=21794.59..21794.60 rows=1 width=40) (actual time=391.529..391.536 rows=50.00 loops=1)
+   Sort Key: matching_1.published_at DESC, matching_1.id DESC
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=197833 read=13368
+   CTE searched
+     ->  Bitmap Heap Scan on posts p  (cost=2214.77..21785.83 rows=1 width=25) (actual time=5.230..374.343 rows=3523.00 loops=1)
+           Recheck Cond: (search_text ~~ '%market%'::text)
+           Filter: ((investment IS NOT NULL) AND (stage = 'assessed'::text) AND (strpos(search_text, (InitPlan 1).col1) > 0) AND (strpos(search_text, (InitPlan 2).col1) > 0) AND (strpos(search_text, (InitPlan 3).col1) > 0) AND (strpos(search_text, (InitPlan 4).col1) > 0) AND (strpos(search_text, (InitPlan 5).col1) > 0) AND (strpos(search_text, (InitPlan 6).col1) > 0) AND (strpos(search_text, (InitPlan 7).col1) > 0) AND (strpos(search_text, (InitPlan 8).col1) > 0) AND (strpos(search_text, (InitPlan 9).col1) > 0) AND (strpos(search_text, (InitPlan 10).col1) > 0))
+           Rows Removed by Filter: 8317
+           Heap Blocks: exact=9983
+           Buffers: shared hit=187895 read=10591
+           InitPlan 1
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=1)
+           InitPlan 2
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 3
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.001 rows=1.00 loops=1)
+           InitPlan 4
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 5
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 6
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 7
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 8
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 9
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 10
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           ->  Bitmap Index Scan on ix_posts_search_trgm  (cost=0.00..2214.67 rows=9579 width=0) (actual time=4.125..4.126 rows=14185.00 loops=1)
+                 Index Cond: (search_text ~~ '%market%'::text)
+                 Index Searches: 1
+                 Buffers: shared hit=35 read=530
+   CTE matching
+     ->  Nested Loop Semi Join  (cost=0.42..8.68 rows=1 width=25) (actual time=5.246..390.710 rows=1699.00 loops=1)
+           Buffers: shared hit=197833 read=13368
+           ->  CTE Scan on searched s  (cost=0.00..0.02 rows=1 width=25) (actual time=5.231..375.086 rows=3523.00 loops=1)
+                 Storage: Memory  Maximum Storage: 225kB
+                 Buffers: shared hit=187895 read=10591
+           ->  Index Scan using post_targets_pkey on post_targets t  (cost=0.42..12.00 rows=2 width=16) (actual time=0.004..0.004 rows=0.48 loops=3523)
+                 Index Cond: (post_id = s.id)
+                 Filter: (kind = 'company'::text)
+                 Rows Removed by Filter: 0
+                 Index Searches: 3523
+                 Buffers: shared hit=9938 read=2777
+   ->  Nested Loop Left Join  (cost=0.06..0.08 rows=1 width=40) (actual time=391.515..391.524 rows=50.00 loops=1)
+         Buffers: shared hit=197833 read=13368
+         ->  Aggregate  (cost=0.03..0.04 rows=1 width=16) (actual time=391.212..391.212 rows=1.00 loops=1)
+               Buffers: shared hit=197833 read=13368
+               ->  CTE Scan on matching  (cost=0.00..0.02 rows=1 width=1) (actual time=5.247..391.040 rows=1699.00 loops=1)
+                     Storage: Memory  Maximum Storage: 109kB
+                     Buffers: shared hit=197833 read=13368
+         ->  Limit  (cost=0.03..0.04 rows=1 width=24) (actual time=0.300..0.305 rows=50.00 loops=1)
+               ->  Sort  (cost=0.03..0.04 rows=1 width=24) (actual time=0.300..0.302 rows=50.00 loops=1)
+                     Sort Key: matching_1.published_at DESC, matching_1.id DESC
+                     Sort Method: top-N heapsort  Memory: 31kB
+                     ->  CTE Scan on matching matching_1  (cost=0.00..0.02 rows=1 width=24) (actual time=0.001..0.144 rows=1699.00 loops=1)
+                           Filter: investment
+                           Storage: Memory  Maximum Storage: 109kB
+ Planning:
+   Buffers: shared hit=6 read=4
+ Planning Time: 0.385 ms
+ Execution Time: 391.567 ms
+(65 rows)
+

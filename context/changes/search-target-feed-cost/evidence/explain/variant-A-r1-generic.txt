@@ -1,0 +1,72 @@
+                                                                                                                                                                                                                                                                                                                                                                                                                        QUERY PLAN                                                                                                                                                                                                                                                                                                                                                                                                                         
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=5624.25..5624.26 rows=1 width=40) (actual time=183.983..183.988 rows=50.00 loops=1)
+   Sort Key: matching_1.published_at DESC, matching_1.id DESC
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=69188 read=15412
+   CTE matching
+     ->  Group  (cost=5624.15..5624.16 rows=1 width=25) (actual time=182.095..182.664 rows=3602.00 loops=1)
+           Group Key: t.post_id, t.published_at
+           Buffers: shared hit=69188 read=15412
+           InitPlan 1
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (never executed)
+           InitPlan 2
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.002..0.002 rows=1.00 loops=1)
+           InitPlan 3
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (never executed)
+           InitPlan 4
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (never executed)
+           InitPlan 5
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (never executed)
+           InitPlan 6
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (never executed)
+           InitPlan 7
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (never executed)
+           InitPlan 8
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (never executed)
+           InitPlan 9
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (never executed)
+           InitPlan 10
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (never executed)
+           InitPlan 11
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (never executed)
+           ->  Sort  (cost=5623.98..5623.99 rows=1 width=24) (actual time=182.093..182.247 rows=4508.00 loops=1)
+                 Sort Key: t.post_id, t.published_at
+                 Sort Method: quicksort  Memory: 369kB
+                 Buffers: shared hit=69188 read=15412
+                 ->  Nested Loop  (cost=2096.35..5623.97 rows=1 width=24) (actual time=5.727..181.312 rows=4508.00 loops=1)
+                       Buffers: shared hit=69188 read=15412
+                       ->  Bitmap Heap Scan on posts p  (cost=2095.93..5611.92 rows=1 width=16) (actual time=5.596..148.455 rows=15672.00 loops=1)
+                             Recheck Cond: (search_text ~~ like_escape(translate(lower(($36)::text), 'ąćęłńóśźżĄĆĘŁŃÓŚŹŻ'::text, 'acelnoszzacelnoszz'::text), '!'::text))
+                             Rows Removed by Index Recheck: 305
+                             Filter: (((($13)::text = ''::text) OR (strpos(search_text, (InitPlan 2).col1) > 0)) AND ((($15)::text = ''::text) OR (strpos(search_text, (InitPlan 3).col1) > 0)) AND ((($17)::text = ''::text) OR (strpos(search_text, (InitPlan 4).col1) > 0)) AND ((($19)::text = ''::text) OR (strpos(search_text, (InitPlan 5).col1) > 0)) AND ((($21)::text = ''::text) OR (strpos(search_text, (InitPlan 6).col1) > 0)) AND ((($23)::text = ''::text) OR (strpos(search_text, (InitPlan 7).col1) > 0)) AND ((($25)::text = ''::text) OR (strpos(search_text, (InitPlan 8).col1) > 0)) AND ((($27)::text = ''::text) OR (strpos(search_text, (InitPlan 9).col1) > 0)) AND ((($29)::text = ''::text) OR (strpos(search_text, (InitPlan 10).col1) > 0)) AND ((($31)::text = ''::text) OR (strpos(search_text, (InitPlan 11).col1) > 0)))
+                             Heap Blocks: exact=11404
+                             Buffers: shared hit=14694 read=13624
+                             ->  Bitmap Index Scan on ix_posts_search_trgm  (cost=0.00..2095.93 rows=1020 width=0) (actual time=4.431..4.431 rows=18982.00 loops=1)
+                                   Index Cond: (search_text ~~ like_escape(translate(lower(($36)::text), 'ąćęłńóśźżĄĆĘŁŃÓŚŹŻ'::text, 'acelnoszzacelnoszz'::text), '!'::text))
+                                   Index Searches: 1
+                                   Buffers: shared hit=26 read=528
+                       ->  Index Scan using post_targets_pkey on post_targets t  (cost=0.42..12.04 rows=1 width=24) (actual time=0.002..0.002 rows=0.29 loops=15672)
+                             Index Cond: (post_id = p.id)
+                             Filter: (((($3)::text IS NULL) OR (kind = ($4)::text)) AND ((($5)::text IS NULL) OR (direction = ($6)::text)) AND (($7 IS NULL) OR (published_at >= $8)) AND (($9 IS NULL) OR (published_at < $10)) AND ((($11)::text IS NULL) OR (target_key = ($12)::text)) AND ((($1)::text IS NULL) OR (quote_lower ~~ like_escape((InitPlan 1).col1, '!'::text))))
+                             Rows Removed by Filter: 1
+                             Index Searches: 15672
+                             Buffers: shared hit=54494 read=1788
+   ->  Nested Loop Left Join  (cost=0.06..0.09 rows=1 width=40) (actual time=183.967..183.976 rows=50.00 loops=1)
+         Buffers: shared hit=69188 read=15412
+         ->  Aggregate  (cost=0.03..0.04 rows=1 width=16) (actual time=183.370..183.370 rows=1.00 loops=1)
+               Buffers: shared hit=69188 read=15412
+               ->  CTE Scan on matching  (cost=0.00..0.02 rows=1 width=1) (actual time=182.097..183.197 rows=3602.00 loops=1)
+                     Storage: Memory  Maximum Storage: 229kB
+                     Buffers: shared hit=69188 read=15412
+         ->  Limit  (cost=0.04..0.04 rows=1 width=24) (actual time=0.595..0.600 rows=50.00 loops=1)
+               ->  Sort  (cost=0.03..0.04 rows=1 width=24) (actual time=0.595..0.597 rows=50.00 loops=1)
+                     Sort Key: matching_1.published_at DESC, matching_1.id DESC
+                     Sort Method: top-N heapsort  Memory: 30kB
+                     ->  CTE Scan on matching matching_1  (cost=0.00..0.02 rows=1 width=24) (actual time=0.001..0.288 rows=3602.00 loops=1)
+                           Filter: (investment OR (NOT $33))
+                           Storage: Memory  Maximum Storage: 229kB
+ Planning Time: 0.047 ms
+ Execution Time: 184.072 ms
+(68 rows)
+
