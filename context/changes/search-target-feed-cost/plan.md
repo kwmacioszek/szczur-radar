@@ -319,10 +319,10 @@ Bez migracji i zmiennych środowiskowych. Wycofanie to revert commita.
 
 #### Automated
 
-- [x] 3.1 Dokumenty nie mówią już o trzech tekstach wyszukiwania jako stanie obecnym: `grep -nE "three texts|between the three" REPOSITORY_GUIDELINES.md szczur-radar-api/src/test/java/pl/szczurradar/api/measurement/README.md szczur-radar-api/src/test/java/pl/szczurradar/api/posts/PostRepositoryIT.java` nic nie zwraca
-- [ ] 3.2 CI na PR jest zielone: `gh pr checks <N>`
-- [ ] 3.3 W PR env `/api/ready` na publicznym adresie odpowiada 200, więc baza Railway przyjmuje połączenia z `jit=off`
-- [x] 3.4 Issue o koszcie wielu częstych słów istnieje i jest podlinkowane w PR: `gh issue view <M>`
+- [x] 3.1 Dokumenty nie mówią już o trzech tekstach wyszukiwania jako stanie obecnym: `grep -nE "three texts|between the three" REPOSITORY_GUIDELINES.md szczur-radar-api/src/test/java/pl/szczurradar/api/measurement/README.md szczur-radar-api/src/test/java/pl/szczurradar/api/posts/PostRepositoryIT.java` nic nie zwraca — 9ae688c1
+- [x] 3.2 CI na PR jest zielone: `gh pr checks <N>` — 9ae688c1
+- [x] 3.3 W PR env `/api/ready` na publicznym adresie odpowiada 200, więc baza Railway przyjmuje połączenia z `jit=off` — 9ae688c1
+- [x] 3.4 Issue o koszcie wielu częstych słów istnieje i jest podlinkowane w PR: `gh issue view <M>` — 9ae688c1
 
 #### Manual
 

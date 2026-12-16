@@ -1,7 +1,7 @@
 ---
 change_id: search-target-feed-cost
 title: Wyszukiwanie z warunkiem celu ponad progiem sondy kosztu
-status: implementing
+status: implemented
 created: 2026-12-16
 updated: 2026-12-16
 archived_at: null
