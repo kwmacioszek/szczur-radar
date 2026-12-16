@@ -150,8 +150,12 @@
  * condition), its kind, its stance's direction (an empty kind or direction = no condition); total and scopeCounts
  * count them; an unknown kind or direction, or a q over 100 characters or with a NUL, is 400 invalid_request.
  * E.g. /posts?q=orlen&direction=bullish (24 posts in both scopes), /posts?kind=macro_topic, and an empty filter
- * result: /posts?q=zzz. search (FR-036) is the words of the search in the title and body, with the API's meaning
- * (posts/PostFilter.searchWords, posts/PostRepository): the text normalized by the contract §10 white space set and
+ * result: /posts?q=zzz. target (a target's key, as a card's links send it) keeps the posts with one target whose key
+ * (AnchorText.normalize of its quote, as targetKey below) equals the key of target, on the same target as q, kind and
+ * direction: exactly, so /posts?target=orlen holds the posts the card of orlen counts, /posts?target=%23ORLEN the same
+ * ones, /posts?target=pk none (while q=pk finds PKN and PKO); a target over 400 UTF-16 units, with a NUL, or whose key
+ * is empty (target=, target=%23) is 400 invalid_request. search (FR-036) is the words of the search in the title and
+ * body, with the API's meaning (posts/PostFilter.searchWords, posts/PostRepository): the text normalized by the contract §10 white space set and
  * split at the spaces, and every word a fragment of the post's title and body joined by a space, both with the case
  * and the Polish letters folded (lower case, then the map searchFold of rules.json: "zabka" finds "Żabka", "dzien"
  * "Dzień"), AND with every other condition; blank = no condition; more than 10 words, a text over 100 characters or
@@ -612,9 +616,11 @@ async (page, modes = {}) => {
     .join('')
   // The white space of contract-v2.md §10, as a regex class body (src/whitespace.ts, text/Whitespace.java).
   const WS = '\\t-\\r\\x1C-\\x20\\x85\\xA0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000'
-  // One target meets every given condition, as in posts/PostRepository.java (null = no condition).
-  const matches = (item, q, kind, direction) => item.assessment.output.targets.some((t) =>
-    (q === null || t.anchor.quote.toLocaleLowerCase('pl').includes(q))
+  // One target meets every given condition, as in posts/PostRepository.java (null = no condition): its key equals
+  // target (post_targets.target_key, a key already normalized), its quote contains q.
+  const matches = (item, target, q, kind, direction) => item.assessment.output.targets.some((t) =>
+    (target === null || targetKey(t.anchor.quote) === target)
+    && (q === null || t.anchor.quote.toLocaleLowerCase('pl').includes(q))
     && (kind === null || t.kind === kind)
     && (direction === null || t.stance.direction === direction))
   // The words of the search: the text normalized by §10 and split at the spaces (PostFilter.searchWords); none when blank.
@@ -766,9 +772,9 @@ async (page, modes = {}) => {
   // Whitespace.strip: no white space at both ends, the inside as it is.
   const stripWhitespace = (text) => text.replace(new RegExp(`^[${WS}]+|[${WS}]+$`, 'g'), '')
   // AnchorText.normalize, the key of a target: NFC, white space normalized, lower case, every leading # taken off
-  // (also with white space between them), white space normalized again.
+  // (also with white space between them), white space normalized again, then NFC again (lower case may undo it).
   const targetKey = (text) => normalizeWhitespace(normalizeWhitespace(text.normalize('NFC')).toLowerCase()
-    .replace(new RegExp(`^[#${WS}]+`), ''))
+    .replace(new RegExp(`^[#${WS}]+`), '')).normalize('NFC')
   // TargetTally's three stances of a pair (post, key); two targets of one post with one key in different ones: other.
   const stanceOf = (direction) => (direction === 'bullish' || direction === 'bearish' ? direction : 'other')
   const byCodeUnits = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
@@ -1079,6 +1085,8 @@ async (page, modes = {}) => {
       if (MODE === 'loading' || (MODE === 'loading-next' && later)) await hang()
       if (MODE === 'error' || (MODE === 'error-next' && later)) return json(route, { detail: 'internal_error' }, 500)
       const rawQ = url.searchParams.get('q')
+      // Like the API (posts/api/TargetKey): target is at most 400 UTF-16 units, without a NUL, and its key not empty.
+      const rawTarget = url.searchParams.get('target')
       // Like the API: search has q's limits (100 characters, no NUL) and at most 10 words; blank is no condition.
       const rawSearch = url.searchParams.get('search')
       // Like the API: an empty kind or direction is no condition; q loses the contract §10 white space at both ends.
@@ -1093,6 +1101,7 @@ async (page, modes = {}) => {
       const to = url.searchParams.get('to') || null
       if ((kind !== null && !KINDS.includes(kind)) || (direction !== null && !DIRECTIONS.includes(direction))
         || (rawQ !== null && (rawQ.length > 100 || rawQ.includes('\0'))) || !SCOPES.includes(scope)
+        || (rawTarget !== null && (rawTarget.length > 400 || rawTarget.includes('\0') || targetKey(rawTarget) === ''))
         || !POST_ORDERS.includes(order)
         || (rawSearch !== null && (rawSearch.length > 100 || rawSearch.includes('\0')
           || searchWords(rawSearch).length > MAX_SEARCH_WORDS))
@@ -1103,6 +1112,7 @@ async (page, modes = {}) => {
       const words = rawSearch === null ? [] : searchWords(rawSearch)
       const stripped = rawQ === null ? '' : stripWhitespace(rawQ)
       const q = stripped === '' ? null : stripped.toLocaleLowerCase('pl')
+      const target = rawTarget === null ? null : targetKey(rawTarget)
       const all = []
       for (let n = 0; n < (MODE === 'empty' ? 0 : FEED_TOTAL); n++) all.push(feedItem(n))
       // Like the API's PostController: the days' bounds in the Warsaw calendar, [start of from, start of the day after to).
@@ -1114,8 +1124,8 @@ async (page, modes = {}) => {
         const at = Date.parse(item.publishedAt)
         return (after === null || at >= after) && (before === null || at < before)
       })
-      const targeted = q === null && kind === null && direction === null ? published
-        : published.filter((item) => matches(item, q, kind, direction))
+      const targeted = target === null && q === null && kind === null && direction === null ? published
+        : published.filter((item) => matches(item, target, q, kind, direction))
       const filtered = words.length === 0 ? targeted : targeted.filter((item) => holdsWords(item, words))
       // Like posts/PostRepository.INVESTMENT: neither the prefilter's nor not investment related.
       const investment = filtered.filter((item) => item.assessment.resultSource !== 'prefilter'

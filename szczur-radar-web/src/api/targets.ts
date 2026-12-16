@@ -22,8 +22,8 @@ export const TARGETS_PAGE_SIZE = 50
 export const TARGET_KEY_MAX_LENGTH = 400
 
 /**
- * One target of the catalogue: its anchor text grouped without case and without a leading `#` (`key`, also the `q`
- * of the list of its posts), its most frequent form (`name`) and kind, and the posts naming it, each once in one of
+ * One target of the catalogue: its anchor text grouped without case and without a leading `#` (`key`, also the
+ * `target` of the list of its posts), its most frequent form (`name`) and kind, and the posts naming it, each once in one of
  * three stances, so `posts = bullish + bearish + other`.
  */
 export interface TargetItem {

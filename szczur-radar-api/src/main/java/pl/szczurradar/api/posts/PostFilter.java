@@ -10,10 +10,10 @@ import pl.szczurradar.api.agents.assessor.contract.TargetKind;
 import pl.szczurradar.api.text.Whitespace;
 
 /**
- * The feed filter: conditions on one target of a post's latest {@code ok} assessment (FR-011a), bounds of the
- * post's publication time (FR-035) and words of its title and body (FR-036), each {@code null} when not given. A
- * filter without conditions is no filter ({@link #isEmpty()}). The bounds are instants: the caller turns its
- * calendar's days into them.
+ * The feed filter: conditions on one target of a post's latest {@code ok} assessment (FR-011a: its text, kind,
+ * direction and key), bounds of the post's publication time (FR-035) and words of its title and body (FR-036), each
+ * {@code null} when not given. A filter without conditions is no filter ({@link #isEmpty()}). The bounds are instants:
+ * the caller turns its calendar's days into them.
  *
  * @param quote text the target's {@code anchor.quote} contains, case-insensitively; stripped of white space
  *     (§10 set) at both ends, and {@code null} when nothing is left
@@ -23,9 +23,13 @@ import pl.szczurradar.api.text.Whitespace;
  * @param publishedBefore the end of the kept {@code published_at}, exclusive
  * @param search the words the post's title or body contains, each as a part of it, ignoring case and Polish letters
  *     ({@link #searchWords()}); stripped of white space (§10 set) at both ends, and {@code null} when nothing is left
+ * @param target the target's key, equal to it, not contained: {@code post_targets.target_key}, the anchor normalized by
+ *     {@code text/AnchorText}'s rule ({@code orlen} is neither {@code pkn orlen} nor {@code orlenu}); the caller
+ *     normalizes it ({@code posts/api/TargetKey}), so it is kept as given
  */
 public record PostFilter(@Nullable String quote, @Nullable TargetKind kind, @Nullable Direction direction,
-		@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, @Nullable String search) {
+		@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, @Nullable String search,
+		@Nullable String target) {
 
 	/**
 	 * The most characters (UTF-16 units, before white space is stripped) the feed's {@code q} and {@code search} may
@@ -67,9 +71,12 @@ public record PostFilter(@Nullable String quote, @Nullable TargetKind kind, @Nul
 		return !hasTargetCondition() && publishedFrom == null && publishedBefore == null && search == null;
 	}
 
-	/** Whether a condition on a target is given ({@link #quote()}, {@link #kind()} or {@link #direction()}). */
+	/**
+	 * Whether a condition on a target is given ({@link #quote()}, {@link #kind()}, {@link #direction()} or
+	 * {@link #target()}).
+	 */
 	public boolean hasTargetCondition() {
-		return quote != null || kind != null || direction != null;
+		return quote != null || kind != null || direction != null || target != null;
 	}
 
 	/**

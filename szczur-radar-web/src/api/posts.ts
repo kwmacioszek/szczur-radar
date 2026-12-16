@@ -171,8 +171,10 @@ export interface FailedPost {
 }
 
 /**
- * The feed filter (FR-011a): one target of the latest assessment meets every given condition. `q` is
- * contained in the target's quote (case-insensitive, at most 100 characters); an absent key is no condition.
+ * The feed filter (FR-011a): one target of the latest assessment meets every given condition. `target` is a target's
+ * key as `/api/targets` gives it, matched exactly: the target's key equals it, so the list holds the posts a target's
+ * card counts. `q` is contained in the target's quote (case-insensitive, at most 100 characters); an absent key is no
+ * condition.
  * `from` and `to` (FR-035) are days of publication in the Warsaw calendar (`yyyy-MM-dd`), both inclusive, each
  * optional: the post's `publishedAt` falls on one of the days from `from` to `to`.
  * `search` (FR-036) is the words of the search in the title and body: the post holds every word as a fragment of its title
@@ -182,6 +184,7 @@ export interface FailedPost {
  */
 export interface PostFilter {
   search?: string
+  target?: string
   q?: string
   kind?: TargetKind
   direction?: Direction
@@ -233,6 +236,7 @@ export function fetchPosts(
 ): Promise<PostPage> {
   const params = new URLSearchParams({ page: String(page), size: String(size) })
   if (filter.search) params.set('search', filter.search)
+  if (filter.target) params.set('target', filter.target)
   if (filter.q) params.set('q', filter.q)
   if (filter.kind) params.set('kind', filter.kind)
   if (filter.direction) params.set('direction', filter.direction)

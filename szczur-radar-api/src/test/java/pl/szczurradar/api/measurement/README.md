@@ -195,9 +195,10 @@ Cost: about 7 requests per day (~6 pages of entries, 1 of links) and one `auth`,
 and the conclusion (does the search return deleted elements, and in what shape; how often the paging
 is inconsistent) go into `context/changes/wykop-ingest-completeness/change.md` (`## Notes`).
 
-## Read cost (`ReadCostProbe`, target-projection, S-56, S-58, S-54)
+## Read cost (`ReadCostProbe`, target-projection, S-56, S-58, S-54, target-exact-feed-filter)
 
-Measures the routes of the feed (`GET /api/posts`, since S-56 also with `search`, since S-54 also oldest first), the
+Measures the routes of the feed (`GET /api/posts`, since S-56 also with `search`, since S-54 also oldest first, since
+target-exact-feed-filter also with `target`), the
 catalogue of targets (`GET /api/targets`) and a target's card (`GET /api/targets/card`, S-58) on synthetic
 data shaped as production's, no key and no model calls; it replaces S-52's and S-57's `FeedScopeCostProbe`, whose
 data (270 posts a day, 401 target keys) and literal values measured another plan than the application's. It starts a
@@ -277,6 +278,19 @@ the order as `PostRepository.findAssessedPage` and `findSearchedPage` do; the co
 Its routes, in the investment scope: the list without a filter, its far page (2000), the kind and direction, the frequent
 word `jest`, and `jest` on page 40 — each named "od najstarszych", with "—" in the columns "Przed" and "Po
 target-projection".
+
+**The target's key (`target-exact-feed-filter`).** `GET /api/posts?target=<key>` keeps the posts with a target whose
+key, `post_targets.target_key` (V19: the anchor normalized by `text/AnchorText`'s rule in the database, with the index
+`ix_post_targets_target_key`), equals it — the posts a target's card counts. Its condition is one more line of
+`MATCHING_TARGETS`, `CAST(:target AS text) IS NULL OR t.target_key = CAST(:target AS text)`, so every text with a target
+condition (`TARGET_FEED_PAGE`, `TARGET_FEED_COUNT`, `SEARCH_TARGET_FEED` and their `_OLDEST` texts) carries it, empty on
+the older routes; the probe binds `target` on each of them as the repository does. Its routes, in the investment scope,
+page 0 unless named, with the keys of the most frequent name (rank 1) and the rare one (rank 4) as the catalogue answers
+them: the frequent `target`; the rare `target`; the rare `target` with a week of dates; `jest` with the frequent
+`target`; the frequent `target` on page 40; and the frequent `target` oldest first — "—" in the columns "Przed" and "Po
+target-projection". The header gives the rows of `post_targets` of each key. The older routes with a target condition
+are measured again with the empty condition, and the search `jest` with a kind and direction (#217) is reported as
+before, for that change's baseline.
 
 **The gate and the searches without a word for the index.** `-Dcost.threshold` judges every route but the unindexed
 ones: a search with no target condition and no word of a run of three letters or digits (`PostFilter.searchPattern()` is

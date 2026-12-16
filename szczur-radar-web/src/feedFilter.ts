@@ -1,10 +1,12 @@
 // The feed filter in the address
-// (`/?search=orlen&q=cdr&kind=company&direction=bullish&from=2026-10-11&to=2026-10-12&order=oldest`), so a refresh, a
-// link and back/forward keep it. Read leniently: a hand-made link drops what the API would refuse with a 400 (an unknown
-// value, a U+0000 in the text, more words of the search than the API takes, a page above the API's largest, a day that
-// is none, a reversed range, an order the API does not know).
+// (`/?search=orlen&target=orlen&q=cdr&kind=company&direction=bullish&from=2026-10-11&to=2026-10-12&order=oldest`), so a
+// refresh, a link and back/forward keep it. Read leniently: a hand-made link drops what the API would refuse with a 400
+// (an unknown value, a U+0000 in the text, more words of the search than the API takes, a target's key that is empty
+// once normalized or longer than the API takes, a page above the API's largest, a day that is none, a reversed range,
+// an order the API does not know).
 import type { LocationQuery, LocationQueryValue } from 'vue-router'
 import { DIRECTIONS, MAX_PAGE, type PostFilter, type PostScope, TARGET_KINDS } from './api/posts'
+import { TARGET_KEY_MAX_LENGTH } from './api/targets'
 import { normalizeWhitespace, WHITE_SPACE } from './whitespace'
 
 /** The API's limit for `q` (PostController, `@Size(max = 100)`). */
@@ -43,6 +45,23 @@ function strip(text: string): string {
 export function normalizeQuery(text: string | undefined): string | undefined {
   const trimmed = text === undefined ? undefined : strip(strip(text.replaceAll('\u0000', '')).slice(0, MAX_QUERY_LENGTH))
   return trimmed ? trimmed : undefined
+}
+
+/**
+ * A text the rule of a target's key (`text/AnchorText`) makes empty: only `#` and white space of §10, which it takes
+ * off at the start. A check of emptiness, not the rule: NFC and lower case neither make nor take those characters.
+ */
+const NO_KEY = new RegExp(`^[#${WHITE_SPACE}]*$`)
+
+/**
+ * A target's key as the list sends it (`target`, a key of `/api/targets` from a card's link): as it is, never
+ * normalized here — the API normalizes it by the rule of a target's key —, but undefined where the API would answer a
+ * 400: empty once normalized (blank, or only `#` and the white space of §10: `#`, `# #`), with a U+0000, or longer
+ * than `TARGET_KEY_MAX_LENGTH` UTF-16 units.
+ */
+function targetKey(text: string | undefined): string | undefined {
+  if (text === undefined || text.includes('\u0000') || text.length > TARGET_KEY_MAX_LENGTH) return undefined
+  return NO_KEY.test(text) ? undefined : text
 }
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -87,6 +106,7 @@ export function searchWords(text: string): string[] {
 function compact(filter: PostFilter): PostFilter {
   const result: PostFilter = {}
   if (filter.search) result.search = filter.search
+  if (filter.target) result.target = filter.target
   if (filter.q) result.q = filter.q
   if (filter.kind) result.kind = filter.kind
   if (filter.direction) result.direction = filter.direction
@@ -109,6 +129,7 @@ export function filterFromQuery(query: LocationQuery): PostFilter {
   return compact({
     // More words than the API takes are dropped whole, as it would answer a 400.
     search: search !== undefined && searchWords(search).length <= MAX_SEARCH_WORDS ? search : undefined,
+    target: targetKey(first(query.target)),
     q: normalizeQuery(first(query.q)),
     kind: oneOf(TARGET_KINDS, first(query.kind)),
     direction: oneOf(DIRECTIONS, first(query.direction)),
@@ -139,18 +160,20 @@ export function filterToQuery(filter: PostFilter): Record<string, string> {
  * The order is none: it narrows nothing, so a list only in another order is the list without a filter.
  */
 export function isFilterActive(filter: PostFilter): boolean {
-  return Boolean(filter.search || filter.q || filter.kind || filter.direction || filter.from || filter.to)
+  return Boolean(filter.search || filter.target || filter.q || filter.kind || filter.direction || filter.from || filter.to)
 }
 
 /**
  * The filter's keys in the order of the markers over the list. `search` is the words of the search over the list, no
  * field of the filter's panel: it has a marker and "Wyczyść filtry" takes it off, but "Filtry: N" counts only the keys
- * of `panelFilterKeys`. `date` is the range of publication, its two address keys `from` and `to` as one filter: counted
+ * of `panelFilterKeys`. `target` is a target's key, exactly, from a target's card ("Wszystkie posty o …"), after the
+ * words and before the rest: no field of the panel either, so not counted, but its marker "Cel: orlen" and "Wyczyść
+ * filtry" take it off. `date` is the range of publication, its two address keys `from` and `to` as one filter: counted
  * once in "Filtry: N", one marker, taken off whole. It is no key of `PostFilter`, of the address or of the API.
  * `order` is the order of the list (S-54), last: a field of the panel with its marker, which "Wyczyść filtry" takes off
  * back to the default, but "Filtry: N" does not count it, as it narrows nothing.
  */
-export const FILTER_KEYS = ['search', 'q', 'kind', 'direction', 'date', 'order'] as const
+export const FILTER_KEYS = ['search', 'target', 'q', 'kind', 'direction', 'date', 'order'] as const
 
 export type FilterKey = (typeof FILTER_KEYS)[number]
 
@@ -160,11 +183,11 @@ export function activeFilterKeys(filter: PostFilter): FilterKey[] {
 }
 
 /**
- * The keys of the filter's panel that narrow the list: `activeFilterKeys` without `search` (no field of the panel) and
- * `order` (it narrows nothing), the number in "Filtry: N".
+ * The keys of the filter's panel that narrow the list: `activeFilterKeys` without `search` and `target` (no fields of
+ * the panel) and `order` (it narrows nothing), the number in "Filtry: N".
  */
 export function panelFilterKeys(filter: PostFilter): FilterKey[] {
-  return activeFilterKeys(filter).filter((key) => key !== 'search' && key !== 'order')
+  return activeFilterKeys(filter).filter((key) => key !== 'search' && key !== 'target' && key !== 'order')
 }
 
 /**
@@ -185,6 +208,7 @@ export function withoutFilterKey(filter: PostFilter, key: FilterKey): PostFilter
 export function sameFilter(a: PostFilter, b: PostFilter): boolean {
   return (
     (a.search ?? '') === (b.search ?? '') &&
+    (a.target ?? '') === (b.target ?? '') &&
     (a.q ?? '') === (b.q ?? '') &&
     a.kind === b.kind &&
     a.direction === b.direction &&

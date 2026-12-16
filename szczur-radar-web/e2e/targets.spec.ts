@@ -13,7 +13,7 @@ const TARGETS_30D = 11
 // The most posts first (28 each, then 24 each), equal counts by name in Polish.
 const BY_POSTS = ['banki', 'CDR', 'PKO', 'rynek', 'Allegro', 'Lotos', 'Orlen', 'PGE', 'PKN', 'ropa', 'XTB']
 const BY_NAME = ['Allegro', 'banki', 'CDR', 'Lotos', 'Orlen', 'PGE', 'PKN', 'PKO', 'ropa', 'rynek', 'XTB']
-// "Orlen" (key orlen) is named in 24 posts of the investment scope, the same posts the list finds for q=orlen.
+// "Orlen" (key orlen) is named in 24 posts of the investment scope, the same posts the list finds for target=orlen.
 const ORLEN_POSTS = 24
 
 function scopeOption(main: Locator, name: string): Locator {

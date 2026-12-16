@@ -93,7 +93,7 @@ test('filtr po celu i stanowisku trafia do adresu i zawęża listę', async ({ p
   await expect(panel).toBeHidden()
   await expect(filterForm(main).getByRole('button', { name: 'Filtry: 2', exact: true })).toBeVisible()
   await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
-    'Cel: orlen',
+    'Spółka lub temat: orlen',
     'Stanowisko: wzrostowo',
   ])
   // The counts of both scopes narrowed by the filter: a target's condition leaves out no post of the default scope.
@@ -109,12 +109,12 @@ test('znacznik zdejmuje tylko swój filtr z adresu i z listy znaczników', async
   await page.goto('/posts?q=orlen&kind=company&direction=bullish')
   const main = page.getByRole('main')
   const chips = filterChips(main).getByRole('button', { name: /^Usuń filtr: / })
-  await expect(chips).toHaveText(['Cel: orlen', 'Rodzaj: spółka', 'Stanowisko: wzrostowo'])
+  await expect(chips).toHaveText(['Spółka lub temat: orlen', 'Rodzaj: spółka', 'Stanowisko: wzrostowo'])
 
   await filterChips(main).getByRole('button', { name: 'Usuń filtr: Rodzaj: spółka', exact: true }).click()
 
   await expect(page).toHaveURL('/posts?q=orlen&direction=bullish')
-  await expect(chips).toHaveText(['Cel: orlen', 'Stanowisko: wzrostowo'])
+  await expect(chips).toHaveText(['Spółka lub temat: orlen', 'Stanowisko: wzrostowo'])
   await expect(filterForm(main).getByRole('button', { name: 'Filtry: 2', exact: true })).toBeVisible()
   await expect(scopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeVisible()
   // The focus stays in the row: on the marker that followed the removed one.
@@ -202,7 +202,7 @@ test('„Od” późniejsze niż „Do” pokazuje błąd pola i nie zmienia adr
   await expect(to).toBeFocused()
   await expect(panel).toBeVisible()
   await expect(page).toHaveURL('/posts?q=orlen')
-  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Spółka lub temat: orlen'])
 
   // Another day takes the error off.
   await to.fill('2026-10-13')
@@ -229,7 +229,7 @@ test('rok dłuższy niż cztery cyfry w „Od” pokazuje błąd pola i nie zmie
   await expect(from).toBeFocused()
   await expect(panel).toBeVisible()
   await expect(page).toHaveURL('/posts?q=orlen')
-  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Spółka lub temat: orlen'])
 })
 
 test('data wpisana w części w „Od” pokazuje błąd pola zamiast dymka przeglądarki i nie zmienia adresu', async ({ page }) => {
@@ -251,14 +251,14 @@ test('data wpisana w części w „Od” pokazuje błąd pola zamiast dymka prze
   await expect(from).toBeFocused()
   await expect(panel).toBeVisible()
   await expect(page).toHaveURL('/posts?q=orlen')
-  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Spółka lub temat: orlen'])
 })
 
 test('znacznik zakresu zdejmuje obie daty, a reszta filtra zostaje', async ({ page }) => {
   await page.goto('/posts?q=orlen&from=2026-10-10&to=2026-10-11')
   const main = page.getByRole('main')
   const chips = filterChips(main).getByRole('button', { name: /^Usuń filtr: / })
-  await expect(chips).toHaveText(['Cel: orlen', '10.10–11.10.2026'])
+  await expect(chips).toHaveText(['Spółka lub temat: orlen', '10.10–11.10.2026'])
   await expect(filterForm(main).getByRole('button', { name: 'Filtry: 2', exact: true })).toBeVisible()
   await expect(scopeOption(main, `Inwestycyjne ${ORLEN_SUNDAY_POSTS}`)).toBeVisible()
   await expect(postRows(main)).toHaveCount(ORLEN_SUNDAY_POSTS)
@@ -266,7 +266,7 @@ test('znacznik zakresu zdejmuje obie daty, a reszta filtra zostaje', async ({ pa
   await filterChips(main).getByRole('button', { name: 'Usuń filtr: 10.10–11.10.2026', exact: true }).click()
 
   await expect(page).toHaveURL('/posts?q=orlen')
-  await expect(chips).toHaveText(['Cel: orlen'])
+  await expect(chips).toHaveText(['Spółka lub temat: orlen'])
   // The range was the last marker: the focus goes to the button "Filtry".
   await expect(filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true })).toBeFocused()
   await expect(scopeOption(main, `Inwestycyjne ${ORLEN_BULLISH_POSTS}`)).toBeVisible()
@@ -354,7 +354,7 @@ test('przycisk „Szukaj” łączy słowa z filtrem celu', async ({ page }) => 
 
   await expect(page).toHaveURL('/posts?search=zabka&q=cdr')
   await expect(filterForm(main).getByRole('button', { name: 'Filtry: 1', exact: true })).toBeVisible()
-  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Szukaj: zabka', 'Cel: cdr'])
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Szukaj: zabka', 'Spółka lub temat: cdr'])
   // Both conditions narrow both scopes' counts: the target's posts with the word.
   await expect(scopeOption(main, 'Inwestycyjne 1')).toBeVisible()
   await expect(scopeOption(main, 'Wszystkie 1')).toBeVisible()
@@ -377,7 +377,7 @@ test('ponad 10 słów pokazuje błąd pod polem i nie zmienia adresu', async ({ 
   await expect(field).toHaveAccessibleDescription('Wpisz najwyżej 10 słów.')
   await expect(field).toBeFocused()
   await expect(page).toHaveURL('/posts?q=orlen')
-  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Cel: orlen'])
+  await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText(['Spółka lub temat: orlen'])
   await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
 
   // Another text takes the error off.
@@ -391,20 +391,20 @@ test('znacznik wyszukiwania zdejmuje tylko słowa, a „Wyczyść filtry” czy�
   const field = searchField(main)
   const chips = filterChips(main).getByRole('button', { name: /^Usuń filtr: / })
   await expect(field).toHaveValue('zarzad')
-  await expect(chips).toHaveText(['Szukaj: zarzad', 'Cel: orlen'])
+  await expect(chips).toHaveText(['Szukaj: zarzad', 'Spółka lub temat: orlen'])
   await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
 
   await filterChips(main).getByRole('button', { name: 'Usuń filtr: Szukaj: zarzad', exact: true }).click()
 
   await expect(page).toHaveURL('/posts?q=orlen')
   await expect(field).toHaveValue('')
-  await expect(chips).toHaveText(['Cel: orlen'])
-  await expect(filterChips(main).getByRole('button', { name: 'Usuń filtr: Cel: orlen', exact: true })).toBeFocused()
+  await expect(chips).toHaveText(['Spółka lub temat: orlen'])
+  await expect(filterChips(main).getByRole('button', { name: 'Usuń filtr: Spółka lub temat: orlen', exact: true })).toBeFocused()
 
   await field.fill('zarzad')
   await field.press('Enter')
   await expect(page).toHaveURL('/posts?search=zarzad&q=orlen')
-  await expect(chips).toHaveText(['Szukaj: zarzad', 'Cel: orlen'])
+  await expect(chips).toHaveText(['Szukaj: zarzad', 'Spółka lub temat: orlen'])
 
   await filterChips(main).getByRole('button', { name: 'Wyczyść filtry', exact: true }).click()
 
@@ -456,7 +456,7 @@ test('kolejność zostaje po przeładowaniu obok innego filtra, a „Wyczyść f
   await expect(page).toHaveURL('/posts?q=orlen&order=oldest')
   await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
   await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
-    'Cel: orlen',
+    'Spółka lub temat: orlen',
     'Kolejność: od najstarszych',
   ])
   // The oldest Orlen post is Sunday's, just after midnight: no Orlen post is Saturday's.
@@ -610,7 +610,7 @@ test.describe('na najwęższym ekranie', () => {
     const main = page.getByRole('main')
     await expect(postRows(main)).toHaveCount(ORLEN_BULLISH_POSTS)
     await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
-      'Cel: orlen',
+      'Spółka lub temat: orlen',
       'Kolejność: od najstarszych',
     ])
     await expect(page.getByRole('banner').getByText('Dane:', { exact: true })).toBeVisible()
@@ -636,7 +636,7 @@ test('filtr bez wyników pozwala wrócić do pełnej listy', async ({ page }) =>
   await expect(empty.getByRole('heading', { level: 2, name: 'Brak postów dla tych filtrów', exact: true })).toBeVisible()
   // The markers stand over the empty result.
   await expect(filterChips(main).getByRole('button', { name: /^Usuń filtr: / })).toHaveText([
-    'Cel: zzz',
+    'Spółka lub temat: zzz',
     'Stanowisko: wzrostowo',
   ])
 

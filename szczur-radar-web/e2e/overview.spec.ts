@@ -188,7 +188,7 @@ test('klik posta w karcie celu dnia otwiera post nad listą postów tego celu z 
 
   await post.click()
 
-  await expect(page).toHaveURL(/^http:\/\/[^/]+\/posts\/[0-9a-f-]+\?q=banki&from=2026-10-12&to=2026-10-12$/)
+  await expect(page).toHaveURL(/^http:\/\/[^/]+\/posts\/[0-9a-f-]+\?target=banki&from=2026-10-12&to=2026-10-12$/)
   await expect(page.getByRole('dialog', { name: 'Post użytkownika uzytkownik2', exact: true })).toBeVisible()
   await expect(main(page).getByRole('heading', { level: 1, name: 'Posty', exact: true })).toBeVisible()
   await expect(

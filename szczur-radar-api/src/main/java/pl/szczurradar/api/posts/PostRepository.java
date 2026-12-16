@@ -130,9 +130,10 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	 * <li>{@code scope} — {@link PostScope#INVESTMENT} keeps only the investment posts ({@code posts.investment},
 	 * {@link PostFacts}' rule), {@link PostScope#ALL} keeps every one;</li>
 	 * <li>the filter's target conditions, only when it has one ({@link PostFilter#hasTargetCondition()}) — one target
-	 * of the post ({@code post_targets}) meets every given condition itself, so a quote of one target and the
-	 * direction of another never make a match. Only an investment post has targets (contract-v2.md D15 on the facts),
-	 * so the scope changes nothing then: both counts are the posts that match;</li>
+	 * of the post ({@code post_targets}) meets every given condition itself (its quote, kind, direction and key,
+	 * {@link #MATCHING_TARGETS}), so a quote of one target and the direction of another never make a match. Only an
+	 * investment post has targets (contract-v2.md D15 on the facts), so the scope changes nothing then: both counts are
+	 * the posts that match;</li>
 	 * <li>the filter's publication bounds, each only when given — {@code published_at} from
 	 * {@link PostFilter#publishedFrom()} (inclusive) and before {@link PostFilter#publishedBefore()}
 	 * (exclusive), whatever the targets;</li>
@@ -170,12 +171,12 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 		String direction = filter.direction() == null ? null : filter.direction().value();
 		List<Post> found = switch (order) {
 			case NEWEST -> findTargetFeedPage(filter.quotePattern(), kind, direction, filter.publishedFrom(),
-					filter.publishedBefore(), size, page * size);
+					filter.publishedBefore(), filter.target(), size, page * size);
 			case OLDEST -> findTargetFeedPageOldest(filter.quotePattern(), kind, direction, filter.publishedFrom(),
-					filter.publishedBefore(), size, page * size);
+					filter.publishedBefore(), filter.target(), size, page * size);
 		};
 		long matching = countTargetFeed(filter.quotePattern(), kind, direction, filter.publishedFrom(),
-				filter.publishedBefore());
+				filter.publishedBefore(), filter.target());
 		return new FeedPage(found, new ScopeCounts(matching, matching));
 	}
 
@@ -266,8 +267,10 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	 * given ({@code null} is none; cast, so Postgres knows its type even when it is {@code null}): {@code :pattern}
 	 * — the quote's lower-case copy {@code LIKE} the pattern, lower-cased by the database once per query (the scalar
 	 * subquery) with the function of that copy, escape {@link PostFilter#LIKE_ESCAPE} —, {@code :kind},
-	 * {@code :direction}, and the publication bounds on the copy of the post's {@code published_at}, as
-	 * {@link #FEED_PUBLISHED}. One row is one target, so every condition holds for the same target.
+	 * {@code :direction}, the publication bounds on the copy of the post's {@code published_at}, as
+	 * {@link #FEED_PUBLISHED}, and {@code :target} — the target's key {@code target_key} (V19, the anchor normalized
+	 * by {@code text/AnchorText}'s rule in the database) equal to it, by the index {@code ix_post_targets_target_key}:
+	 * the posts a target's card counts. One row is one target, so every condition holds for the same target.
 	 */
 	String MATCHING_TARGETS = " FROM post_targets t WHERE (CAST(:pattern AS text) IS NULL"
 			+ " OR t.quote_lower LIKE (SELECT lower(CAST(:pattern AS text))) ESCAPE '" + PostFilter.LIKE_ESCAPE + "')"
@@ -276,7 +279,8 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			+ " AND (CAST(:publishedFrom AS timestamptz) IS NULL"
 			+ " OR t.published_at >= CAST(:publishedFrom AS timestamptz))"
 			+ " AND (CAST(:publishedBefore AS timestamptz) IS NULL"
-			+ " OR t.published_at < CAST(:publishedBefore AS timestamptz))";
+			+ " OR t.published_at < CAST(:publishedBefore AS timestamptz))"
+			+ " AND (CAST(:target AS text) IS NULL OR t.target_key = CAST(:target AS text))";
 
 	/**
 	 * The rows of the feed with a target condition, in no order: the posts of {@link #MATCHING_TARGETS}, each once
@@ -306,17 +310,19 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/** {@link #TARGET_FEED_PAGE}, with the values {@link #findAssessedPage} binds. */
 	@Query(value = TARGET_FEED_PAGE, nativeQuery = true)
 	List<Post> findTargetFeedPage(@Nullable String pattern, @Nullable String kind, @Nullable String direction,
-			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, int size, int offset);
+			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, @Nullable String target, int size,
+			int offset);
 
 	/** {@link #TARGET_FEED_PAGE_OLDEST}, with the values {@link #findAssessedPage} binds. */
 	@Query(value = TARGET_FEED_PAGE_OLDEST, nativeQuery = true)
 	List<Post> findTargetFeedPageOldest(@Nullable String pattern, @Nullable String kind, @Nullable String direction,
-			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, int size, int offset);
+			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, @Nullable String target, int size,
+			int offset);
 
 	/** {@link #TARGET_FEED_COUNT}. */
 	@Query(value = TARGET_FEED_COUNT, nativeQuery = true)
 	long countTargetFeed(@Nullable String pattern, @Nullable String kind, @Nullable String direction,
-			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore);
+			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, @Nullable String target);
 
 	/**
 	 * A page of the feed with a search ({@link PostFilter#search()}) and the counts of both scopes, from one of three
@@ -353,11 +359,11 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			String direction = filter.direction() == null ? null : filter.direction().value();
 			rows = switch (order) {
 				case NEWEST -> findSearchTargetFeed(filter.quotePattern(), kind, direction, filter.publishedFrom(),
-						filter.publishedBefore(), w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9],
-						investmentOnly, size, offset);
+						filter.publishedBefore(), filter.target(), w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8],
+						w[9], investmentOnly, size, offset);
 				case OLDEST -> findSearchTargetFeedOldest(filter.quotePattern(), kind, direction, filter.publishedFrom(),
-						filter.publishedBefore(), w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9],
-						investmentOnly, size, offset);
+						filter.publishedBefore(), filter.target(), w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8],
+						w[9], investmentOnly, size, offset);
 			};
 		}
 		else if (searchPattern != null) {
@@ -511,23 +517,24 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/** {@link #SEARCH_TARGET_FEED}, with the values {@link #findSearchedPage} binds. */
 	@Query(value = SEARCH_TARGET_FEED, nativeQuery = true)
 	List<Object[]> findSearchTargetFeed(@Nullable String pattern, @Nullable String kind, @Nullable String direction,
-			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, String w1, String w2, String w3,
-			String w4, String w5, String w6, String w7, String w8, String w9, String w10, boolean investmentOnly,
-			int size, int offset);
+			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, @Nullable String target, String w1,
+			String w2, String w3, String w4, String w5, String w6, String w7, String w8, String w9, String w10,
+			boolean investmentOnly, int size, int offset);
 
 	/** {@link #SEARCH_TARGET_FEED_OLDEST}, with the values {@link #findSearchedPage} binds. */
 	@Query(value = SEARCH_TARGET_FEED_OLDEST, nativeQuery = true)
 	List<Object[]> findSearchTargetFeedOldest(@Nullable String pattern, @Nullable String kind,
-			@Nullable String direction, @Nullable Instant publishedFrom, @Nullable Instant publishedBefore, String w1,
-			String w2, String w3, String w4, String w5, String w6, String w7, String w8, String w9, String w10,
-			boolean investmentOnly, int size, int offset);
+			@Nullable String direction, @Nullable Instant publishedFrom, @Nullable Instant publishedBefore,
+			@Nullable String target, String w1, String w2, String w3, String w4, String w5, String w6, String w7,
+			String w8, String w9, String w10, boolean investmentOnly, int size, int offset);
 
 	/**
 	 * Every target of the posts published in {@code [from, until)}, one row each ({@link TargetStance}: the post, the
-	 * target's position, the post's publication, the anchor's text, the target's kind and the direction of the
-	 * author's stance), for the catalogue of targets and a target's card ({@link TargetCatalog}): the facts of the posts' latest {@code ok} assessments ({@code post_targets},
-	 * {@link PostFacts}), which only an assessed investment post has, so no scope changes the rows. The kind and the
-	 * direction are their table's closed sets.
+	 * target's position, the post's publication, the anchor's text, its key — {@code post_targets.target_key}, the
+	 * anchor normalized by {@code text/AnchorText}'s rule in the database (V19) —, the target's kind and the direction
+	 * of the author's stance), for the catalogue of targets and a target's card ({@link TargetCatalog}): the facts of
+	 * the posts' latest {@code ok} assessments ({@code post_targets}, {@link PostFacts}), which only an assessed
+	 * investment post has, so no scope changes the rows. The kind and the direction are their table's closed sets.
 	 * <p>
 	 * A stream read in pages of {@value #TARGET_STANCES_FETCH_SIZE} rows, so the caller groups the targets without
 	 * holding the rows: it needs an open transaction and must be closed.
@@ -535,7 +542,8 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	default Stream<TargetStance> findTargetStances(Instant from, Instant until) {
 		return findTargetStancesWith(from, until)
 			.map(row -> new TargetStance((UUID) row[0], ((Number) row[4]).intValue(), (Instant) row[5],
-					(String) row[1], TargetKind.fromValue((String) row[2]), Direction.fromValue((String) row[3])));
+					(String) row[1], (String) row[6], TargetKind.fromValue((String) row[2]),
+					Direction.fromValue((String) row[3])));
 	}
 
 	/** The rows {@link #findTargetStances} fetches from Postgres at a time. */
@@ -544,10 +552,10 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	/**
 	 * {@link #findTargetStances}: the targets whose copy of the post's {@code published_at} is in
 	 * {@code [:from, :until)}, from the table of targets alone; rows of {@code (post id, anchor's text, kind,
-	 * direction, ordinal, published_at)}.
+	 * direction, ordinal, published_at, key)}, the key the column {@code target_key} (V19).
 	 */
-	String TARGET_STANCES = "SELECT t.post_id, t.quote, t.kind, t.direction, t.ordinal, t.published_at"
-			+ " FROM post_targets t WHERE t.published_at >= :from AND t.published_at < :until";
+	String TARGET_STANCES = "SELECT t.post_id, t.quote, t.kind, t.direction, t.ordinal, t.published_at,"
+			+ " t.target_key FROM post_targets t WHERE t.published_at >= :from AND t.published_at < :until";
 
 	/** {@link #TARGET_STANCES}, with the values {@link #findTargetStances} binds. */
 	@Query(value = TARGET_STANCES, nativeQuery = true)

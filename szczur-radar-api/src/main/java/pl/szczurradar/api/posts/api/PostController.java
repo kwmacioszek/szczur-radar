@@ -45,6 +45,7 @@ import pl.szczurradar.api.posts.PostRepository;
 import pl.szczurradar.api.posts.PostScope;
 import pl.szczurradar.api.posts.PostStage;
 import pl.szczurradar.api.posts.ScopeCounts;
+import pl.szczurradar.api.posts.TargetCatalog;
 import pl.szczurradar.api.raw.RawPayloadStore;
 import pl.szczurradar.api.sources.Source;
 
@@ -87,14 +88,18 @@ public class PostController {
 	 * found {@code not_investment_related}; {@code all} keeps every assessed post. The filter (FR-011a;
 	 * {@link PostRepository#findAssessedPage}) keeps the posts whose latest {@code ok} assessment has one target
 	 * meeting every given condition: {@code q} — its {@code anchor.quote} contains the text, case-insensitively (white
-	 * space at both ends ignored; blank = no condition; at most 100 characters); {@code kind} — its kind;
-	 * {@code direction} — the direction of the author's stance on it. {@code order}, {@code scope}, {@code kind} and
-	 * {@code direction} take contract values ({@code oldest}, {@code all}, {@code macro_topic}, {@code bullish}); an
-	 * empty {@code order} or {@code scope} is its default. {@code from} and {@code to} are days of publication in the
-	 * Warsaw calendar ({@link PipelineRunService#ZONE}), {@code yyyy-MM-dd}, both inclusive
+	 * space at both ends ignored; blank = no condition; at most 100 characters); {@code target} — its key equals the
+	 * key of the text, not contains it ({@link TargetKey}: normalized as a key, so {@code #ORLEN} is {@code orlen},
+	 * which is neither {@code pkn orlen} nor {@code orlenu}; at most {@value TargetCatalog#MAX_KEY_LENGTH} UTF-16
+	 * units), the key as {@code GET /api/targets} answers it, so the posts are those its card counts; {@code kind} —
+	 * its kind; {@code direction} — the direction of the author's stance on it. {@code order}, {@code scope},
+	 * {@code kind} and {@code direction} take contract values ({@code oldest}, {@code all}, {@code macro_topic},
+	 * {@code bullish}); an empty {@code order} or {@code scope} is its default. {@code from} and {@code to} are days of
+	 * publication in the Warsaw calendar ({@link PipelineRunService#ZONE}), {@code yyyy-MM-dd}, both inclusive
 	 * and each optional (empty = no bound; one day is {@code from} = {@code to}); no limit on the range's length,
 	 * and a day to come gives an empty page. An unknown value, a longer {@code q} or one with a NUL character
-	 * (which Postgres text cannot hold), a day in another format or with a year outside 1–9999, or {@code from}
+	 * (which Postgres text cannot hold), a longer {@code target}, one with a NUL character or one whose key is empty
+	 * (blank, or a lone {@code #}), a day in another format or with a year outside 1–9999, or {@code from}
 	 * after {@code to} is a 400 {@code invalid_request}. {@code total} counts the posts of the scope applied after
 	 * the filter, and {@code scopeCounts} those of both scopes after the same filter.
 	 * <p>
@@ -115,14 +120,16 @@ public class PostController {
 			@RequestParam(required = false) @DateTimeFormat(pattern = PublicationDay.DAY) @Nullable LocalDate to,
 			@RequestParam(defaultValue = "investment") PostScope scope,
 			@RequestParam(defaultValue = "newest") PostOrder order,
-			@RequestParam(required = false) @Size(max = PostFilter.MAX_QUERY_LENGTH) @Pattern(regexp = "[^\\x00]*") @Nullable String search) {
+			@RequestParam(required = false) @Size(max = PostFilter.MAX_QUERY_LENGTH) @Pattern(regexp = "[^\\x00]*") @Nullable String search,
+			@RequestParam(required = false) @Pattern(regexp = "[^\\x00]*") @Nullable String target) {
 		if (PublicationDay.outOfRange(from) || PublicationDay.outOfRange(to)
 				|| (from != null && to != null && from.isAfter(to))) {
 			throw new InvalidDayException("invalid days of publication");
 		}
 		Instant publishedFrom = from == null ? null : from.atStartOfDay(PipelineRunService.ZONE).toInstant();
 		Instant publishedBefore = to == null ? null : to.plusDays(1).atStartOfDay(PipelineRunService.ZONE).toInstant();
-		PostFilter filter = new PostFilter(q, kind, direction, publishedFrom, publishedBefore, search);
+		PostFilter filter = new PostFilter(q, kind, direction, publishedFrom, publishedBefore, search,
+				target == null ? null : TargetKey.parse(target));
 		if (filter.searchWords().size() > PostFilter.MAX_SEARCH_WORDS) {
 			throw new TooManySearchWordsException();
 		}

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The applied filter over the list, one marker per key (ui-design.md, "Filtry"): each marker is a button that takes
-// its key off ("Usuń filtr: Cel: orlen"; the words of the search first, "Usuń filtr: Szukaj: zabka", though "Filtry: N"
-// does not count them; the range of days is its own text, "Usuń filtr: 11.10–12.10.2026", and takes off both its days;
+// its key off ("Usuń filtr: Spółka lub temat: orlen"; the words of the search first, "Usuń filtr: Szukaj: zabka", though
+// "Filtry: N" does not count them; a target's key from its card next, "Usuń filtr: Cel: orlen", not counted either; the
+// range of days is its own text, "Usuń filtr: 11.10–12.10.2026", and takes off both its days;
 // the order of the list other than the default last, "Usuń filtr: Kolejność: od najstarszych", which "Filtry: N" does
 // not count either and which gives the default order back), and "Wyczyść filtry" at the end of the row takes off all of
 // them. Nothing without a filter. The view changes the address; `focus` lets it put the focus on the marker that took
@@ -22,7 +23,8 @@ const emit = defineEmits<{
 /** The marker's text before its value; the range of days has none, its text is the range itself. */
 const NAMES: Record<Exclude<FilterKey, 'date'>, string> = {
   search: 'Szukaj',
-  q: 'Cel',
+  target: 'Cel',
+  q: 'Spółka lub temat',
   kind: 'Rodzaj',
   direction: 'Stanowisko',
   order: 'Kolejność',
@@ -32,6 +34,8 @@ function text(filter: PostFilter, key: FilterKey): string {
   switch (key) {
     case 'search':
       return `${NAMES.search}: ${filter.search ?? ''}`
+    case 'target':
+      return `${NAMES.target}: ${filter.target ?? ''}`
     case 'q':
       return `${NAMES.q}: ${filter.q ?? ''}`
     case 'kind':

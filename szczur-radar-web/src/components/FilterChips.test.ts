@@ -21,13 +21,13 @@ describe('FilterChips', () => {
     expect(list.attributes('aria-label')).toBe('Włączone filtry')
     const buttons = list.findAll('li > button')
     expect(buttons.map((button) => button.text())).toEqual([
-      'Cel: Orlen',
+      'Spółka lub temat: Orlen',
       'Rodzaj: makro i rynek',
       'Stanowisko: wzrostowo',
       'Wyczyść filtry',
     ])
     expect(buttons.map((button) => button.attributes('aria-label'))).toEqual([
-      'Usuń filtr: Cel: Orlen',
+      'Usuń filtr: Spółka lub temat: Orlen',
       'Usuń filtr: Rodzaj: makro i rynek',
       'Usuń filtr: Stanowisko: wzrostowo',
       undefined,
@@ -40,7 +40,7 @@ describe('FilterChips', () => {
     const wrapper = mountChips({ to: '2026-10-12', from: '2026-10-11', direction: 'bullish', q: 'orlen' })
     const buttons = wrapper.findAll('li > button')
     expect(buttons.map((button) => button.text())).toEqual([
-      'Cel: orlen',
+      'Spółka lub temat: orlen',
       'Stanowisko: wzrostowo',
       '11.10–12.10.2026',
       'Wyczyść filtry',
@@ -54,7 +54,7 @@ describe('FilterChips', () => {
     const buttons = wrapper.findAll('li > button')
     expect(buttons.map((button) => button.text())).toEqual([
       'Szukaj: zabka promocje',
-      'Cel: orlen',
+      'Spółka lub temat: orlen',
       'Od 11.10.2026',
       'Wyczyść filtry',
     ])
@@ -70,12 +70,34 @@ describe('FilterChips', () => {
     expect(wrapper.emitted('remove')).toEqual([['search']])
   })
 
+  it('draws a target\'s key as "Cel: …" after the words of the search and before the rest, and emits target for it', async () => {
+    const wrapper = mountChips({ direction: 'bullish', q: 'orl', target: 'pkn orlen', search: 'zabka' })
+    const buttons = wrapper.findAll('li > button')
+    expect(buttons.map((button) => button.text())).toEqual([
+      'Szukaj: zabka',
+      'Cel: pkn orlen',
+      'Spółka lub temat: orl',
+      'Stanowisko: wzrostowo',
+      'Wyczyść filtry',
+    ])
+    expect(buttons[1]!.attributes('aria-label')).toBe('Usuń filtr: Cel: pkn orlen')
+    expect(buttons[1]!.find('use').attributes('href')).toBe('#i-x')
+    // The target alone is a filter: its marker and "Wyczyść filtry".
+    expect(mountChips({ target: 'orlen' }).findAll('li > button').map((button) => button.text())).toEqual([
+      'Cel: orlen',
+      'Wyczyść filtry',
+    ])
+
+    await buttons[1]!.trigger('click')
+    expect(wrapper.emitted('remove')).toEqual([['target']])
+  })
+
   it('draws the order of the list as the last marker, "Kolejność: od najstarszych", and emits order for it', async () => {
     const wrapper = mountChips({ order: 'oldest', to: '2026-10-12', q: 'orlen', search: 'zabka' })
     const buttons = wrapper.findAll('li > button')
     expect(buttons.map((button) => button.text())).toEqual([
       'Szukaj: zabka',
-      'Cel: orlen',
+      'Spółka lub temat: orlen',
       'Do 12.10.2026',
       'Kolejność: od najstarszych',
       'Wyczyść filtry',

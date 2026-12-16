@@ -47,7 +47,7 @@ async function mountCard(target: DayTarget) {
       postTo: (said: TargetStatement) => ({
         name: 'post',
         params: { id: said.postId },
-        query: { q: target.key, from: '2026-10-12', to: '2026-10-12' },
+        query: { target: target.key, from: '2026-10-12', to: '2026-10-12' },
       }),
     },
     global: { plugins: [router] },
@@ -113,7 +113,7 @@ describe('DayTargetCard', () => {
     const entries = card.findAll('ul > li')
     expect(entries).toHaveLength(2)
     const [first, second] = entries.map((entry) => entry.get('a'))
-    expect(first.attributes('href')).toBe('/posts/p1?q=orlen&from=2026-10-12&to=2026-10-12')
+    expect(first.attributes('href')).toBe('/posts/p1?target=orlen&from=2026-10-12&to=2026-10-12')
     expect(first.get('time').attributes('datetime')).toBe('2026-10-12T07:41:00Z')
     // 07:41 UTC is 09:41 in Warsaw.
     expect(first.get('time').text()).toBe('09:41')

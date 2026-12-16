@@ -12,8 +12,9 @@
 // applied filter with the field's words, not the panel's draft (a draft left by Escape may be stale, and a bad day in a
 // hidden field would block the search), and the focus stays where it is, on the field or on "Szukaj". With the panel
 // open it applies the whole draft with the words (the default order as no key), closes the panel and gives the focus
-// back to "Filtry". More words than the API takes (MAX_SEARCH_WORDS) are an error under the field and apply nothing,
-// with the focus on the field, until the field changes. A day it cannot use is never applied either: a year past 9999,
+// back to "Filtry"; a target's key from a card's link (`target`, no field of the panel) stays with the draft. More
+// words than the API takes (MAX_SEARCH_WORDS) are an error under the field and apply nothing, with the focus on the
+// field, until the field changes. A day it cannot use is never applied either: a year past 9999,
 // which the browser's date field takes, and a date typed only in part are errors on their own field, a reversed range
 // one on "Do"; "Filtruj" then leaves the panel open with the focus on the first field in error, until a day changes or
 // the panel closes. The form is `novalidate`: the form says what is wrong, not the browser.
@@ -180,6 +181,8 @@ async function submit(): Promise<void> {
   text.value = q ?? ''
   const filter: PostFilter = {}
   if (words) filter.search = words
+  // A target's key has no field: it comes from a card's link, and only its marker or "Wyczyść filtry" takes it off.
+  if (props.filter.target) filter.target = props.filter.target
   if (q) filter.q = q
   if (kind.value) filter.kind = kind.value
   if (direction.value) filter.direction = direction.value

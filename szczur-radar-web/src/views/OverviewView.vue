@@ -251,12 +251,15 @@ function cardOf(key: string) {
   return { name: 'overview-target', params: { name: key }, query: route.query }
 }
 
-/** A post of a card of the day: over the list of the posts of that target from that day, in the overview's scope. */
+/**
+ * A post of a card of the day: over the list of the posts of that target (`target`, its key exactly, the posts the card
+ * counts) from that day, in the overview's scope.
+ */
 function postOf(key: string) {
   return (statement: TargetStatement) => ({
     name: 'post',
     params: { id: statement.postId },
-    query: { ...filterToQuery({ q: key, from: query.value.day, to: query.value.day }), ...scopeToQuery(query.value.scope) },
+    query: { ...filterToQuery({ target: key, from: query.value.day, to: query.value.day }), ...scopeToQuery(query.value.scope) },
   })
 }
 

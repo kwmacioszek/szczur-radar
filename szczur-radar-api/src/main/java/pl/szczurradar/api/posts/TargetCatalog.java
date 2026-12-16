@@ -54,8 +54,9 @@ public class TargetCatalog {
 	public static final int TOP_STATEMENTS = 3;
 
 	/**
-	 * The most UTF-16 units a card's {@code key} may have before it is normalized. Loose on purpose: an anchor has
-	 * up to {@link PostFilter#MAX_QUERY_LENGTH} code points (contract-v2, counted as code points, never
+	 * The most UTF-16 units a target's key in a request may have before it is normalized ({@code posts/api/TargetKey}:
+	 * a card's {@code key} and the feed's {@code target}). Loose on purpose: an anchor has up to
+	 * {@link PostFilter#MAX_QUERY_LENGTH} code points (contract-v2, counted as code points, never
 	 * {@code String.length()}), and its key may grow in normalizing ({@code İ} lower-cased is two code points), so a
 	 * key of the catalogue never reaches it, while a request cannot send an unbounded text. The SPA's
 	 * {@code TARGET_KEY_MAX_LENGTH} copies it ({@code rules.json}).

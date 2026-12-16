@@ -150,7 +150,7 @@ test('klik tytułu wypowiedzi otwiera post w panelu nad listą postów z filtrem
   // The newest statement first.
   await dialog.getByRole('link', { name: ORLEN_TITLE, exact: true }).first().click()
 
-  await expect(page).toHaveURL(`${POST_5}?q=orlen&from=${FROM}&to=${TO}`)
+  await expect(page).toHaveURL(`${POST_5}?target=orlen&from=${FROM}&to=${TO}`)
   await expect(targetDialog(page, 'Orlen')).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: ORLEN_TITLE, exact: true })).toBeVisible()
   const main = page.getByRole('main')
@@ -163,22 +163,24 @@ test('klik tytułu wypowiedzi otwiera post w panelu nad listą postów z filtrem
   )
 })
 
-test('„Wszystkie posty o …” prowadzi do listy postów celu z jego dniami i tą samą liczbą postów', async ({ page }) => {
+test('„Wszystkie posty o …” prowadzi do listy dokładnie tych postów, które liczy karta, ze znacznikiem „Cel”', async ({ page }) => {
   await page.goto(ORLEN)
   const dialog = targetDialog(page, 'Orlen')
 
   await dialog.getByRole('link', { name: 'Wszystkie posty o Orlen', exact: true }).click()
 
-  await expect(page).toHaveURL(`/posts?q=orlen&from=${FROM}&to=${TO}`)
+  await expect(page).toHaveURL(`/posts?target=orlen&from=${FROM}&to=${TO}`)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { level: 1, name: 'Posty', exact: true })).toBeVisible()
   await expect(main.getByRole('list', { name: 'Włączone filtry', exact: true }).getByRole('button', { name: /^Usuń filtr: / }))
     .toHaveText(['Cel: orlen', DAYS])
-  // The mock has no other target containing "orlen", so here the list counts the posts the card counted; on real data
-  // the list's "contains" filter may count more (TargetCardContent).
+  // The list's target is the card's key exactly: the same posts as the card counted.
   await expect(main.getByRole('group', { name: 'Zakres postów', exact: true })
     .getByRole('button', { name: `Inwestycyjne ${ORLEN_POSTS}`, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  // The target has no field of the panel: "Filtry" counts only the range of days.
+  await expect(main.getByRole('search', { name: 'Filtr postów', exact: true })
+    .getByRole('button', { name: 'Filtry: 1', exact: true })).toBeVisible()
 })
 
 test('„Wszystkie” w zakresie postów o celu zapisuje zakres w adresie, a liczby obu zakresów są równe', async ({ page }) => {
@@ -199,7 +201,7 @@ test('„Wszystkie” w zakresie postów o celu zapisuje zakres w adresie, a lic
   // The way to the list keeps the scope.
   await dialog.getByRole('link', { name: 'Wszystkie posty o Orlen', exact: true }).click()
 
-  await expect(page).toHaveURL(`/posts?q=orlen&from=${FROM}&to=${TO}&scope=all`)
+  await expect(page).toHaveURL(`/posts?target=orlen&from=${FROM}&to=${TO}&scope=all`)
   await expect(page.getByRole('main').getByRole('group', { name: 'Zakres postów', exact: true })
     .getByRole('button', { name: `Wszystkie ${ORLEN_POSTS}`, exact: true })).toHaveAttribute('aria-pressed', 'true')
 })

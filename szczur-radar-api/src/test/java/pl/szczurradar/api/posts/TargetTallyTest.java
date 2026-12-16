@@ -16,11 +16,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import pl.szczurradar.api.agents.assessor.contract.Direction;
 import pl.szczurradar.api.agents.assessor.contract.TargetKind;
+import pl.szczurradar.api.text.AnchorText;
 
 /**
  * {@link TargetTally}: the key of a target, the pair (post, key) with its stance, the name and kind of a key, the
  * posts of matching keys, a page — the name's condition, both orders and the cut —, a target's card and a day's
- * totals and first cards. The stance's
+ * totals and first cards. A target's key is the database's ({@link TargetStance#key}); the helpers give it
+ * {@link AnchorText#normalize} of the quote, as the database's copy of the rule does. The stance's
  * {@code hedged} is not in a {@link TargetStance} at all, so it cannot change a stance here ({@code TargetsApiIT}
  * counts hedged targets through the route).
  */
@@ -293,7 +295,7 @@ class TargetTallyTest {
 	}
 
 	private void add(UUID post, String quote, TargetKind kind, Direction direction) {
-		tally.add(new TargetStance(post, 1, NOON, quote, kind, direction));
+		tally.add(new TargetStance(post, 1, NOON, quote, AnchorText.normalize(quote), kind, direction));
 	}
 
 	// -----------------------------------------------------------------------------------------------------------
@@ -316,6 +318,28 @@ class TargetTallyTest {
 		assertThat(card("orlenu", targets).row()).isEqualTo(new TargetRow("orlenu", "Orlenu", TargetKind.COMPANY, 1, 0,
 				1, 0));
 		assertThat(card("pkn orlen", targets).newest()).extracting(TargetTally.PostTargets::postId).containsExactly(C);
+	}
+
+	/**
+	 * A target counts under its key, the database's column, never under its quote normalized again here: two quotes of
+	 * one key are one row and one card, the name still the most frequent quote, and a key that is not a quote's own has
+	 * neither row nor card; a target whose key is empty counts nowhere, whatever its quote.
+	 */
+	@Test
+	void aTargetCountsUnderItsKeyNotUnderItsQuote() {
+		List<TargetStance> targets = List.of(keyed(A, "Orlen", "pkn orlen", Direction.BULLISH),
+				keyed(B, "PKN Orlen", "pkn orlen", Direction.BEARISH), keyed(C, "XTB", "", Direction.BULLISH));
+		targets.forEach(tally::add);
+
+		TargetRow row = new TargetRow("pkn orlen", "Orlen", TargetKind.COMPANY, 2, 1, 1, 0);
+		assertThat(tally.rows()).containsExactly(row);
+		assertThat(card("pkn orlen", targets).row()).isEqualTo(row);
+		assertThat(card("pkn orlen", targets).newest()).extracting(TargetTally.PostTargets::postId)
+			.containsExactlyInAnyOrder(A, B);
+		assertThat(TargetTally.card("orlen", targets.stream(), 20)).isEmpty();
+		assertThat(TargetTally.card("xtb", targets.stream(), 20)).isEmpty();
+		assertThat(TargetTally.day(targets.stream(), 3, 3).top()).extracting(TargetTally.Card::row)
+			.containsExactly(row);
 	}
 
 	/** A post with targets of the key in two stances is one post of the card, other, with both its targets. */
@@ -531,13 +555,18 @@ class TargetTallyTest {
 		return TargetTally.card(key, targets.stream(), 20).orElseThrow();
 	}
 
+	/** A target of {@code post} whose key is {@code key}, whatever its quote. */
+	private static TargetStance keyed(UUID post, String quote, String key, Direction direction) {
+		return new TargetStance(post, 1, NOON, quote, key, TargetKind.COMPANY, direction);
+	}
+
 	private static TargetStance target(UUID post, int ordinal, Instant publishedAt, String quote, Direction direction) {
 		return target(post, ordinal, publishedAt, quote, TargetKind.COMPANY, direction);
 	}
 
 	private static TargetStance target(UUID post, int ordinal, Instant publishedAt, String quote, TargetKind kind,
 			Direction direction) {
-		return new TargetStance(post, ordinal, publishedAt, quote, kind, direction);
+		return new TargetStance(post, ordinal, publishedAt, quote, AnchorText.normalize(quote), kind, direction);
 	}
 
 }

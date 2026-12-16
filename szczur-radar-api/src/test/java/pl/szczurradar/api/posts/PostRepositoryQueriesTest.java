@@ -18,6 +18,10 @@ import org.junit.jupiter.api.Test;
  * {@code ORDER BY} ascending, and nothing else changed, so the index is read backwards and the page's posts come in
  * the order of its ids.
  * <p>
+ * Since {@code target-exact-feed-filter} the targets' conditions end with the target's key, equal to
+ * {@code target_key} (the feed's {@code target}), in the same text as the others: an empty condition like
+ * {@code :kind}'s, measured again by {@code ReadCostProbe} on every route with a target condition.
+ * <p>
  * This copy pins the measured text only; it is not a second definition of the feed. A change of the feed's SQL made
  * on purpose updates the copy here in the same commit, after measuring its routes again with {@code ReadCostProbe}.
  */
@@ -36,7 +40,8 @@ class PostRepositoryQueriesTest {
 			+ " AND (CAST(:publishedFrom AS timestamptz) IS NULL"
 			+ " OR t.published_at >= CAST(:publishedFrom AS timestamptz))"
 			+ " AND (CAST(:publishedBefore AS timestamptz) IS NULL"
-			+ " OR t.published_at < CAST(:publishedBefore AS timestamptz))";
+			+ " OR t.published_at < CAST(:publishedBefore AS timestamptz))"
+			+ " AND (CAST(:target AS text) IS NULL OR t.target_key = CAST(:target AS text))";
 
 	private static final String PAGE_END = ") page JOIN posts p ON p.id = page.id"
 			+ " ORDER BY page.published_at DESC, page.id DESC";

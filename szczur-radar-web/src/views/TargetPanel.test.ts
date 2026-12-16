@@ -299,10 +299,10 @@ describe('TargetPanel', () => {
       await mountPanel('/targets/usd%2Fpln?scope=all')
 
       expect(link('Post p1 o Orlenie').getAttribute('href')).toBe(
-        '/posts/p1?q=usd/pln&from=2026-10-13&to=2026-10-19&scope=all',
+        '/posts/p1?target=usd/pln&from=2026-10-13&to=2026-10-19&scope=all',
       )
       expect(link('Wszystkie posty o USD/PLN').getAttribute('href')).toBe(
-        '/posts?q=usd/pln&from=2026-10-13&to=2026-10-19&scope=all',
+        '/posts?target=usd/pln&from=2026-10-13&to=2026-10-19&scope=all',
       )
       expect(dialog().querySelector('.statements-foot')?.textContent).toContain('Pokazano 1 z 61')
     })
@@ -614,8 +614,8 @@ describe('TargetPanel', () => {
       vi.mocked(fetchTargetCard).mockResolvedValue(dayCard('orlen'))
       await mountPanel('/day/orlen?day=2026-10-12', { router: dayRouter() })
       expect(dialog().textContent).toContain('Pokazano 1 z 12 z tego dnia')
-      expect(link('Wszystkie posty o Orlen').getAttribute('href')).toBe('/posts?q=orlen&from=2026-10-12&to=2026-10-12')
-      expect(link('Post p1 o Orlenie').getAttribute('href')).toBe('/posts/p1?q=orlen&from=2026-10-12&to=2026-10-12')
+      expect(link('Wszystkie posty o Orlen').getAttribute('href')).toBe('/posts?target=orlen&from=2026-10-12&to=2026-10-12')
+      expect(link('Post p1 o Orlenie').getAttribute('href')).toBe('/posts/p1?target=orlen&from=2026-10-12&to=2026-10-12')
     })
 
     it("says its empty state in the day's words", async () => {
