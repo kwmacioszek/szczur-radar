@@ -628,6 +628,39 @@ class PostRepositoryIT {
 	}
 
 	/**
+	 * Each of the ten words of a search with a target condition is checked, from the targets
+	 * ({@link PostRepository#SEARCH_TARGET_FEED}) and from the word ({@link PostRepository#SEARCH_TARGET_FEED_INDEXED}),
+	 * in both orders: of ten posts that each lack another word, and one with all of them, only that one is found. The
+	 * words are ten positional arguments of each call, so a word passed twice would leave another one out.
+	 */
+	@Test
+	void eachOfTheTenWordsNarrowsASearchWithATargetCondition() {
+		// No word is a part of another.
+		List<String> words = List.of("akcje", "bilans", "cena", "dywidenda", "emisja", "fundusz", "giełda", "hossa",
+				"indeks", "kurs");
+		assertThat(words).hasSize(PostFilter.MAX_SEARCH_WORDS);
+		AssessmentOutputV2 valid = ContractFixtures.validOutput();
+		for (int missing = 0; missing < words.size(); missing++) {
+			List<String> others = new ArrayList<>(words);
+			others.remove(missing);
+			searched("8073" + missing, "2026-10-01T08:00:00Z", valid, null, String.join(" ", others));
+		}
+		Searched whole = searched("80740", "2026-10-01T09:00:00Z", valid, null, String.join(" ", words));
+		PostFilter fromTheWord = targetSearch(TargetKind.COMPANY, null, String.join(" ", words));
+		PostFilter fromTheTargets = targetSearch(TargetKind.COMPANY, Direction.BULLISH, String.join(" ", words));
+
+		assertThat(fromTheWord.searchesByWordFirst()).isTrue();
+		assertThat(fromTheTargets.searchesByWordFirst()).isFalse();
+		for (PostFilter filter : List.of(fromTheWord, fromTheTargets)) {
+			for (PostOrder order : PostOrder.values()) {
+				FeedPage found = posts.findAssessedPage(filter, PostScope.INVESTMENT, order, 0, 20);
+				assertThat(found.posts()).as("%s %s", filter, order).extracting(Post::getId).containsExactly(whole.id());
+				assertThat(found.counts()).as("%s %s", filter, order).isEqualTo(new ScopeCounts(1, 1));
+			}
+		}
+	}
+
+	/**
 	 * From the targets ({@link PostRepository#SEARCH_TARGET_FEED}), the kind and the direction hold for the same
 	 * target: the kind of one and the direction of another make no match.
 	 */

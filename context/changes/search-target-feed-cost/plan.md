@@ -188,6 +188,8 @@ Gdy trasa w bramce przekracza 450 ms w dwóch biegach na wolnej maszynie, zatrzy
 - Sonda z progiem jest zielona: `./mvnw -Pmeasurement test -Dtest=ReadCostProbe -Dcost.threshold=450 -Dcost.out=../context/changes/search-target-feed-cost/evidence/read-cost-after.md` kończy się kodem 0
 - Raport „po” pokazuje JIT wyłączony, a żadna trasa bez wyszukiwania z warunkiem celu nie wzrosła względem „przed” jednocześnie o ponad 25 % i 25 ms (przy przekroczeniu rozstrzyga drugi bieg)
 
+**Odstępstwo (2.5), przyjęte przez właściciela 2026-12-16:** jedna trasa, „Lista, rzadki `target` i tydzień dat”, przekroczyła to kryterium w obu biegach (plan ogólny z ok. 49 do ok. 82 ms). Zostaje daleko od progu 450 ms. Szczegóły: `evidence/read-cost-after.md`.
+
 ---
 
 ## Phase 3: Dokumentacja i PR

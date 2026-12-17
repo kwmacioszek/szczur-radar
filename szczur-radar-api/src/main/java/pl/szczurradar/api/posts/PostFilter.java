@@ -129,11 +129,15 @@ public record PostFilter(@Nullable String quote, @Nullable TargetKind kind, @Nul
 	 * Whether a search with a target condition starts from the posts with the word the trigram index can find
 	 * ({@link PostRepository#SEARCH_TARGET_FEED_INDEXED}), not from the matching targets
 	 * ({@link PostRepository#SEARCH_TARGET_FEED}): only with an index word ({@link #searchPattern()}) and exactly one
-	 * wide condition on a target, its {@link #kind()} or its {@link #direction()}, without {@link #quote()},
-	 * {@link #target()} or a publication bound. One such condition matches the targets of most posts, so the posts with
-	 * the word are fewer to read than the posts of the matching targets; both of them, a quote, a key or the bounds
-	 * narrow the targets, which are then the cheaper start. Measured by {@code measurement/ReadCostProbe} on both plans
-	 * ({@code context/changes/search-target-feed-cost/evidence/read-cost-after.md}).
+	 * condition on a target, its {@link #kind()} or its {@link #direction()}, without {@link #quote()},
+	 * {@link #target()} or a publication bound. One such condition can be wide (the kind {@code company} alone: two in
+	 * five of the probe's posts), and then the posts with the word are usually fewer to read than the posts of the
+	 * matching targets; both of them, a quote, a key or the bounds narrow the targets, which are then the cheaper start.
+	 * The rule does not know how wide the value is, so a narrow one pays for every post with a frequent word:
+	 * {@code nie} with the kind {@code unknown} went from 50 to about 399 ms (psql on the probe's data), accepted
+	 * because it stays under the probe's threshold. The kind alone is measured by {@code measurement/ReadCostProbe} on
+	 * both plans ({@code context/changes/search-target-feed-cost/evidence/read-cost-after.md}), the direction alone and
+	 * the narrow kinds once in psql ({@code research.md} and {@code reviews/plan-review.md} there).
 	 */
 	public boolean searchesByWordFirst() {
 		return searchPattern() != null && quote == null && target == null && publishedFrom == null

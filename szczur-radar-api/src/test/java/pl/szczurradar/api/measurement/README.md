@@ -328,7 +328,11 @@ planner went back to every post's text; and an `EXISTS … OFFSET 0` barrier, lo
 subquery's cost by every row of `post_targets`, crosses `jit_above_cost` and compiles for 90–160 ms. That compilation is
 why the API's connections run with `jit=off` (`application.properties`): it put `na` with the kind alone over the gate.
 Its price, accepted by the owner on 2026-12-16: the generic plan of "Lista, rzadki `target` i tydzień dat" rose from
-about 49 to about 82 ms, still near the other `target` routes. A search of many frequent words (ten frequent Polish words
+about 49 to about 82 ms, still near the other `target` routes (`jit=off` is the only change that touches that route;
+the cause was not checked with `EXPLAIN`). The rule has a price too: it does not know how wide the kind or the direction
+is, so a narrow one alone with a frequent word pays for every post with the word — `nie` with the kind `unknown` went
+from 50 to about 399 ms in psql (`reviews/plan-review.md` of the change). No route of the probe measures a narrow kind or
+the direction alone; `nie` with `company`, in the gate, costs about the same, because the cost follows the word. A search of many frequent words (ten frequent Polish words
 with the kind: about 820 ms in psql; without a target condition about 790 ms) stays over the gate and is no route of the
 probe, whose ten words are English (11 % of the posts): #219. When a change of the corpus or the data makes one of these
 routes red, measure the shapes with `EXPLAIN` on the probe's database before changing the rule.

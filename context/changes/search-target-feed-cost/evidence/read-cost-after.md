@@ -114,6 +114,8 @@ Czas sondy: dane 99 s, pomiar 191 s.
 
 Gorsza mediana obu planów, w ms. „Przed”: `read-cost-before.md` (commit `a9ff68e5`, `SEARCH_TARGET_FEED`, JIT włączony). „Po”: ten raport (E, G, `jit=off`) i drugi bieg `read-cost-after-run2.md`.
 
+Drugie biegi powstały, bo kryterium 2.5 przy przekroczeniu rozstrzyga drugim biegiem: najpierw powtórzono „po”, a potem „przed” (`read-cost-before-run2.md`, już po obu biegach „po”). W drugim biegu „przed” trasa #217 miała 601,3 ms zamiast 408,9 ms, więc baza tej trasy ma duży rozrzut; tabela podaje niższą wartość.
+
 | Trasa | Przed | Po | Po, bieg 2 |
 | --- | ---: | ---: | ---: |
 | `market` i rzadkie `q` | 98,3 | 88,4 | 84,1 |
@@ -139,6 +141,8 @@ Każda trasa w bramce ma ≤ 450 ms w obu biegach, więc sonda z `-Dcost.thresho
 | po, bieg 1 | `jit=off` | 81,0 |
 | po, bieg 2 | `jit=off` | 82,2 |
 
-Wzrost wynosi ok. +65 % i +32 ms w obu biegach, a jedyną zmianą dotyczącą tej trasy jest `jit=off`. Wartość nadal jest daleko od progu (450 ms) i bliska sąsiednim trasom z `target` w planie ogólnym (82–95 ms). Przekracza jednak kryterium planu: wzrost o ponad 25 % i 25 ms naraz. Przyczyny w planie (`EXPLAIN`) nie sprawdzono. Pozostałe trasy bez wyszukiwania z warunkiem celu nie przekraczają tego kryterium w żadnym biegu.
+Wzrost wynosi ok. +65 % i +32 ms w obu biegach, a jedyną zmianą dotyczącą tej trasy jest `jit=off`. Wartość nadal jest daleko od progu (450 ms) i bliska sąsiednim trasom z `target` w planie ogólnym (82–95 ms). Przekracza jednak kryterium planu: wzrost o ponad 25 % i 25 ms naraz. Że przyczyną jest `jit=off`, to wniosek z porównania biegów; planu (`EXPLAIN`) nie sprawdzono. Pozostałe trasy bez wyszukiwania z warunkiem celu nie przekraczają tego kryterium w żadnym biegu.
 
-**Decyzja właściciela (2026-12-16):** `jit=off` zostaje na wszystkich połączeniach API. Wzrost tej trasy do ok. 82 ms jest przyjęty: trasa zostaje daleko od progu 450 ms i na poziomie sąsiednich tras z `target`, a wyszukiwania z warunkiem celu spadły mniej więcej o połowę. Kryterium 2.5 jest spełnione z tym odstępstwem.
+**Koszt reguły wyboru.** Reguła nie wie, jak szeroki jest podany rodzaj albo kierunek, więc sam wąski warunek z częstym słowem płaci za każdy post ze słowem: `nie` z rodzajem `unknown` zwalnia z 50 do ok. 399 ms (psql, `reviews/plan-review.md`), w progu. Sonda nie ma trasy z wąskim rodzajem ani z samym kierunkiem; `nie` z `company` (393,7 ms, w bramce) kosztuje prawie tyle samo. Dziesięć częstych polskich słów z `company` zwalnia z 789,7 do 818,7 ms i zostaje ponad progiem (#219).
+
+**Decyzja właściciela (2026-12-16):** `jit=off` zostaje na wszystkich połączeniach API. Wzrost tej trasy do ok. 82 ms jest przyjęty: trasa zostaje daleko od progu 450 ms i na poziomie sąsiednich tras z `target`, a 7 z 11 wyszukiwań z warunkiem celu spadło mniej więcej o połowę lub więcej (pozostałe cztery o 3–27 %). Kryterium 2.5 jest spełnione z tym odstępstwem.
