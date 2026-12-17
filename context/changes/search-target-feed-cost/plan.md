@@ -328,4 +328,4 @@ Bez migracji i zmiennych środowiskowych. Wycofanie to revert commita.
 
 #### Manual
 
-- [ ] 3.5 Właściciel akceptuje tabelę „przed / po” i przejście na cztery teksty przed merge'em
+- [x] 3.5 Właściciel akceptuje tabelę „przed / po” i przejście na cztery teksty przed merge'em
