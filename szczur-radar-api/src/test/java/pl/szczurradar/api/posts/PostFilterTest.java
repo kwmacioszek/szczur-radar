@@ -130,6 +130,42 @@ class PostFilterTest {
 		assertThat(new PostFilter(null, null, null, null, null, null, null).searchPattern()).isNull();
 	}
 
+	/**
+	 * A search with a target condition starts from the word only with an index word and one wide condition, the kind
+	 * alone or the direction alone: both of them, a quote, a key or either bound narrow the targets, and without an
+	 * index word there is nothing for the index to find.
+	 */
+	@Test
+	void aSearchStartsFromTheWordOnlyWithAnIndexWordAndTheKindOrTheDirectionAlone() {
+		assertThat(new PostFilter(null, TargetKind.COMPANY, null, null, null, "zabka", null).searchesByWordFirst())
+			.isTrue();
+		assertThat(new PostFilter(null, null, Direction.BULLISH, null, null, "zabka", null).searchesByWordFirst())
+			.isTrue();
+		assertThat(new PostFilter(null, null, Direction.BULLISH, null, null, "ai zabka", null).searchesByWordFirst())
+			.isTrue();
+		for (PostFilter fromTheTargets : new PostFilter[] {
+				new PostFilter(null, TargetKind.COMPANY, Direction.BULLISH, null, null, "zabka", null),
+				new PostFilter("xtb", TargetKind.COMPANY, null, null, null, "zabka", null),
+				new PostFilter("xtb", null, null, null, null, "zabka", null),
+				new PostFilter(null, TargetKind.COMPANY, null, null, null, "zabka", "orlen"),
+				new PostFilter(null, null, null, null, null, "zabka", "orlen"),
+				new PostFilter(null, TargetKind.COMPANY, null, AT, null, "zabka", null),
+				new PostFilter(null, null, Direction.BULLISH, null, AT, "zabka", null),
+				new PostFilter(null, TargetKind.COMPANY, null, null, null, "ai", null),
+				new PostFilter(null, null, Direction.BULLISH, null, null, "s&p ai", null) }) {
+			assertThat(fromTheTargets.hasTargetCondition()).as("%s", fromTheTargets).isTrue();
+			assertThat(fromTheTargets.searchesByWordFirst()).as("%s", fromTheTargets).isFalse();
+		}
+		// Without a target condition, or without a search: no search with a target condition at all.
+		assertThat(search("zabka").searchesByWordFirst()).isFalse();
+		assertThat(new PostFilter(null, null, null, AT, AT.plusSeconds(1), "zabka", null).searchesByWordFirst())
+			.isFalse();
+		assertThat(new PostFilter(null, TargetKind.COMPANY, null, null, null, null, null).searchesByWordFirst())
+			.isFalse();
+		assertThat(new PostFilter(null, null, Direction.BULLISH, null, null, " ", null).searchesByWordFirst())
+			.isFalse();
+	}
+
 	@Test
 	void theQuotePatternContainsTheQuoteWithTheWildcardsAndTheEscapeEscaped() {
 		assertThat(quote("xtb").quotePattern()).isEqualTo("%xtb%");

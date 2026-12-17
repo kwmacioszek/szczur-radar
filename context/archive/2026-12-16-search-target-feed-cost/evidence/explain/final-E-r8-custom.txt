@@ -1,0 +1,49 @@
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=693805.17..693805.30 rows=50 width=40) (actual time=930.635..930.639 rows=50.00 loops=1)
+   Sort Key: matching_1.published_at DESC, matching_1.id DESC
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=345014 read=26677
+   CTE matching
+     ->  Nested Loop  (cost=8796.67..688863.71 rows=80173 width=25) (actual time=145.874..926.243 rows=7124.00 loops=1)
+           Buffers: shared hit=345014 read=26677
+           ->  HashAggregate  (cost=8796.24..9597.97 rows=80173 width=24) (actual time=145.846..175.245 rows=86778.00 loops=1)
+                 Group Key: t.post_id, t.published_at
+                 Batches: 1  Memory Usage: 5657kB
+                 Buffers: shared read=4236
+                 ->  Seq Scan on post_targets t  (cost=0.00..8007.79 rows=157691 width=24) (actual time=99.491..119.880 rows=158344.00 loops=1)
+                       Filter: (kind = 'company'::text)
+                       Rows Removed by Filter: 143399
+                       Buffers: shared read=4236
+           ->  Index Scan using posts_pkey on posts p  (cost=0.43..8.45 rows=1 width=4) (actual time=0.008..0.008 rows=0.08 loops=86778)
+                 Index Cond: (id = t.post_id)
+                 Filter: (strpos(search_text, (InitPlan 1).col1) > 0)
+                 Rows Removed by Filter: 1
+                 Index Searches: 86778
+                 Buffers: shared hit=345014 read=22441
+                 InitPlan 1
+                   ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=1)
+   ->  Nested Loop Left Join  (cost=4939.41..4940.05 rows=50 width=40) (actual time=930.618..930.628 rows=50.00 loops=1)
+         Buffers: shared hit=345014 read=26677
+         ->  Aggregate  (cost=2004.33..2004.34 rows=1 width=16) (actual time=929.309..929.310 rows=1.00 loops=1)
+               Buffers: shared hit=345014 read=26677
+               ->  CTE Scan on matching  (cost=0.00..1603.46 rows=80173 width=1) (actual time=145.876..928.616 rows=7124.00 loops=1)
+                     Storage: Memory  Maximum Storage: 454kB
+                     Buffers: shared hit=345014 read=26677
+         ->  Limit  (cost=2935.09..2935.21 rows=50 width=24) (actual time=1.294..1.299 rows=50.00 loops=1)
+               ->  Sort  (cost=2935.09..3035.30 rows=40086 width=24) (actual time=1.294..1.295 rows=50.00 loops=1)
+                     Sort Key: matching_1.published_at DESC, matching_1.id DESC
+                     Sort Method: top-N heapsort  Memory: 30kB
+                     ->  CTE Scan on matching matching_1  (cost=0.00..1603.46 rows=40086 width=24) (actual time=0.004..0.652 rows=7124.00 loops=1)
+                           Filter: investment
+                           Storage: Memory  Maximum Storage: 454kB
+ Planning:
+   Buffers: shared read=1
+ Planning Time: 0.240 ms
+ JIT:
+   Functions: 29
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 0.603 ms (Deform 0.286 ms), Inlining 7.498 ms, Optimization 53.020 ms, Emission 38.957 ms, Total 100.079 ms
+ Execution Time: 931.348 ms
+(45 rows)
+

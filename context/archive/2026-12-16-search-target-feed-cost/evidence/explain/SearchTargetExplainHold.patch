@@ -1,0 +1,94 @@
+--- szczur-radar-api/src/test/java/pl/szczurradar/api/measurement/ReadCostProbe.java
++++ context/changes/search-target-feed-cost/evidence/explain/SearchTargetExplainHold.java.txt
+@@ -161,7 +161,7 @@
+  * </ul>
+  */
+ @Tag("measurement")
+-class ReadCostProbe {
++class SearchTargetExplainHold {
+ 
+ 	/** The zone of the feed's days and the catalogue's periods. */
+ 	private static final ZoneId ZONE = PipelineRunService.ZONE;
+@@ -396,10 +396,23 @@
+ 				Stats stats = stats(custom, generator.rareName());
+ 				int changed = prepareState(custom);
+ 				header(report, custom, postgres, generator, shape, stats, facts, changed);
+-				for (Route route : routes) {
+-					measured.add(measure(route, connections));
++				Path scratch = Path.of(System.getProperty("hold.dir"));
++				Files.writeString(scratch.resolve("header.md"), report.toString(), StandardCharsets.UTF_8);
++				StringBuilder script = new StringBuilder();
++				int n = 0;
++				for (Map.Entry<String, PostFilter> e : explained(generator.rareName(), generator.frequentName()).entrySet()) {
++					n++;
++					script.append("-- r").append(n).append(": ").append(e.getKey()).append('\n');
++					script.append(prepared("r" + n, e.getValue())).append('\n');
+ 				}
+-				table(report, measured, threshold);
++				Files.writeString(scratch.resolve("routes.sql"), script.toString(), StandardCharsets.UTF_8);
++				Files.writeString(scratch.resolve("container.txt"), postgres.getContainerId() + "\n" + postgres.getUsername()
++						+ "\n" + postgres.getDatabaseName() + "\nrare=" + generator.rareName() + "\nfrequent="
++						+ generator.frequentName() + "\n", StandardCharsets.UTF_8);
++				Path release = scratch.resolve("release");
++				while (!Files.exists(release)) {
++					Thread.sleep(2000);
++				}
+ 				report.append("Czas sondy: dane ").append(seconds(generated - started)).append(", pomiar ")
+ 					.append(seconds(System.nanoTime() - generated)).append(".\n");
+ 			}
+@@ -1953,4 +1966,55 @@
+ 		}
+ 	}
+ 
++
++	// Hold: the statements of the routes of #217 as psql PREPARE / EXECUTE, typed as pgjdbc binds them.
++	private static Map<String, PostFilter> explained(String rare, String frequent) {
++		Map<String, PostFilter> m = new LinkedHashMap<>();
++		m.put("jest + company/bullish", new PostFilter(null, FILTER_KIND, FILTER_DIRECTION, null, null, FREQUENT_SEARCH, null));
++		m.put("jest + frequent target", new PostFilter(null, null, null, null, null, FREQUENT_SEARCH, AnchorText.normalize(frequent)));
++		m.put("zabka + company/bullish", new PostFilter(null, FILTER_KIND, FILTER_DIRECTION, null, null, RARE_SEARCH, null));
++		m.put("market + rare q", new PostFilter(rare, null, null, null, null, MEDIUM_SEARCH, null));
++		m.put("na + company/bullish", new PostFilter(null, FILTER_KIND, FILTER_DIRECTION, null, null, TWO_LETTERS_POLISH, null));
++		m.put("ten words + company/bullish", new PostFilter(null, FILTER_KIND, FILTER_DIRECTION, null, null, TEN_WORDS, null));
++		m.put("jest + rare target", new PostFilter(null, null, null, null, null, FREQUENT_SEARCH, AnchorText.normalize(rare)));
++		return m;
++	}
++
++	private static String prepared(String name, PostFilter filter) {
++		List<String> words = filter.searchWords();
++		Map<String, Object> values = new LinkedHashMap<>();
++		for (int slot = 0; slot < PostFilter.MAX_SEARCH_WORDS; slot++) {
++			values.put("w" + (slot + 1), slot < words.size() ? words.get(slot) : "");
++		}
++		values.put("publishedFrom", instant(filter.publishedFrom()));
++		values.put("publishedBefore", instant(filter.publishedBefore()));
++		values.put("investmentOnly", true);
++		values.put("size", PAGE_SIZE);
++		values.put("offset", 0);
++		values.put("pattern", text(filter.quotePattern()));
++		values.put("kind", text(filter.kind() == null ? null : filter.kind().value()));
++		values.put("direction", text(filter.direction() == null ? null : filter.direction().value()));
++		values.put("target", text(filter.target()));
++		values.put("searchPattern", text(filter.searchPattern()));
++		Bound b = Bound.of(PostRepository.SEARCH_TARGET_FEED, values);
++		StringBuilder sql = new StringBuilder();
++		int i = 0;
++		for (char c : b.sql().toCharArray()) {
++			if (c == '?') { sql.append('$').append(++i); } else { sql.append(c); }
++		}
++		List<String> types = new ArrayList<>();
++		List<String> args = new ArrayList<>();
++		for (Object v : b.values()) {
++			switch (v) {
++				case Null nul -> { types.add(nul.sqlType() == Types.VARCHAR ? "varchar" : "timestamptz"); args.add("NULL"); }
++				case String s -> { types.add("varchar"); args.add("'" + s.replace("'", "''") + "'"); }
++				case Boolean f -> { types.add("bool"); args.add(f.toString()); }
++				case Integer k -> { types.add("int4"); args.add(k.toString()); }
++				case Instant t -> { types.add("timestamptz"); args.add("'" + t + "'"); }
++				default -> throw new IllegalArgumentException(v.toString());
++			}
++		}
++		return "PREPARE " + name + " (" + String.join(", ", types) + ") AS " + sql + ";\n-- EXECUTE " + name + " ("
++				+ String.join(", ", args) + ");\n-- values: searchPattern=" + filter.searchPattern() + "\n";
++	}
+ }

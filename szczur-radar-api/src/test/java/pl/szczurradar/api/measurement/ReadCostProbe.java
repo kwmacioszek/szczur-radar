@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -117,8 +118,8 @@ import pl.szczurradar.api.user.SystemAccount;
  * oldest first ({@link PostOrder#OLDEST}, the texts {@code _OLDEST}) are measured too. Since S-56 (post-content-search,
  * plan phase 2) the
  * texts of the posts are real ones and the feed's search routes are measured too; the routes of a search that has no
- * word the trigram index can find ({@code ai}, {@code na}, {@code s&p}) are reported but outside the gate (the
- * owner's decision of 2026-12-10).
+ * word the trigram index can find ({@code ai}, {@code na}, {@code s&p}) and no target condition are reported but
+ * outside the gate (the owner's decision of 2026-12-10); with a target condition such a search is in the gate.
  *
  * <pre>
  * ./mvnw -Pmeasurement test -Dtest=ReadCostProbe [-Dcost.out=&lt;path&gt;] [-Dcost.threshold=&lt;ms&gt;]
@@ -238,6 +239,9 @@ class ReadCostProbe {
 
 	/** A word in most posts of Wykop. */
 	private static final String FREQUENT_SEARCH = "jest";
+
+	/** A word with a run for the index in about 74 000 of the probe's posts, many more than {@link #FREQUENT_SEARCH}. */
+	private static final String WIDE_SEARCH = "nie";
 
 	/** A word in about half of Reddit's posts. */
 	private static final String MEDIUM_SEARCH = "market";
@@ -502,6 +506,24 @@ class ReadCostProbe {
 				targeted(frequentKey, null, null), PostScope.INVESTMENT, FAR_FILTERED_PAGE));
 		routes.add(feed("Lista od najstarszych, częsty `target`", targeted(frequentKey, null, null),
 				PostScope.INVESTMENT, PostOrder.OLDEST, 0));
+		// A search with a wide target condition (search-target-feed-cost): the kind alone, or the kind and direction,
+		// with words of every reach — also without a word for the index, which with a target condition is gated.
+		routes.add(search("dziesięć słów (" + quoted(TEN_WORDS) + "), rodzaj i kierunek",
+				searchingKind(TEN_WORDS, FILTER_DIRECTION), PostScope.INVESTMENT, 0));
+		routes.add(search("dziesięć słów (" + quoted(TEN_WORDS) + "), sam rodzaj", searchingKind(TEN_WORDS, null),
+				PostScope.INVESTMENT, 0));
+		routes.add(search(quoted(FREQUENT_SEARCH) + ", sam rodzaj", searchingKind(FREQUENT_SEARCH, null),
+				PostScope.INVESTMENT, 0));
+		routes.add(search(quoted(RARE_SEARCH) + ", rodzaj i kierunek", searchingKind(RARE_SEARCH, FILTER_DIRECTION),
+				PostScope.INVESTMENT, 0));
+		routes.add(search(quoted(TWO_LETTERS_POLISH) + ", rodzaj i kierunek",
+				searchingKind(TWO_LETTERS_POLISH, FILTER_DIRECTION), PostScope.INVESTMENT, 0));
+		routes.add(search(quoted(TWO_LETTERS_POLISH) + ", sam rodzaj", searchingKind(TWO_LETTERS_POLISH, null),
+				PostScope.INVESTMENT, 0));
+		routes.add(search(quoted(WIDE_SEARCH) + ", rodzaj i kierunek", searchingKind(WIDE_SEARCH, FILTER_DIRECTION),
+				PostScope.INVESTMENT, 0));
+		routes.add(search(quoted(WIDE_SEARCH) + ", sam rodzaj", searchingKind(WIDE_SEARCH, null), PostScope.INVESTMENT,
+				0));
 		return routes;
 	}
 
@@ -524,6 +546,11 @@ class ReadCostProbe {
 	/** The feed's filter of the words {@code search} alone. */
 	private static PostFilter searching(String search) {
 		return new PostFilter(null, null, null, null, null, search, null);
+	}
+
+	/** The feed's filter of the words {@code search} with the kind {@link #FILTER_KIND} and {@code direction}. */
+	private static PostFilter searchingKind(String search, Direction direction) {
+		return new PostFilter(null, FILTER_KIND, direction, null, null, search, null);
 	}
 
 	private static String quoted(String words) {
@@ -566,7 +593,17 @@ class ReadCostProbe {
 		values.put("offset", page * PAGE_SIZE);
 		String sql;
 		boolean unindexed = false;
-		if (filter.hasTargetCondition()) {
+		if (filter.searchesByWordFirst()) {
+			sql = switch (order) {
+				case NEWEST -> PostRepository.SEARCH_TARGET_FEED_INDEXED;
+				case OLDEST -> PostRepository.SEARCH_TARGET_FEED_INDEXED_OLDEST;
+			};
+			values.put("stage", PostStage.ASSESSED.value());
+			values.put("pattern", filter.searchPattern());
+			values.put("kind", text(filter.kind() == null ? null : filter.kind().value()));
+			values.put("direction", text(filter.direction() == null ? null : filter.direction().value()));
+		}
+		else if (filter.hasTargetCondition()) {
 			sql = switch (order) {
 				case NEWEST -> PostRepository.SEARCH_TARGET_FEED;
 				case OLDEST -> PostRepository.SEARCH_TARGET_FEED_OLDEST;
@@ -1058,17 +1095,42 @@ class ReadCostProbe {
 
 	}
 
-	/** A connection whose statements are prepared on the server from their first run, with {@code mode}'s plans. */
+	/**
+	 * The application's setting of the driver's {@code options} (the session's settings: {@code jit} off), read from
+	 * {@code application.properties} on the class path, so the probe's sessions are the application's.
+	 */
+	private static final String DRIVER_OPTIONS = "spring.datasource.hikari.data-source-properties.options";
+
+	/**
+	 * A connection whose statements are prepared on the server from their first run, with {@code mode}'s plans and the
+	 * application's session options ({@link #DRIVER_OPTIONS}).
+	 */
 	private static Connection connect(PostgreSQLContainer postgres, PlanMode mode) throws SQLException {
 		Properties properties = new Properties();
 		properties.setProperty("user", postgres.getUsername());
 		properties.setProperty("password", postgres.getPassword());
 		properties.setProperty("prepareThreshold", "1");
+		properties.setProperty("options", applicationSetting(DRIVER_OPTIONS));
 		Connection db = DriverManager.getConnection(postgres.getJdbcUrl(), properties);
 		try (Statement statement = db.createStatement()) {
 			statement.execute("SET plan_cache_mode = " + mode.setting);
 		}
 		return db;
+	}
+
+	/** The value of {@code key} in the application's {@code application.properties} on the class path; it must be set. */
+	private static String applicationSetting(String key) {
+		Properties application = new Properties();
+		try (InputStream in = ReadCostProbe.class.getResourceAsStream("/application.properties")) {
+			assertThat(in).as("application.properties on the class path").isNotNull();
+			application.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+		String value = application.getProperty(key);
+		assertThat(value).as(key + " in application.properties").isNotBlank();
+		return value;
 	}
 
 	/** One request: what it found, in words. */
@@ -1785,9 +1847,11 @@ class ReadCostProbe {
 		report.append("- tydzień dat: ").append(YESTERDAY.minusDays(6)).append("…").append(YESTERDAY).append(";\n");
 		report.append("- wyszukiwania (`search`): słowa `").append(RARE_SEARCH).append("` (rzadkie), `")
 			.append(NO_HIT_SEARCH).append("` (bez trafień), `").append(FREQUENT_SEARCH).append("` (częste), `")
-			.append(MEDIUM_SEARCH).append("` (średnie), `").append(SHORT_SEARCH).append("`, dwa, pięć i dziesięć słów, `")
+			.append(MEDIUM_SEARCH).append("` (średnie), `").append(WIDE_SEARCH).append("` (szerokie), `")
+			.append(SHORT_SEARCH).append("`, dwa, pięć i dziesięć słów, `")
 			.append(SYMBOL_SEARCH).append("`, `").append(TWO_LETTERS_ENGLISH).append("` i `")
-			.append(TWO_LETTERS_POLISH).append("` (bez słowa, które znajdzie indeks: ścieżka bez indeksu, bez bramki).\n\n");
+			.append(TWO_LETTERS_POLISH).append("` (bez słowa, które znajdzie indeks: bez warunku celu ścieżka bez")
+			.append(" indeksu, bez bramki; z warunkiem celu w bramce).\n\n");
 		report.append("Kształt okna katalogu (zakres „Inwestycyjne”, do ").append(YESTERDAY).append("):\n\n");
 		report.append("| Okno | Posty (inwest. / wszystkie) | Wiersze celów | Cele (klucze) |\n")
 			.append("| --- | ---: | ---: | ---: |\n");
@@ -1807,8 +1871,13 @@ class ReadCostProbe {
 			.append(" (pgjdbc `prepareThreshold=1`; każde wystąpienie parametru nazwanego osobno, jak wysyła")
 			.append(" Hibernate).\n");
 		report.append("- Trasa wyszukiwania: jedno polecenie (`SEARCH_FEED_INDEXED`, `SEARCH_FEED_SCANNED` albo z warunkiem")
-			.append(" celu `SEARCH_TARGET_FEED`, jak wybiera `findSearchedPage`) daje identyfikatory strony i liczniki obu")
-			.append(" zakresów z jednego przejścia, potem posty strony czytane po kluczu.\n");
+			.append(" celu `SEARCH_TARGET_FEED_INDEXED`, od słowa, gdy warunek celu to sam rodzaj albo sam kierunek i jest")
+			.append(" słowo dla indeksu (`PostFilter.searchesByWordFirst`), a inaczej `SEARCH_TARGET_FEED`, od celów; jak")
+			.append(" wybiera `findSearchedPage`) daje identyfikatory strony i liczniki obu zakresów z jednego przejścia,")
+			.append(" potem posty strony czytane po kluczu.\n");
+		report.append("- Sesje sondy mają ustawienia sesji aplikacji: `options` = `")
+			.append(applicationSetting(DRIVER_OPTIONS)).append("` z `application.properties` (stąd `jit` = ")
+			.append(single(db, "SHOW jit")).append(" w opisie środowiska).\n");
 		report.append("- Trasy „od najstarszych” (S-54): ten sam wybór z tekstami `_OLDEST` (`FEED_PAGE_OLDEST`,")
 			.append(" `TARGET_FEED_PAGE_OLDEST`, `SEARCH_FEED_INDEXED_OLDEST` i inne: oba `ORDER BY` rosnąco w obu")
 			.append(" kolumnach), jak wybiera repozytorium według `PostOrder`; liczniki te same co „od najnowszych”.\n");

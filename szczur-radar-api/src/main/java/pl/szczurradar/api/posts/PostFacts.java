@@ -33,7 +33,8 @@ import pl.szczurradar.api.agents.assessor.contract.Relevance;
  * <p>The reads of {@code post_targets} (the list with a target condition, the catalogue) ask neither the post's
  * stage nor its flag: they rely on targets existing only for an {@code assessed} investment post, which the
  * database binds only half ({@code ck_posts_investment_stage} ties the flag to the stage, nothing ties the targets
- * to the flag). Code that changes the flag or moves a post out of {@code assessed} deletes its {@code post_targets}
+ * to the flag). The one exception is {@link PostRepository#SEARCH_TARGET_FEED_INDEXED}, which starts from
+ * {@code posts} and so asks for both; its result is the same as long as that holds. Code that changes the flag or moves a post out of {@code assessed} deletes its {@code post_targets}
  * rows in the same statement, as {@code PostSeeds.unassess} does in the tests.
  */
 @Component

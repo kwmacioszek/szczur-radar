@@ -1,0 +1,72 @@
+                                                                                                                                                                                                                                                                  QUERY PLAN                                                                                                                                                                                                                                                                  
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=12763.45..12763.45 rows=1 width=40) (actual time=428.732..428.741 rows=50.00 loops=1)
+   Sort Key: matching_1.published_at DESC, matching_1.id DESC
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=201652 read=13047
+   CTE matching
+     ->  Group  (cost=12763.35..12763.36 rows=1 width=25) (actual time=428.223..428.368 rows=881.00 loops=1)
+           Group Key: t.post_id, t.published_at
+           Buffers: shared hit=201652 read=13047
+           InitPlan 1
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=1)
+           InitPlan 2
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 3
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.001 rows=1.00 loops=1)
+           InitPlan 4
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 5
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 6
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 7
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 8
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 9
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           InitPlan 10
+             ->  Result  (cost=0.00..0.01 rows=1 width=32) (actual time=0.000..0.000 rows=1.00 loops=1)
+           ->  Sort  (cost=12763.25..12763.25 rows=1 width=24) (actual time=428.221..428.258 rows=1121.00 loops=1)
+                 Sort Key: t.post_id, t.published_at
+                 Sort Method: quicksort  Memory: 92kB
+                 Buffers: shared hit=201652 read=13047
+                 ->  Nested Loop  (cost=2186.30..12763.24 rows=1 width=24) (actual time=7.224..427.746 rows=1121.00 loops=1)
+                       Buffers: shared hit=201652 read=13047
+                       ->  Bitmap Heap Scan on posts p  (cost=2185.88..12751.22 rows=1 width=16) (actual time=6.432..405.786 rows=3591.00 loops=1)
+                             Recheck Cond: (search_text ~~ '%market%'::text)
+                             Filter: ((strpos(search_text, (InitPlan 1).col1) > 0) AND (strpos(search_text, (InitPlan 2).col1) > 0) AND (strpos(search_text, (InitPlan 3).col1) > 0) AND (strpos(search_text, (InitPlan 4).col1) > 0) AND (strpos(search_text, (InitPlan 5).col1) > 0) AND (strpos(search_text, (InitPlan 6).col1) > 0) AND (strpos(search_text, (InitPlan 7).col1) > 0) AND (strpos(search_text, (InitPlan 8).col1) > 0) AND (strpos(search_text, (InitPlan 9).col1) > 0) AND (strpos(search_text, (InitPlan 10).col1) > 0))
+                             Rows Removed by Filter: 8249
+                             Heap Blocks: exact=9983
+                             Buffers: shared hit=191224 read=10511
+                             ->  Bitmap Index Scan on ix_posts_search_trgm  (cost=0.00..2185.88 rows=3822 width=0) (actual time=5.267..5.267 rows=14185.00 loops=1)
+                                   Index Cond: (search_text ~~ '%market%'::text)
+                                   Index Searches: 1
+                                   Buffers: shared hit=36 read=529
+                       ->  Index Scan using post_targets_pkey on post_targets t  (cost=0.42..12.01 rows=1 width=24) (actual time=0.006..0.006 rows=0.31 loops=3591)
+                             Index Cond: (post_id = p.id)
+                             Filter: ((kind = 'company'::text) AND (direction = 'bullish'::text))
+                             Rows Removed by Filter: 1
+                             Index Searches: 3591
+                             Buffers: shared hit=10428 read=2536
+   ->  Nested Loop Left Join  (cost=0.06..0.08 rows=1 width=40) (actual time=428.718..428.727 rows=50.00 loops=1)
+         Buffers: shared hit=201652 read=13047
+         ->  Aggregate  (cost=0.03..0.04 rows=1 width=16) (actual time=428.542..428.542 rows=1.00 loops=1)
+               Buffers: shared hit=201652 read=13047
+               ->  CTE Scan on matching  (cost=0.00..0.02 rows=1 width=1) (actual time=428.227..428.494 rows=881.00 loops=1)
+                     Storage: Memory  Maximum Storage: 65kB
+                     Buffers: shared hit=201652 read=13047
+         ->  Limit  (cost=0.03..0.04 rows=1 width=24) (actual time=0.170..0.175 rows=50.00 loops=1)
+               ->  Sort  (cost=0.03..0.04 rows=1 width=24) (actual time=0.170..0.172 rows=50.00 loops=1)
+                     Sort Key: matching_1.published_at DESC, matching_1.id DESC
+                     Sort Method: top-N heapsort  Memory: 30kB
+                     ->  CTE Scan on matching matching_1  (cost=0.00..0.02 rows=1 width=24) (actual time=0.001..0.072 rows=881.00 loops=1)
+                           Filter: investment
+                           Storage: Memory  Maximum Storage: 65kB
+ Planning:
+   Buffers: shared hit=17 read=4
+ Planning Time: 0.473 ms
+ Execution Time: 428.785 ms
+(68 rows)
+

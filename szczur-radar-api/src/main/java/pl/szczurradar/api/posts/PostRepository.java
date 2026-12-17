@@ -146,7 +146,9 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	 * {@code posts} ({@link #FEED_PAGE}, {@link #FEED_COUNTS}), with one the table of targets alone
 	 * ({@link #TARGET_FEED_PAGE}, {@link #TARGET_FEED_COUNT}) —, never one text with a switch, whose generic plan would
 	 * probe the targets of every post. With a search, one query reads the texts once for the page's ids and both
-	 * counts ({@link #findSearchedPage}). Each page has a text of each order ({@link #FEED_PAGE} and
+	 * counts, from one of four texts chosen there ({@link #findSearchedPage}): without a target condition by the
+	 * trigram index or by every post of the filter, with one from the word or from the targets. Each page has a text of
+	 * each order ({@link #FEED_PAGE} and
 	 * {@link #FEED_PAGE_OLDEST}, and so on), chosen here too: an order in a switch ({@code CASE} in {@code ORDER BY})
 	 * would sort what the index gives in order.
 	 */
@@ -325,11 +327,16 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			@Nullable Instant publishedFrom, @Nullable Instant publishedBefore, @Nullable String target);
 
 	/**
-	 * A page of the feed with a search ({@link PostFilter#search()}) and the counts of both scopes, from one of three
+	 * A page of the feed with a search ({@link PostFilter#search()}) and the counts of both scopes, from one of four
 	 * texts chosen here, never one text with a switch:
 	 * <ul>
-	 * <li>with a target condition, {@link #SEARCH_TARGET_FEED}: the matching targets of posts whose text has every
-	 * word; both counts are the posts that match, as without a search;</li>
+	 * <li>with a target condition, the posts with a matching target whose text has every word; both counts are the
+	 * posts that match, as without a search. From the word, {@link #SEARCH_TARGET_FEED_INDEXED} — the trigram index
+	 * finds the posts with the word, then each is kept if it has a target of the kind or the direction —, when the
+	 * condition is one of those two alone and a word has a run of three letters or digits
+	 * ({@link PostFilter#searchesByWordFirst()}); otherwise from the targets, {@link #SEARCH_TARGET_FEED} — the posts
+	 * of the matching targets, then each one's text by its key. Each text has one way for the planner, so its custom
+	 * and its generic plan cost alike;</li>
 	 * <li>without one, if a word has a run of three letters or digits ({@link PostFilter#indexWord()}),
 	 * {@link #SEARCH_FEED_INDEXED}: the trigram index finds the posts with that word, then every word is checked;</li>
 	 * <li>otherwise {@link #SEARCH_FEED_SCANNED}: every word is checked on the posts of the filter.</li>
@@ -354,7 +361,20 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 		int offset = page * size;
 		String searchPattern = filter.searchPattern();
 		List<Object[]> rows;
-		if (filter.hasTargetCondition()) {
+		if (filter.searchesByWordFirst()) {
+			String stage = PostStage.ASSESSED.value();
+			String kind = filter.kind() == null ? null : filter.kind().value();
+			String direction = filter.direction() == null ? null : filter.direction().value();
+			rows = switch (order) {
+				case NEWEST -> findSearchTargetFeedIndexed(stage, searchPattern, filter.publishedFrom(),
+						filter.publishedBefore(), kind, direction, w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8],
+						w[9], investmentOnly, size, offset);
+				case OLDEST -> findSearchTargetFeedIndexedOldest(stage, searchPattern, filter.publishedFrom(),
+						filter.publishedBefore(), kind, direction, w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8],
+						w[9], investmentOnly, size, offset);
+			};
+		}
+		else if (filter.hasTargetCondition()) {
 			String kind = filter.kind() == null ? null : filter.kind().value();
 			String direction = filter.direction() == null ? null : filter.direction().value();
 			rows = switch (order) {
@@ -474,21 +494,52 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 	String SEARCH_FEED_SCANNED_OLDEST = SEARCH_PAGE_START + SEARCH_SCANNED_ROWS + SEARCH_PAGE_END_OLDEST;
 
 	/**
-	 * The rows of {@code matching} of a search with a target condition: the posts of {@link #MATCHING_TARGETS} whose
-	 * text has {@link #SEARCH_WORDS}, each once.
+	 * The rows of {@code matching} of a search with a target condition that starts from the targets: the posts of
+	 * {@link #MATCHING_TARGETS}, each once ({@code GROUP BY}, so each post's text is checked once however many of its
+	 * targets match), whose text has {@link #SEARCH_WORDS}, read by the post's key. The {@code OFFSET 0} of the lateral
+	 * subquery looks needless but is the shape: it keeps the planner from flattening the subquery, which leaves it one
+	 * way, the text of each such post by its key; without it the planner, which cannot tell how many posts the words
+	 * keep, may read the texts of every post instead, in the custom plan or the generic one
+	 * ({@code context/changes/search-target-feed-cost/research.md}).
 	 */
-	String SEARCH_TARGET_ROWS = "SELECT t.post_id AS id, t.published_at, true AS investment" + MATCHING_TARGETS
-			+ " AND t.post_id IN (SELECT p.id FROM posts p WHERE " + SEARCH_WORDS + ")"
-			+ " GROUP BY t.post_id, t.published_at";
+	String SEARCH_TARGET_ROWS = "SELECT t.post_id AS id, t.published_at, true AS investment"
+			+ " FROM (SELECT t.post_id, t.published_at" + MATCHING_TARGETS + " GROUP BY t.post_id, t.published_at) t"
+			+ " CROSS JOIN LATERAL (SELECT 1 FROM posts p WHERE p.id = t.post_id AND " + SEARCH_WORDS + " OFFSET 0) found";
 
 	/**
-	 * A search with a target condition: {@link #SEARCH_TARGET_ROWS}; only an investment post has targets, so both
-	 * counts are equal.
+	 * A search with a target condition that starts from the targets: {@link #SEARCH_TARGET_ROWS}; only an investment
+	 * post has targets, so both counts are equal. Its cost grows with the posts of the matching targets.
 	 */
 	String SEARCH_TARGET_FEED = SEARCH_PAGE_START + SEARCH_TARGET_ROWS + SEARCH_PAGE_END;
 
 	/** {@link #SEARCH_TARGET_FEED} oldest first. */
 	String SEARCH_TARGET_FEED_OLDEST = SEARCH_PAGE_START + SEARCH_TARGET_ROWS + SEARCH_PAGE_END_OLDEST;
+
+	/**
+	 * The start of a search with a target condition that starts from the word: the CTE {@code searched} of the rows of
+	 * {@link #SEARCH_INDEXED_ROWS} — the posts the trigram index finds by {@code :pattern}, the word's pattern, with
+	 * every word —, then {@code matching}: those of them with a target of {@code :kind} and {@code :direction}, each a
+	 * condition only when given ({@code null} is none). {@code AS MATERIALIZED} looks needless but is the shape: it
+	 * keeps the planner from merging the search into the targets' condition, which would give it the way through the
+	 * texts of every post again ({@code context/changes/search-target-feed-cost/research.md}). Its own conditions on
+	 * the targets, not {@link #MATCHING_TARGETS}, whose {@code :pattern} is the quote's: a filter with a quote never
+	 * takes this text ({@link PostFilter#searchesByWordFirst()}).
+	 */
+	String SEARCH_TARGET_INDEXED_START = "WITH searched AS MATERIALIZED (" + SEARCH_INDEXED_ROWS + "),"
+			+ " matching AS MATERIALIZED (SELECT s.id, s.published_at, s.investment FROM searched s"
+			+ " WHERE EXISTS (SELECT 1 FROM post_targets t WHERE t.post_id = s.id"
+			+ " AND (CAST(:kind AS text) IS NULL OR t.kind = CAST(:kind AS text))"
+			+ " AND (CAST(:direction AS text) IS NULL OR t.direction = CAST(:direction AS text)))";
+
+	/**
+	 * A search with a target condition that starts from the word: {@link #SEARCH_TARGET_INDEXED_START}; each post once,
+	 * however many of its targets match, and only an investment post has targets, so both counts are equal. Its cost
+	 * grows with the posts with the word.
+	 */
+	String SEARCH_TARGET_FEED_INDEXED = SEARCH_TARGET_INDEXED_START + SEARCH_PAGE_END;
+
+	/** {@link #SEARCH_TARGET_FEED_INDEXED} oldest first. */
+	String SEARCH_TARGET_FEED_INDEXED_OLDEST = SEARCH_TARGET_INDEXED_START + SEARCH_PAGE_END_OLDEST;
 
 	/** {@link #SEARCH_FEED_INDEXED}, with the values {@link #findSearchedPage} binds. */
 	@Query(value = SEARCH_FEED_INDEXED, nativeQuery = true)
@@ -527,6 +578,20 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
 			@Nullable String direction, @Nullable Instant publishedFrom, @Nullable Instant publishedBefore,
 			@Nullable String target, String w1, String w2, String w3, String w4, String w5, String w6, String w7,
 			String w8, String w9, String w10, boolean investmentOnly, int size, int offset);
+
+	/** {@link #SEARCH_TARGET_FEED_INDEXED}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_TARGET_FEED_INDEXED, nativeQuery = true)
+	List<Object[]> findSearchTargetFeedIndexed(String stage, String pattern, @Nullable Instant publishedFrom,
+			@Nullable Instant publishedBefore, @Nullable String kind, @Nullable String direction, String w1, String w2,
+			String w3, String w4, String w5, String w6, String w7, String w8, String w9, String w10,
+			boolean investmentOnly, int size, int offset);
+
+	/** {@link #SEARCH_TARGET_FEED_INDEXED_OLDEST}, with the values {@link #findSearchedPage} binds. */
+	@Query(value = SEARCH_TARGET_FEED_INDEXED_OLDEST, nativeQuery = true)
+	List<Object[]> findSearchTargetFeedIndexedOldest(String stage, String pattern, @Nullable Instant publishedFrom,
+			@Nullable Instant publishedBefore, @Nullable String kind, @Nullable String direction, String w1, String w2,
+			String w3, String w4, String w5, String w6, String w7, String w8, String w9, String w10,
+			boolean investmentOnly, int size, int offset);
 
 	/**
 	 * Every target of the posts published in {@code [from, until)}, one row each ({@link TargetStance}: the post, the
