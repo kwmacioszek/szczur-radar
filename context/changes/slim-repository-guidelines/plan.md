@@ -422,11 +422,11 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Automated
 
-- [x] 2.1 Każdy nowy plik w katalogu ma 120–250 słów
-- [x] 2.2 Słowo kluczowe każdego wiersza local i enforced jest w jego pliku docelowym
-- [x] 2.3 Słowo kluczowe każdego wiersza fact jest w jego miejscu docelowym
-- [x] 2.4 REPOSITORY_GUIDELINES.md bez zmian względem af970483
-- [x] 2.5 npm test i ContractVariantsTest zielone
+- [x] 2.1 Każdy nowy plik w katalogu ma 120–250 słów — 75f27d72
+- [x] 2.2 Słowo kluczowe każdego wiersza local i enforced jest w jego pliku docelowym — 75f27d72
+- [x] 2.3 Słowo kluczowe każdego wiersza fact jest w jego miejscu docelowym — 75f27d72
+- [x] 2.4 REPOSITORY_GUIDELINES.md bez zmian względem af970483 — 75f27d72
+- [x] 2.5 npm test i ContractVariantsTest zielone — 75f27d72
 
 #### Manual
 
@@ -436,13 +436,13 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Automated
 
-- [ ] 3.1 REPOSITORY_GUIDELINES.md ma 200–400 słów
-- [ ] 3.2 Słowo kluczowe każdego wiersza hard jest w REPOSITORY_GUIDELINES.md
-- [ ] 3.3 Każdy plik z mapy katalogów istnieje
-- [ ] 3.4 Brak bloków kodu i historii etapów w pliku głównym
-- [ ] 3.5 CLAUDE.md i AGENTS.md mają tylko @REPOSITORY_GUIDELINES.md
-- [ ] 3.6 Odwołania do REPOSITORY_GUIDELINES.md wskazują istniejące miejsca
-- [ ] 3.7 Backend się kompiluje (test-compile)
+- [x] 3.1 REPOSITORY_GUIDELINES.md ma 200–400 słów
+- [x] 3.2 Słowo kluczowe każdego wiersza hard jest w REPOSITORY_GUIDELINES.md
+- [x] 3.3 Każdy plik z mapy katalogów istnieje
+- [x] 3.4 Brak bloków kodu i historii etapów w pliku głównym
+- [x] 3.5 CLAUDE.md i AGENTS.md mają tylko @REPOSITORY_GUIDELINES.md
+- [x] 3.6 Odwołania do REPOSITORY_GUIDELINES.md wskazują istniejące miejsca
+- [x] 3.7 Backend się kompiluje (test-compile)
 
 #### Manual
 
