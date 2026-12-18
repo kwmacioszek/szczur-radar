@@ -408,11 +408,11 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Automated
 
-- [ ] 1.1 Gałąź od aktualnego origin/main, PR szkicowy z Refs #<issue>
-- [x] 1.2 evidence/rule-review-before.md z 5 werdyktami i wc -w = 15 444
-- [x] 1.3 evidence/representative-task.md z promptem, listą kontrolną i wynikiem „przed” z hashem af970483
-- [x] 1.4 Każde zdanie starego pliku ma wiersz w mapping.md z klasą, miejscem i słowem kluczowym
-- [x] 1.5 Każda kotwica path:line w mapping.md istnieje
+- [x] 1.1 Gałąź od aktualnego origin/main, PR szkicowy z Refs #<issue> — 063987a3
+- [x] 1.2 evidence/rule-review-before.md z 5 werdyktami i wc -w = 15 444 — 063987a3
+- [x] 1.3 evidence/representative-task.md z promptem, listą kontrolną i wynikiem „przed” z hashem af970483 — 063987a3
+- [x] 1.4 Każde zdanie starego pliku ma wiersz w mapping.md z klasą, miejscem i słowem kluczowym — 063987a3
+- [x] 1.5 Każda kotwica path:line w mapping.md istnieje — 063987a3
 
 #### Manual
 
@@ -422,11 +422,11 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Automated
 
-- [ ] 2.1 Każdy nowy plik w katalogu ma 120–250 słów
-- [ ] 2.2 Słowo kluczowe każdego wiersza local i enforced jest w jego pliku docelowym
-- [ ] 2.3 Słowo kluczowe każdego wiersza fact jest w jego miejscu docelowym
-- [ ] 2.4 REPOSITORY_GUIDELINES.md bez zmian względem af970483
-- [ ] 2.5 npm test i ContractVariantsTest zielone
+- [x] 2.1 Każdy nowy plik w katalogu ma 120–250 słów
+- [x] 2.2 Słowo kluczowe każdego wiersza local i enforced jest w jego pliku docelowym
+- [x] 2.3 Słowo kluczowe każdego wiersza fact jest w jego miejscu docelowym
+- [x] 2.4 REPOSITORY_GUIDELINES.md bez zmian względem af970483
+- [x] 2.5 npm test i ContractVariantsTest zielone
 
 #### Manual
 
