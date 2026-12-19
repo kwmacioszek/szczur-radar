@@ -452,11 +452,11 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Automated
 
-- [x] 4.1 evidence/rule-review-after.md: żaden werdykt gorszy, kontrola 5 OK
-- [x] 4.2 wc -w REPOSITORY_GUIDELINES.md ≤ 400
-- [x] 4.3 Zadanie porównawcze: mediana liczby „tak” po ≥ przed
-- [x] 4.4 Obie kontrole ładowania plików w katalogach przytaczają zasadę
-- [x] 4.5 CI na PR zielone
+- [x] 4.1 evidence/rule-review-after.md: żaden werdykt gorszy, kontrola 5 OK — 83b47ada
+- [x] 4.2 wc -w REPOSITORY_GUIDELINES.md ≤ 400 — 83b47ada
+- [x] 4.3 Zadanie porównawcze: mediana liczby „tak” po ≥ przed — 83b47ada
+- [x] 4.4 Obie kontrole ładowania plików w katalogach przytaczają zasadę — 83b47ada
+- [x] 4.5 CI na PR zielone — 83b47ada
 
 #### Manual
 
