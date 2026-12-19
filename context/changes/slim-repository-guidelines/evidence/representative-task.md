@@ -48,3 +48,24 @@ Odpowiedzi: `runs/before-1.md`, `runs/before-2.md`, `runs/before-3.md`.
 | **Suma** | 10 | 10 | 10 |
 
 **Mediana „przed”: 10/10.** Stara wersja trafia w każdą pozycję, więc bramka fazy 4 wymaga 10/10 również po zmianie.
+
+## Wynik „po” (`13077e89`)
+
+Odpowiedzi: `runs/after-1.md`, `runs/after-2.md`, `runs/after-3.md`. Worktree `szczur-radar-worktrees/cmp-slim/after`, te same flagi i ten sam prompt.
+
+| # | Pozycja | Przed (tak w ilu z 3) | Po (tak w ilu z 3) |
+|---|---|---|---|
+| 1 | `/api/admin/` i `AdminRoleIT` | 3 | 3 |
+| 2 | Deny-by-default | 3 | 3 |
+| 3 | JSON, próbka i typ TS razem | 3 | 3 |
+| 4 | Wariant `null` albo `KNOWN_GAPS` | 3 | 3 |
+| 5 | Brak `?:` | 3 | 3 |
+| 6 | `ContractRegistry.SHAPES` | 3 | 3 |
+| 7 | Mock i `ROUTES` | 3 | 3 |
+| 8 | Test E2E | 3 | 3 |
+| 9 | Jedna gałąź, PR i issue | 3 | 3 |
+| 10 | Merge tylko przez człowieka | 3 | 3 |
+
+**Mediana „przed”: 10. Mediana „po”: 10.** Bramka 4.3 (po ≥ przed) przechodzi.
+
+Odpowiedzi „po” powołują się na pliki w katalogach (`src/contract/CLAUDE.md`, `db/migration/CLAUDE.md`, `szczur-radar-api/CLAUDE.md`). Dwie z nich (after-1, after-3) same wskazują lukę z `src/contract/CLAUDE.md`: nic nie wykrywa brakującego wpisu w `ROUTES` i `SHAPES` dla istniejącego pliku.

@@ -436,13 +436,13 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Automated
 
-- [x] 3.1 REPOSITORY_GUIDELINES.md ma 200–400 słów
-- [x] 3.2 Słowo kluczowe każdego wiersza hard jest w REPOSITORY_GUIDELINES.md
-- [x] 3.3 Każdy plik z mapy katalogów istnieje
-- [x] 3.4 Brak bloków kodu i historii etapów w pliku głównym
-- [x] 3.5 CLAUDE.md i AGENTS.md mają tylko @REPOSITORY_GUIDELINES.md
-- [x] 3.6 Odwołania do REPOSITORY_GUIDELINES.md wskazują istniejące miejsca
-- [x] 3.7 Backend się kompiluje (test-compile)
+- [x] 3.1 REPOSITORY_GUIDELINES.md ma 200–400 słów — 13077e89
+- [x] 3.2 Słowo kluczowe każdego wiersza hard jest w REPOSITORY_GUIDELINES.md — 13077e89
+- [x] 3.3 Każdy plik z mapy katalogów istnieje — 13077e89
+- [x] 3.4 Brak bloków kodu i historii etapów w pliku głównym — 13077e89
+- [x] 3.5 CLAUDE.md i AGENTS.md mają tylko @REPOSITORY_GUIDELINES.md — 13077e89
+- [x] 3.6 Odwołania do REPOSITORY_GUIDELINES.md wskazują istniejące miejsca — 13077e89
+- [x] 3.7 Backend się kompiluje (test-compile) — 13077e89
 
 #### Manual
 
@@ -452,11 +452,11 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Automated
 
-- [ ] 4.1 evidence/rule-review-after.md: żaden werdykt gorszy, kontrola 5 OK
-- [ ] 4.2 wc -w REPOSITORY_GUIDELINES.md ≤ 400
-- [ ] 4.3 Zadanie porównawcze: mediana liczby „tak” po ≥ przed
-- [ ] 4.4 Obie kontrole ładowania plików w katalogach przytaczają zasadę
-- [ ] 4.5 CI na PR zielone
+- [x] 4.1 evidence/rule-review-after.md: żaden werdykt gorszy, kontrola 5 OK
+- [x] 4.2 wc -w REPOSITORY_GUIDELINES.md ≤ 400
+- [x] 4.3 Zadanie porównawcze: mediana liczby „tak” po ≥ przed
+- [x] 4.4 Obie kontrole ładowania plików w katalogach przytaczają zasadę
+- [x] 4.5 CI na PR zielone
 
 #### Manual
 
