@@ -28,7 +28,7 @@ import pl.szczurradar.api.sources.transport.HttpRetryException;
 /**
  * Transport to Wykop API v3 (https://doc.wykop.pl/): an app token from {@code POST auth} with the
  * app key and secret, then authorized {@code GET}s returning the JSON answer. The token is kept and
- * fetched again once when a call answers 401.
+ * fetched again once when a call answers 401 or 403 "Authentication required" ({@code error.key} 2).
  *
  * <p>Retries: every HTTP exchange ({@code POST auth}, a {@code GET}, the {@code GET} after a token
  * refresh) goes through the sources' shared loop {@link HttpRetry}: up to {@value HttpRetry#MAX_ATTEMPTS}
@@ -55,6 +55,9 @@ public class WykopApiClient {
 	public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(30);
 
 	private static final int MAX_MESSAGE = 500;
+
+	/** Wykop's {@code error.key} of "Authentication required" (an expired or unknown token). */
+	private static final int AUTHENTICATION_REQUIRED_KEY = 2;
 
 	private final URI baseUrl;
 
@@ -129,11 +132,32 @@ public class WykopApiClient {
 		String call = "GET " + path;
 		String used = currentToken(deadline);
 		HttpResponse<String> response = exchange(authorized(uri, used), call, used, deadline);
-		if (response.statusCode() == 401) {
+		if (tokenRejected(response)) {
 			used = refreshToken(used, deadline);
 			response = exchange(authorized(uri, used), call, used, deadline);
 		}
 		return parse(requireSuccess(response, call, used), call, used);
+	}
+
+	/**
+	 * Whether the answer says the token is no longer valid: HTTP 401, or — as Wykop answered a token
+	 * kept for days on 2026-12-20 — HTTP 403 with {@code error.key} {@value #AUTHENTICATION_REQUIRED_KEY}
+	 * ("Authentication required"). Any other 403 (a key or scope refused) is a real refusal, not a stale
+	 * token: a new token would not change it.
+	 */
+	private boolean tokenRejected(HttpResponse<String> response) {
+		if (response.statusCode() == 401) {
+			return true;
+		}
+		if (response.statusCode() != 403 || response.body() == null) {
+			return false;
+		}
+		try {
+			return json.readTree(response.body()).path("error").path("key").asInt(-1) == AUTHENTICATION_REQUIRED_KEY;
+		}
+		catch (JacksonException ex) {
+			return false;
+		}
 	}
 
 	@Override

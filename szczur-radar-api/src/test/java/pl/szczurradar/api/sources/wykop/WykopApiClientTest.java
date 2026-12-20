@@ -92,6 +92,53 @@ class WykopApiClientTest {
 	}
 
 	@Test
+	void anExpiredTokenIsFetchedAgainOnceOn403AuthenticationRequired() {
+		// Wykop's real answer of 2026-12-20 to a token kept for days (production, search/entries).
+		AtomicInteger auths = new AtomicInteger();
+		try (LocalWykopServer server = new LocalWykopServer(request -> {
+			if (request.path().endsWith("/auth")) {
+				return Reply.ok("{\"data\":{\"token\":\"token-" + auths.incrementAndGet() + "\"}}");
+			}
+			return "Bearer token-1".equals(request.authorization())
+					? new Reply(403, "{\"code\":403,\"hash\":\"\",\"error\":{\"message\":\"Authentication required\",\"key\":2}}")
+					: Reply.ok("{\"data\":[]}");
+		})) {
+			client(server).get("search/entries", Map.of());
+
+			assertThat(server.requests()).extracting(Request::path)
+				.containsExactly("/api/v3/auth", "/api/v3/search/entries", "/api/v3/auth", "/api/v3/search/entries");
+			assertThat(server.requests().getLast().authorization()).isEqualTo("Bearer token-2");
+		}
+	}
+
+	@Test
+	void aSecond403AuthenticationRequiredAfterTheNewTokenFailsWithoutAThirdAuth() {
+		try (LocalWykopServer server = new LocalWykopServer(request -> request.path().endsWith("/auth")
+				? Reply.ok(TOKEN_1)
+				: new Reply(403, "{\"code\":403,\"error\":{\"message\":\"Authentication required\",\"key\":2}}"))) {
+			assertThatExceptionOfType(WykopApiException.class)
+				.isThrownBy(() -> client(server).get("search/entries", Map.of()))
+				.satisfies(ex -> assertThat(ex.status()).isEqualTo(403));
+
+			assertThat(server.requests()).extracting(Request::path)
+				.containsExactly("/api/v3/auth", "/api/v3/search/entries", "/api/v3/auth", "/api/v3/search/entries");
+		}
+	}
+
+	@Test
+	void aOther403IsARefusalAndFetchesNoNewToken() {
+		try (LocalWykopServer server = new LocalWykopServer(request -> request.path().endsWith("/auth")
+				? Reply.ok(TOKEN_1) : new Reply(403, "{\"error\":{\"code\":403,\"message\":\"Forbidden\",\"key\":7}}"))) {
+			assertThatExceptionOfType(WykopApiException.class)
+				.isThrownBy(() -> client(server).get("search/entries", Map.of()))
+				.satisfies(ex -> assertThat(ex.status()).isEqualTo(403));
+
+			assertThat(server.requests()).extracting(Request::path)
+				.containsExactly("/api/v3/auth", "/api/v3/search/entries");
+		}
+	}
+
+	@Test
 	void aFailedAuthNamesTheStatusButNeverTheSecret() {
 		try (LocalWykopServer server = new LocalWykopServer(
 				request -> new Reply(403, "{\"error\":{\"code\":403,\"message\":\"Bad key\"}}"))) {
