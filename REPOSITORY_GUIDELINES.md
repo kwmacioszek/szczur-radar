@@ -11,7 +11,7 @@ Szczur Radar classifies investment posts from Wykop and Reddit with an LLM for i
 - A new data source changes only acquisition and mapping to the shared model (`szczur-radar-api/src/main/java/pl/szczurradar/api/sources/CLAUDE.md`).
 - Secrets (activation links, `LLM_API_KEY`, `NTFY_*`) never go into the repo, issues or logs. Production's are sealed, never copied to CI or PR envs; local keys come only from the shell.
 - A Railway variable set by hand gets `preserve()` or a `variables.ignore` pattern (`.railway/CLAUDE.md`); a newly declared one is set on production just before its merge.
-- Only a human merges to `main` (production): get CI and the PR env green, then hand over; never `gh pr merge` or push to `main`. No merge while a pipeline run is `RUNNING`, nor between 00:30 and 01:30 UTC.
+- Only a human merges to `main`: get CI and PR env green, then hand over; never `gh pr merge` or push to `main`. While a pipeline run is `RUNNING`: no merge, no push to its PR branch; no merge 00:30–01:30 UTC.
 - One change = one branch `feature/<change-id>` from freshly fetched `origin/main` with the change folder in its first commit, one PR with `Refs #<issue>` in its body, one issue (`S-NN` for a slice). Comment on it at start, milestones, blockers; close it only after production verification.
 
 ## Commands

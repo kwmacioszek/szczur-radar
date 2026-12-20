@@ -560,3 +560,14 @@ Wiersze `local` i `hard` według miejsca docelowego. Liczba słów to szacunek d
 | `szczur-radar-web/src/components/CLAUDE.md` | 57.2.1, 57.5.1, 57.5.2, 57.5.3 | `AuthLayout`, `KitchenSinkView`, `LoadingState` | 120 |
 | `szczur-radar-web/src/contract/CLAUDE.md` | 46.7, 46.10, 46.11.3 | `ROUTES`, `build context`, `rules.json` | 120 |
 | `szczur-radar-web/visual/CLAUDE.md` | 48.7.1, 48.8.2, 48.8.4, 48.9, 48.10.1, 60.1 | `VIEWS`, `axe.ts`, `visual:docker`, `visual:update`, `waitForTimeout` | 130 |
+
+## Skrócone świadomie (przegląd implementacji, 2026-12-19)
+
+Plik główny ma limit 400 słów, więc linia 15 nowego `REPOSITORY_GUIDELINES.md` zachowuje tylko rdzeń tych wierszy `hard`. Usunięte szczegóły nie mają innego miejsca:
+
+| Wiersz | Usunięty szczegół |
+|---|---|
+| 91.1 | issue i gałąź powstają na starcie fazy 1 `/10x-implement`, przed pierwszym commitem kodu |
+| 92.1 | nigdy od lokalnego `main` ani od gałęzi innej zmiany (zostało tylko „freshly fetched `origin/main`”) |
+| 93.1 | zmiana spoza roadmapy dostaje nowe issue o tytule `<change-id>: …` (zostało tylko „`S-NN` for a slice”) |
+| 98.1 | issue zamyka krótkie podsumowanie: merge commit i co sprawdzono |

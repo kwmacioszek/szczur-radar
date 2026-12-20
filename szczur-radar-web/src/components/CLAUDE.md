@@ -1,4 +1,4 @@
-# src/components
+# src/components — shared UI components
 
 Shared Vue components of the SPA. Their catalogue is `/kitchen-sink` (`src/views/KitchenSinkView.vue`, dev only, `npm run dev`).
 

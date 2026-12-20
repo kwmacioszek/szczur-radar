@@ -1,4 +1,4 @@
-# e2e
+# e2e — Playwright end-to-end flows
 
 Playwright Test on the production build (`vite preview`), `/api/*` answered by `dev/mock-api.js` in the test's process. Runner, seed and commands: `context/foundation/test-stack.md`, section `## E2E`.
 

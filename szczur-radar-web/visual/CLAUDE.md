@@ -1,4 +1,4 @@
-# visual
+# visual — screenshot and accessibility checks
 
 Screenshot comparison and accessibility checks (`playwright.visual.config.ts`) on the fixture `e2e/fixtures.ts`. Projects `light-375`, `dark-375`, `light-1280`, `dark-1280`; baselines in `__screenshots__/<project>/<name>.png`, zero pixels of tolerance.
 

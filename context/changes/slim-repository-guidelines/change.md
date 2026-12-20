@@ -1,7 +1,7 @@
 ---
 change_id: slim-repository-guidelines
 title: Slim repository guidelines
-status: implemented
+status: impl_reviewed
 created: 2026-12-17
 updated: 2026-12-19
 archived_at: null

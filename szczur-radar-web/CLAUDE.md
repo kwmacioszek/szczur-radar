@@ -1,4 +1,4 @@
-# szczur-radar-web
+# szczur-radar-web — Vue SPA
 
 Vue 3 + TypeScript SPA; repo-wide rules in the root `REPOSITORY_GUIDELINES.md`, nested guides in `src/contract/`, `src/components/`, `e2e/`, `visual/`.
 

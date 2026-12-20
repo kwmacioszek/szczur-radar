@@ -1,6 +1,6 @@
-# src/contract
+# src/contract — response contract
 
-Response bodies the SPA reads, shared with the API's tests (`ContractFiles`). They live in the web module because the web image typechecks its tests from its own build context.
+Response bodies the SPA reads, shared with the API's tests (`ContractFiles`). They live here because the web image typechecks its tests from its own build context.
 
 ## Local rules
 
