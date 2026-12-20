@@ -126,7 +126,7 @@ class WykopApiClientTest {
 	}
 
 	@Test
-	void aOther403IsARefusalAndFetchesNoNewToken() {
+	void anOther403IsARefusalAndFetchesNoNewToken() {
 		try (LocalWykopServer server = new LocalWykopServer(request -> request.path().endsWith("/auth")
 				? Reply.ok(TOKEN_1) : new Reply(403, "{\"error\":{\"code\":403,\"message\":\"Forbidden\",\"key\":7}}"))) {
 			assertThatExceptionOfType(WykopApiException.class)
