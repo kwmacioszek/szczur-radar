@@ -416,7 +416,7 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Manual
 
-- [ ] 1.6 Właściciel akceptuje listę plików w katalogach i klasyfikację hard
+- [x] 1.6 Właściciel akceptuje listę plików w katalogach i klasyfikację hard
 
 ### Phase 2: Pliki w katalogach
 
@@ -430,7 +430,7 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Manual
 
-- [ ] 2.6 Właściciel przegląda nowe pliki w katalogach w diffie PR
+- [x] 2.6 Właściciel przegląda nowe pliki w katalogach w diffie PR
 
 ### Phase 3: Nowy plik główny
 
@@ -446,7 +446,7 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Manual
 
-- [ ] 3.8 Właściciel czyta nowy plik główny i akceptuje Hard Rules
+- [x] 3.8 Właściciel czyta nowy plik główny i akceptuje Hard Rules
 
 ### Phase 4: Weryfikacja
 
@@ -460,4 +460,4 @@ Cel zmiany to koszt kontekstu każdej sesji: z ok. 26 tys. tokenów do ok. 600. 
 
 #### Manual
 
-- [ ] 4.6 Właściciel ocenia porównanie przed i po i akceptuje zmianę
+- [x] 4.6 Właściciel ocenia porównanie przed i po i akceptuje zmianę
