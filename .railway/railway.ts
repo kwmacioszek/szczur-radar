@@ -22,10 +22,11 @@ import { bucket, defineRailway, github, postgres, preserve, project, ref, servic
 // existing service except this one: `source.checkSuites → true` and nothing
 // else (S-14, safe-deploy-gate).
 //
-// `sleepApplication: true` (serverless sleep) on api and web mirrors what the
-// operator set in the dashboard. The setting MUST stay declared on these two:
-// without it an apply would change it. Postgres and the cron services declare
-// nothing (Postgres: see below). Keep this file in sync with production —
+// `sleepApplication: true` (serverless sleep) is declared on api, web and
+// Postgres. On api and web it mirrors what the operator set in the dashboard;
+// on Postgres it is back since `postgres-sleep` (see below). The setting MUST
+// stay declared on these three: without it an apply would change it. The cron
+// services declare nothing. Keep this file in sync with production —
 // `railway config plan --detailed-exit-code` on `production` must exit 0 before
 // any automatic apply (lessons.md, Railway IaC in CI).
 //
@@ -77,19 +78,30 @@ export default defineRailway(() => {
   // change). Until 2026-10 production's and the PR envs' Postgres ran in `sfo`
   // — moving it is an operator action per environment (deploy-plan.md,
   // section first-assessed-wykop-feed).
-  // Serverless sleep is OFF for Postgres since 2026-10-09: after its move to
-  // europe-west4 the sleeping database did not wake on private-network traffic
+  // Serverless sleep of Postgres, history: on 2026-10-09, after its move to
+  // europe-west4, the sleeping database did not wake on private-network traffic
   // (logs end at "Mounting volume"), so the pre-deploy `migrate` timed out and
   // production lost its database until a manual redeploy — Railway warns a
   // slept service "may require a rebuild to re-live" (docs: Serverless,
-  // Caveats). The API and web still sleep.
-  // `sleepApplication` is NOT declared for Postgres (since 2026-10-12): Railway
-  // stores `false` as no value, so a declared `false` showed `null → false` in
-  // every plan, and every apply (each merge to main) restarted the production
-  // database. On 2026-10-12 such a restart hung at "Mounting volume" for 9 min
-  // until a manual redeploy (deploy-plan.md, F-01). No value means no sleep.
+  // Caveats) — and sleep was turned off. On 2026-10-12 a declared `false` was
+  // a permanent diff: Railway stores `false` as no value, so every plan showed
+  // `null → false` and every apply (each merge to main) restarted the production
+  // database; one such restart hung at "Mounting volume" for 9 min until a
+  // manual redeploy (deploy-plan.md, F-01). The declaration was then removed.
+  // Sleep is back since `postgres-sleep` (issue #229, memory cost): Postgres
+  // has no traffic of its own, so it sleeps with the API, about 20 h a day,
+  // and wakes when the API (or a cron) connects over the private network.
+  // Safe only with these conditions: every client of the database waits at
+  // least twice the longest measured wake (context/changes/postgres-sleep/
+  // evidence); a change of this setting restarts the database, so it merges
+  // only outside 00:30–02:30 UTC (the daily run and the backup), with no run
+  // RUNNING, and with the operator ready for
+  // `railway redeploy -s postgres -e production -y`. Unlike `false`, `true` is
+  // stored as `true`, so it is no permanent diff (confirmed by the PR env's
+  // plan after the first apply). Disable path: see deploy-plan.md, section
+  // postgres-sleep (filled in after the PR-env drill).
   const db = Object.assign(postgres("postgres", { region: REGION }), {
-    deploy: { limitOverride: POSTGRES_LIMITS },
+    deploy: { sleepApplication: true, limitOverride: POSTGRES_LIMITS },
   });
 
   // Spring Boot backend (Java 25, Maven). No public domain: reachable only
