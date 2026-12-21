@@ -30,7 +30,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
 public final class MappedRoutes {
 
 	/**
-	 * The admin routes' path pattern: the contract of {@code REPOSITORY_GUIDELINES.md}, not read from
+	 * The admin routes' path pattern: the contract of {@code szczur-radar-api/CLAUDE.md}, not read from
 	 * {@code SecurityConfig}.
 	 */
 	public static final String ADMIN_PATHS = "/api/admin/**";
