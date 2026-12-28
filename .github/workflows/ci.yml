@@ -308,10 +308,13 @@ jobs:
             -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD \
             -e LLM_API_PROVIDER -e LLM_MODEL -e LLM_API_KEY \
             szczur-radar-api -jar target/szczur-radar-api.jar migrate
+      # --cpus / --memory = API_LIMITS in .railway/railway.ts (2 vCPU, 2_000_000_000 bytes):
+      # without them the JVM would choose its GC and heap from the runner's machine.
       - name: Run server
         run: |
           docker rm -f api >/dev/null 2>&1 || true
           docker run -d --name api --network host -e PORT=8000 \
+            --cpus 2 --memory 2000000000 \
             -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD \
             -e LLM_API_PROVIDER -e LLM_MODEL -e LLM_API_KEY \
             szczur-radar-api
@@ -328,6 +331,28 @@ jobs:
             exit 1
           fi
           curl -fsS http://localhost:8000/api/ready
+      # The memory flags of the image's ENTRYPOINT (jvm-memory-limit) reached the JVM: its GC log
+      # at start names G1, the max heap of -Xmx in the Dockerfile and the periodic GC. The JVM writes
+      # the max heap in the largest unit without a remainder (-Xmx384m -> 384M, -Xmx1024m -> 1G).
+      - name: JVM memory flags in the server's start log
+        run: |
+          n=$(grep '^ENTRYPOINT' szczur-radar-api/Dockerfile | grep -o -- '-Xmx[0-9]*m' | head -n 1 | tr -dc '0-9')
+          if [ -z "$n" ]; then
+            echo "::error::no -Xmx<N>m in the ENTRYPOINT of szczur-radar-api/Dockerfile"
+            exit 1
+          fi
+          if [ $((n % 1024)) -eq 0 ]; then cap="$((n / 1024))G"; else cap="${n}M"; fi
+          log=$(docker logs api 2>&1)
+          failed=0
+          for line in "Using G1" "Heap Max Capacity: $cap" "Periodic GC Interval: 60000ms"; do
+            if printf '%s\n' "$log" | grep -qF -- "$line"; then
+              echo "found: $line"
+            else
+              echo "::error::server start log has no '$line'"
+              failed=1
+            fi
+          done
+          exit "$failed"
       - name: Container logs
         if: always()
         run: |

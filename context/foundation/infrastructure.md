@@ -39,6 +39,8 @@ tech_stack:
 >
 > Details and the runbook: `context/deployment/deploy-plan.md`, section F-04.
 
+> **Update 2026-12-28 (`jvm-memory-limit`):** the image no longer passes `-XX:MaxRAMPercentage=75` (G1 by ergonomics, max heap 1432 MiB at `API_LIMITS` 2 vCPU / 2 GB, which G1 never gave back after the night's run). Its `ENTRYPOINT` starts the server with `-XX:+UseG1GC -Xmx384m -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:+ExitOnOutOfMemoryError -Xlog:gc,gc+init`. The heap limit comes from a GC log on production 2026-12-21–27 (six nights and a day session): the highest heap after a GC was 137 MiB, so `-Xmx` = max(384, 2 × 137 = 274 rounded up to a multiple of 128) = 384 MiB. The container limit is unchanged. The pre-deploy `migrate` and the operator commands over `railway ssh` replace the `ENTRYPOINT` and keep the JVM defaults (25 %). `JAVA_TOOL_OPTIONS` can still add a flag but not change one the `ENTRYPOINT` sets, and another GC there stops the start. CI `api-container-smoke` starts the server with Railway's limits and checks the flags in its start log. Measurements and the post-merge runbook: `context/deployment/deploy-plan.md`, section `jvm-memory-limit`. It follows on from the 2026-10-06 update (`api-docker-image`).
+
 ## Recommendation
 
 **Deploy on Railway.**

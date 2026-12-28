@@ -268,7 +268,14 @@ docker run --rm -p 8000:8000 -e PORT=8000 … szczur-radar-api        # serwer
 ```
 
 - Etap build: `eclipse-temurin:25-jdk-noble`, `./mvnw` (zależności w osobnej warstwie, testy pominięte — uruchamia je CI). Etap runtime: `eclipse-temurin:25-jre-noble`, użytkownik `app` bez roota, `WORKDIR /app`, jar w `/app/target/szczur-radar-api.jar`.
-- `ENTRYPOINT` uruchamia jar z `-XX:MaxRAMPercentage=75` (domyślnie JVM bierze na heap 25% pamięci kontenera). Dodatkowe flagi: zmienna `JAVA_TOOL_OPTIONS`. Bez `CMD`: argumenty `docker run` to nazwa komendy.
+- `ENTRYPOINT` uruchamia serwer z flagami pamięci (od `jvm-memory-limit`):
+  - `-XX:+UseG1GC`: jawnie G1; bez tej flagi JVM wybrałby Serial przy 1 CPU albo poniżej 1792 MB pamięci;
+  - `-Xmx384m`: maksymalna sterta, 2 × najwyższa sterta po GC zmierzona w produkcji, co najmniej 384 MiB;
+  - `-XX:G1PeriodicGCInterval=60000` z `-XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30`: GC co 60 s w ciszy, więc G1 zmniejsza stertę po nocnym przebiegu;
+  - `-XX:+ExitOnOutOfMemoryError`: przy OOM proces się kończy, a Railway uruchamia go ponownie;
+  - `-Xlog:gc,gc+init`: log GC na stdout, przy starcie m.in. `Using G1`, `Heap Max Capacity: 384M`, `Periodic GC Interval: 60000ms`, potem każda pauza.
+
+  Pomiar, reguła `-Xmx` i runbook po wdrożeniu: `context/deployment/deploy-plan.md`, sekcja `jvm-memory-limit`. CI `api-container-smoke` uruchamia serwer z limitami Railway i sprawdza te trzy linie startu. Pre-deploy `migrate` i polecenia przez `railway ssh` zastępują `ENTRYPOINT`, więc mają domyślne ustawienia JVM (sterta do 25% pamięci kontenera). Dodatkowe flagi: zmienna `JAVA_TOOL_OPTIONS`. JVM czyta ją przed wierszem poleceń, a wygrywa ostatnia wartość: zmienna doda flagę, ale nie zmieni ustawionej w `ENTRYPOINT`, a inny GC w niej zatrzyma start. Bez `CMD`: argumenty `docker run` to nazwa komendy.
 - `.railway/railway.ts` nie ustawia komendy startowej (zastąpiłaby `ENTRYPOINT`, bez rozwijania zmiennych). Pre-deploy działa w kontenerze z tego obrazu względem `/app`. Powłoka `railway ssh` działa jako root, aplikacja jako `app`.
 
 ## Testy

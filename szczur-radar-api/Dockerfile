@@ -20,6 +20,15 @@ COPY --from=build /build/target/szczur-radar-api.jar target/szczur-radar-api.jar
 USER app
 
 # No arguments = HTTP server on $PORT; `docker run <image> migrate` = Flyway migrations.
-# The JVM defaults to 25% of the container memory for the heap; 75% suits a single-process container.
-# Extra JVM flags: JAVA_TOOL_OPTIONS (read by the JVM itself).
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/target/szczur-radar-api.jar"]
+# Memory flags of the server (jvm-memory-limit; the measurement behind -Xmx and the post-merge
+# runbook: context/deployment/deploy-plan.md, section jvm-memory-limit):
+#   -XX:+UseG1GC                   G1 explicitly, never the Serial GC the JVM picks for 1 CPU or < 1792 MB
+#   -Xmx384m                       max heap: 2 x the highest heap after GC measured on production, at least 384 MiB
+#   -XX:G1PeriodicGCInterval=60000 a GC every 60 s while idle, so G1 shrinks the heap after the night's run
+#   -XX:MinHeapFreeRatio=10, -XX:MaxHeapFreeRatio=30  keep at most 30% of the committed heap free
+#   -XX:+ExitOnOutOfMemoryError    exit on OOM, so Railway restarts the container instead of a half-dead JVM
+#   -Xlog:gc,gc+init               the GC log on stdout (`Using G1`, `Heap Max Capacity: 384M`, every pause)
+# The pre-deploy `migrate` and operator commands replace this ENTRYPOINT and keep the JVM defaults.
+# Extra JVM flags: JAVA_TOOL_OPTIONS (read by the JVM before this command line, so it adds a flag
+# but cannot change one set here; another GC there stops the start).
+ENTRYPOINT ["java", "-XX:+UseG1GC", "-Xmx384m", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:+ExitOnOutOfMemoryError", "-Xlog:gc,gc+init", "-jar", "/app/target/szczur-radar-api.jar"]
