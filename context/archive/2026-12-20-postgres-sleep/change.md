@@ -1,10 +1,10 @@
 ---
 change_id: postgres-sleep
 title: Postgres sleep
-status: implementing
+status: archived
 created: 2026-12-20
 updated: 2026-12-28
-archived_at: null
+archived_at: 2026-12-28T11:57:10Z
 ---
 
 ## Notes
