@@ -312,8 +312,8 @@ Baza PR env jest mniejsza niż produkcyjna, co plik zaznacza obok liczb.
 
 #### Automated
 
-- [x] 3.1 PR env: log startu ma `Using G1`, `Heap Max Capacity: <cap>`, `Periodic GC Interval: 60000ms`, bez `OutOfMemory`, `/api/ready` 200
-- [x] 3.2 PR env: pamięć API ok. 5 min po starcie bez ruchu poniżej 527 MiB (553 MB)
-- [x] 3.3 PR env: API zasypia po ponad 10 min bez ruchu
-- [x] 3.4 README bez `MaxRAMPercentage=75`, README i `REPOSITORY_GUIDELINES.md` z `UseG1GC`, `infrastructure.md` z `jvm-memory-limit`, `deploy-plan.md` ma sekcję `jvm-memory-limit` z runbookiem 0–6 i uaktualnioną tabelę
-- [x] 3.5 `render_roadmap_svg.py` przechodzi, diff SVG tylko z dopisku
+- [x] 3.1 PR env: log startu ma `Using G1`, `Heap Max Capacity: <cap>`, `Periodic GC Interval: 60000ms`, bez `OutOfMemory`, `/api/ready` 200 — 900c328e
+- [x] 3.2 PR env: pamięć API ok. 5 min po starcie bez ruchu poniżej 527 MiB (553 MB) — 900c328e
+- [x] 3.3 PR env: API zasypia po ponad 10 min bez ruchu — 900c328e
+- [x] 3.4 README bez `MaxRAMPercentage=75`, README i `REPOSITORY_GUIDELINES.md` z `UseG1GC`, `infrastructure.md` z `jvm-memory-limit`, `deploy-plan.md` ma sekcję `jvm-memory-limit` z runbookiem 0–6 i uaktualnioną tabelę — 900c328e
+- [x] 3.5 `render_roadmap_svg.py` przechodzi, diff SVG tylko z dopisku — 900c328e
