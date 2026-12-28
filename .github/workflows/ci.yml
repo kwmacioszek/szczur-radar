@@ -336,9 +336,9 @@ jobs:
       # the max heap in the largest unit without a remainder (-Xmx384m -> 384M, -Xmx1024m -> 1G).
       - name: JVM memory flags in the server's start log
         run: |
-          n=$(grep -o -- '-Xmx[0-9]*m' szczur-radar-api/Dockerfile | head -n 1 | tr -dc '0-9')
+          n=$(grep '^ENTRYPOINT' szczur-radar-api/Dockerfile | grep -o -- '-Xmx[0-9]*m' | head -n 1 | tr -dc '0-9')
           if [ -z "$n" ]; then
-            echo "::error::no -Xmx<N>m in szczur-radar-api/Dockerfile"
+            echo "::error::no -Xmx<N>m in the ENTRYPOINT of szczur-radar-api/Dockerfile"
             exit 1
           fi
           if [ $((n % 1024)) -eq 0 ]; then cap="$((n / 1024))G"; else cap="${n}M"; fi

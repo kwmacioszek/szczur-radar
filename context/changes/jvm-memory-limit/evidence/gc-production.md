@@ -10,9 +10,9 @@ Plik: `gc-production/2026-12-21-starts.log` (150 linii, w tym 138 linii „Pause
 
 | Proces | Start (UTC) | `Heap Max Capacity` | GC | Linie „Pause” | Najwyższe „po” (MiB) | Najwyższe „po” z Remark/Cleanup/Mixed/Full (MiB) | Najwyższe „zajęte” (MiB) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| pre-deploy `migrate` | 11:09:13 | 478M (25%, oczekiwane) | G1 | 50 | 70 | 70 | 189 |
-| serwer | 11:09:28 | **1432M** | **G1** | 45 | 100 | 100 | 254 |
-| serwer | 15:33:35 | **1432M** | **G1** | 43 | 113 | 113 | 181 |
+| pre-deploy `migrate` | 11:09:13 | 478M (25%, oczekiwane) | G1 | 47 | 70 | 70 | 160 |
+| serwer | 11:09:28 | **1432M** | **G1** | 48 | 100 | 100 | 183 |
+| serwer | 15:33:35 | **1432M** | **G1** | 43 | 113 | 113 | 156 |
 
 Oba starty serwera kończą się „Started SzczurRadarApiApplication” (8,3 s i 17,0 s). Po starcie, w ciszy, nie było żadnej linii GC: bez okresowego GC sterta zostaje taka, jaka była po starcie. Linie startu nie są nocą i nie wchodzą do wymaganych trzech nocy. Wchodzą jednak do okna pomiaru, więc liczą się do najwyższego „po” w regule.
 

@@ -23,7 +23,7 @@ USER app
 # Memory flags of the server (jvm-memory-limit; the measurement behind -Xmx and the post-merge
 # runbook: context/deployment/deploy-plan.md, section jvm-memory-limit):
 #   -XX:+UseG1GC                   G1 explicitly, never the Serial GC the JVM picks for 1 CPU or < 1792 MB
-#   -Xmx384m                       max heap: 2 x the highest live heap measured on production, at least 384 MiB
+#   -Xmx384m                       max heap: 2 x the highest heap after GC measured on production, at least 384 MiB
 #   -XX:G1PeriodicGCInterval=60000 a GC every 60 s while idle, so G1 shrinks the heap after the night's run
 #   -XX:MinHeapFreeRatio=10, -XX:MaxHeapFreeRatio=30  keep at most 30% of the committed heap free
 #   -XX:+ExitOnOutOfMemoryError    exit on OOM, so Railway restarts the container instead of a half-dead JVM
