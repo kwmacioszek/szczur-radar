@@ -352,12 +352,12 @@ Sekcje F-01 i `first-assessed-wykop-feed` dostają odwołanie „Update: usypian
 #### Automated
 
 - [x] 1.1 Bramka i testy narzędzi bez zmian zielone (`tools/deploy-gate/test.sh`)
-- [ ] 1.2 Plan PR env: jedna zmiana `postgres deploy.sleepApplication (null → true)` `safe`, `railway-config` zielony
-- [ ] 1.3 Żywa konfiguracja Postgresa w PR env ma `sleepApplication: true`
-- [ ] 1.4 Kolejny plan PR env po apply nie ma zmiany Postgresa (brak stałego diffu)
+- [x] 1.2 Plan PR env: jedna zmiana `postgres deploy.sleepApplication (null → true)` `safe`, `railway-config` zielony
+- [x] 1.3 Żywa konfiguracja Postgresa w PR env ma `sleepApplication: true`
+- [x] 1.4 Kolejny plan PR env po apply nie ma zmiany Postgresa (brak stałego diffu)
 - [ ] 1.5 Postgres w PR env śpi razem z API i nie zasypia przy obudzonym API (dowody w `evidence/wake-measurements.md`)
-- [ ] 1.6 Każdy klient (start API, trigger, kopia, `migrate`) obudził śpiącą bazę; czasy i wyniki w dowodach
-- [ ] 1.7 Tabela zapasów klientów wskazuje zakres fazy 2
+- [x] 1.6 Każdy klient (start API, trigger, kopia, `migrate`) obudził śpiącą bazę; czasy i wyniki w dowodach
+- [x] 1.7 Tabela zapasów klientów wskazuje zakres fazy 2
 
 #### Manual
 
