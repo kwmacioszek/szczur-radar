@@ -88,6 +88,10 @@ export default defineRailway(() => {
   // every plan, and every apply (each merge to main) restarted the production
   // database. On 2026-10-12 such a restart hung at "Mounting volume" for 9 min
   // until a manual redeploy (deploy-plan.md, F-01). No value means no sleep.
+  // Re-measured 2026-12-28 (change `postgres-sleep`, #229, #230): no-go. Sleep
+  // and wake work (wake ~1.2 s), but the database also sleeps about every
+  // 5 min while the API is awake, and the first connection after a sleep always
+  // fails; ~2 USD/month inside the Hobby 5 USD is not worth that risk.
   const db = Object.assign(postgres("postgres", { region: REGION }), {
     deploy: { limitOverride: POSTGRES_LIMITS },
   });
