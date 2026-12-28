@@ -289,9 +289,9 @@ Baza PR env jest mniejsza niż produkcyjna, co plik zaznacza obok liczb.
 
 #### Automated
 
-- [x] 1.1 Log GC działa na produkcji: start po ustawieniu zmiennej ma w RailQL `Heap Max Capacity: 1432M` i `Using G1` w procesie serwera — e84d2e5d
-- [x] 1.2 `evidence/gc-production.md` ma co najmniej 3 noce z przebiegiem `succeeded`/`partial` i sesję dzienną, z surowymi liniami w `evidence/gc-production/`, zapisane przed upływem 7 dni — e84d2e5d
-- [x] 1.3 `evidence/gc-production.md` zawiera wyliczenie `N` z regułą i wartościami wejściowymi, a `N` ≤ 1024 MiB — e84d2e5d
+- [x] 1.1 Log GC działa na produkcji: start po ustawieniu zmiennej ma w RailQL `Heap Max Capacity: 1432M` i `Using G1` w procesie serwera — 5c28a0f0
+- [x] 1.2 `evidence/gc-production.md` ma co najmniej 3 noce z przebiegiem `succeeded`/`partial` i sesję dzienną, z surowymi liniami w `evidence/gc-production/`, zapisane przed upływem 7 dni — 5c28a0f0
+- [x] 1.3 `evidence/gc-production.md` zawiera wyliczenie `N` z regułą i wartościami wejściowymi, a `N` ≤ 1024 MiB — 5c28a0f0
 
 #### Manual
 
@@ -302,18 +302,18 @@ Baza PR env jest mniejsza niż produkcyjna, co plik zaznacza obok liczb.
 
 #### Automated
 
-- [x] 2.1 `Dockerfile` bez `MaxRAMPercentage`, `ENTRYPOINT` ma wszystkie siedem flag
-- [x] 2.2 Lokalnie obraz z limitami Railway startuje, `/api/ready` 200, sprawdzenie z kroku CI przechodzi
-- [x] 2.3 Celowe złamanie lokalnie: `--cpus 1` bez `-XX:+UseG1GC` daje `Using Serial` i sprawdzenie kończy się błędem
-- [ ] 2.4 Job `api-container-smoke` na PR zielony, jego log zawiera trzy sprawdzane linie
-- [ ] 2.5 Wszystkie joby CI na PR zielone
+- [x] 2.1 `Dockerfile` bez `MaxRAMPercentage`, `ENTRYPOINT` ma wszystkie siedem flag — 25ef6f01
+- [x] 2.2 Lokalnie obraz z limitami Railway startuje, `/api/ready` 200, sprawdzenie z kroku CI przechodzi — 25ef6f01
+- [x] 2.3 Celowe złamanie lokalnie: `--cpus 1` bez `-XX:+UseG1GC` daje `Using Serial` i sprawdzenie kończy się błędem — 25ef6f01
+- [x] 2.4 Job `api-container-smoke` na PR zielony, jego log zawiera trzy sprawdzane linie — 25ef6f01
+- [x] 2.5 Wszystkie joby CI na PR zielone — 25ef6f01
 
 ### Phase 3: Weryfikacja w PR env i dokumentacja
 
 #### Automated
 
-- [ ] 3.1 PR env: log startu ma `Using G1`, `Heap Max Capacity: <cap>`, `Periodic GC Interval: 60000ms`, bez `OutOfMemory`, `/api/ready` 200
-- [ ] 3.2 PR env: pamięć API ok. 5 min po starcie bez ruchu poniżej 527 MiB (553 MB)
-- [ ] 3.3 PR env: API zasypia po ponad 10 min bez ruchu
-- [ ] 3.4 README bez `MaxRAMPercentage=75`, README i `REPOSITORY_GUIDELINES.md` z `UseG1GC`, `infrastructure.md` z `jvm-memory-limit`, `deploy-plan.md` ma sekcję `jvm-memory-limit` z runbookiem 0–6 i uaktualnioną tabelę
-- [ ] 3.5 `render_roadmap_svg.py` przechodzi, diff SVG tylko z dopisku
+- [x] 3.1 PR env: log startu ma `Using G1`, `Heap Max Capacity: <cap>`, `Periodic GC Interval: 60000ms`, bez `OutOfMemory`, `/api/ready` 200
+- [x] 3.2 PR env: pamięć API ok. 5 min po starcie bez ruchu poniżej 527 MiB (553 MB)
+- [x] 3.3 PR env: API zasypia po ponad 10 min bez ruchu
+- [x] 3.4 README bez `MaxRAMPercentage=75`, README i `REPOSITORY_GUIDELINES.md` z `UseG1GC`, `infrastructure.md` z `jvm-memory-limit`, `deploy-plan.md` ma sekcję `jvm-memory-limit` z runbookiem 0–6 i uaktualnioną tabelę
+- [x] 3.5 `render_roadmap_svg.py` przechodzi, diff SVG tylko z dopisku
