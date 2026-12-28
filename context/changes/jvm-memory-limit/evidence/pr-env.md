@@ -2,7 +2,7 @@
 
 Środowisko `szczur-radar-pr-232` (`59eee0b3-2b4c-47ba-bfb6-855daf98d484`), usługa `szczur-radar-api`, wdrożenie `299d8b19-7aa4-4bec-89d4-6e114dde43f7` z commita `25ef6f01` (PR #232), 2026-12-28. Limity jak w produkcji (`API_LIMITS` 2 vCPU / 2 GB). Baza PR env jest kopią mniejszą niż produkcyjna i w tym oknie nie było przebiegu ani ruchu użytkowników, więc liczby to start i spoczynek, nie noc.
 
-Zapytania: RailQL (`mcp__railway__railql-query`) z `environmentId` PR env, stan wdrożenia z listy wdrożeń Railway, `/api/ready` przez `curl`.
+Zapytania: RailQL (`mcp__railway__railql-query`) z `environmentId` PR env, stan wdrożenia z listy wdrożeń Railway, `/api/ready` przez `curl`. Surowe linie GC i startu serwera, od `GC(0)` do uśpienia (115 linii, `timestamp<TAB>message` jak w `gc-production/`): `pr-env/server-gc.log`.
 
 ## Start i flagi
 
@@ -29,12 +29,12 @@ Zapytania: RailQL (`mcp__railway__railql-query`) z `environmentId` PR env, stan 
 
 ## Sterta: okresowy GC zmniejsza ją w ciszy
 
-Linie `GC(` serwera po starcie (bez ruchu od 08:05:07):
+Linie `GC(` serwera po starcie (bez ruchu od 08:05:07; wartość w nawiasie to sterta zajęta przez JVM, committed, a nie wartość „przed” jak w kolumnie „zajęte” w `gc-production.md`):
 
 ```
 08:04:10.250  GC(59) Pause Young (Normal) (G1 Evacuation Pause) 159M->74M(184M) 24.914ms   <- ostatnia pauza startu
 08:06:01.598  GC(60) Pause Young (Concurrent Start) (G1 Periodic Collection) 112M->75M(184M) 19.172ms
-08:06:01.598  GC(61) Pause Remark 75M->62M(90M) 11.821ms                                  <- sterta zajęta 184M -> 90M
+08:06:01.598  GC(61) Pause Remark 75M->62M(90M) 11.821ms                                  <- sterta committed 184M -> 90M
 08:07:02.019  GC(62) Pause Young (Prepare Mixed) (G1 Periodic Collection) 65M->62M(90M) 11.298ms
 08:08:02.453  GC(63) Pause Young (Mixed) (G1 Periodic Collection) 63M->52M(90M) 6.183ms
 08:09:02.466  GC(64) Pause Young (Concurrent Start) (G1 Periodic Collection) 53M->52M(90M) 3.882ms
@@ -44,7 +44,7 @@ Linie `GC(` serwera po starcie (bez ruchu od 08:05:07):
 08:11:03.865  Commencing graceful shutdown ... 08:11:05.995 Stopping Container             <- uśpienie
 ```
 
-Najwyższe „po” startu w PR env: 75 MiB (produkcja: 137 MiB, `gc-production.md`). G1 co minutę robi okresową kolekcję i zmniejsza zajętą stertę w pauzach Remark: 184 → 90 → 78 MiB. Przed zmianą produkcja tego nie robiła (`Periodic GC: Disabled`).
+Najwyższe „po” w PR env: 74 MiB w starcie (`GC(0)`–`GC(59)`, `pr-env/server-gc.log`) i 75 MiB w całym oknie (`GC(60)`, pierwsza okresowa kolekcja); produkcja: 137 MiB (`gc-production.md`). G1 co minutę robi okresową kolekcję i zmniejsza stertę zajętą przez JVM (committed) w pauzach Remark: 184 → 90 → 78 MiB. Przed zmianą produkcja tego nie robiła (`Periodic GC: Disabled`).
 
 ## Pamięć kontenera
 

@@ -1,7 +1,7 @@
 ---
 change_id: jvm-memory-limit
 title: Jvm memory limit
-status: implemented
+status: impl_reviewed
 created: 2026-12-20
 updated: 2026-12-28
 archived_at: null
