@@ -289,9 +289,9 @@ Baza PR env jest mniejsza niż produkcyjna, co plik zaznacza obok liczb.
 
 #### Automated
 
-- [x] 1.1 Log GC działa na produkcji: start po ustawieniu zmiennej ma w RailQL `Heap Max Capacity: 1432M` i `Using G1` w procesie serwera
-- [x] 1.2 `evidence/gc-production.md` ma co najmniej 3 noce z przebiegiem `succeeded`/`partial` i sesję dzienną, z surowymi liniami w `evidence/gc-production/`, zapisane przed upływem 7 dni
-- [x] 1.3 `evidence/gc-production.md` zawiera wyliczenie `N` z regułą i wartościami wejściowymi, a `N` ≤ 1024 MiB
+- [x] 1.1 Log GC działa na produkcji: start po ustawieniu zmiennej ma w RailQL `Heap Max Capacity: 1432M` i `Using G1` w procesie serwera — e84d2e5d
+- [x] 1.2 `evidence/gc-production.md` ma co najmniej 3 noce z przebiegiem `succeeded`/`partial` i sesję dzienną, z surowymi liniami w `evidence/gc-production/`, zapisane przed upływem 7 dni — e84d2e5d
+- [x] 1.3 `evidence/gc-production.md` zawiera wyliczenie `N` z regułą i wartościami wejściowymi, a `N` ≤ 1024 MiB — e84d2e5d
 
 #### Manual
 
@@ -302,9 +302,9 @@ Baza PR env jest mniejsza niż produkcyjna, co plik zaznacza obok liczb.
 
 #### Automated
 
-- [ ] 2.1 `Dockerfile` bez `MaxRAMPercentage`, `ENTRYPOINT` ma wszystkie siedem flag
-- [ ] 2.2 Lokalnie obraz z limitami Railway startuje, `/api/ready` 200, sprawdzenie z kroku CI przechodzi
-- [ ] 2.3 Celowe złamanie lokalnie: `--cpus 1` bez `-XX:+UseG1GC` daje `Using Serial` i sprawdzenie kończy się błędem
+- [x] 2.1 `Dockerfile` bez `MaxRAMPercentage`, `ENTRYPOINT` ma wszystkie siedem flag
+- [x] 2.2 Lokalnie obraz z limitami Railway startuje, `/api/ready` 200, sprawdzenie z kroku CI przechodzi
+- [x] 2.3 Celowe złamanie lokalnie: `--cpus 1` bez `-XX:+UseG1GC` daje `Using Serial` i sprawdzenie kończy się błędem
 - [ ] 2.4 Job `api-container-smoke` na PR zielony, jego log zawiera trzy sprawdzane linie
 - [ ] 2.5 Wszystkie joby CI na PR zielone
 
