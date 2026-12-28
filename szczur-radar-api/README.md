@@ -156,6 +156,8 @@ Wszystkie pięć musi być ustawione: bez nich start się nie powiedzie (Spring 
 
 Każde zapytanie ma koniec: sterownik przerywa instrukcję, która czeka na odpowiedź bazy dłużej niż 300 s (`socketTimeout` w `application.properties`; serwer, komendy, `migrate` i testy), więc zawieszone połączenie nie trzyma wątku na zawsze.
 
+Na Railway Postgres usypia się razem z API (`sleepApplication` w `.railway/railway.ts`, zmiana `postgres-sleep`, #229). Pierwsze połączenie po uśpieniu budzi bazę, a ta przyjmuje połączenia dopiero po chwili. Dlatego czekanie na pierwsze połączenie (start serwera, `migrate`, komendy operatora, kopia zapasowa) musi mieć zapas co najmniej 2× najdłuższego zmierzonego budzenia. Nie skracaj go bez nowego pomiaru. Czasy budzenia i zapasy każdego klienta: `context/changes/postgres-sleep/evidence/wake-measurements.md`.
+
 Lokalnie po `http://` (bez HTTPS) ustaw `COOKIE_SECURE=false`, jeśli przeglądarka nie zapisuje ciasteczka `Secure` (Chrome i Firefox akceptują je na `localhost`). Tylko wartości `0`, `false`, `no` wyłączają `Secure`.
 
 Wolumen sprzed F-03 (baza z czasów Pythona) daje przy `migrate` błąd „Found non-empty schema(s) … but no schema history table”: wyzeruj go `docker compose -f compose.local.yaml down -v` (kasuje lokalne dane), potem `migrate` i `create-admin`. Zmienne (`PG*`, `LLM_*`, `WYKOP_*`) ustawiaj w tym samym terminalu, w którym startuje jar.
