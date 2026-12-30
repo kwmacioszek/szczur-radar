@@ -181,30 +181,30 @@ Dokładny dzień `hard_deadline` w PRD i ocena README przez właściciela na pod
 
 #### Automated
 
-- [x] 1.1 10 plików PNG {overview,post,targets,target,admin}-{light,dark}.png 1280×900 w docs/visuals/readme/ — 419c8584
-- [x] 1.2 docs/visuals/readme/README.md wymienia wszystkie 10 plików — 419c8584
+- [x] 1.1 10 plików PNG {overview,post,targets,target,admin}-{light,dark}.png 1280×900 w docs/visuals/readme/ — 2f108a1a
+- [x] 1.2 docs/visuals/readme/README.md wymienia wszystkie 10 plików — 2f108a1a
 
 #### Manual
 
-- [x] 1.3 Agent obejrzał każdy zrzut: widok, motyw, dane, brak błędów i ładowania — 419c8584
+- [x] 1.3 Agent obejrzał każdy zrzut: widok, motyw, dane, brak błędów i ładowania — 2f108a1a
 
 ### Phase 2: README w korzeniu
 
 #### Automated
 
-- [x] 2.1 Względne odnośniki i obrazy w README.md i docs/local-development.md istnieją — 8c865882
-- [x] 2.2 Kotwice #testy i #testy-mutacyjne-pit-s-45 pasują do nagłówków — 8c865882
-- [x] 2.3 Grep bez adresu produkcji, danych logowania i linków aktywacyjnych — 8c865882
+- [x] 2.1 Względne odnośniki i obrazy w README.md i docs/local-development.md istnieją — 2f108a1a
+- [x] 2.2 Kotwice #testy i #testy-mutacyjne-pit-s-45 pasują do nagłówków — 2f108a1a
+- [x] 2.3 Grep bez adresu produkcji, danych logowania i linków aktywacyjnych — 2f108a1a
 
 #### Manual
 
-- [x] 2.4 README przeczytane jako osoba z zewnątrz: każdy punkt #223 ma sekcję, bez kopiowania treści — 8c865882
+- [x] 2.4 README przeczytane jako osoba z zewnątrz: każdy punkt #223 ma sekcję, bez kopiowania treści — 2f108a1a
 
 ### Phase 3: PRD i podgląd na GitHubie
 
 #### Automated
 
-- [x] 3.1 Diff prd.md tylko w wierszach hard_deadline i updated — 28b4ef9f
+- [x] 3.1 Diff prd.md tylko w wierszach hard_deadline i updated — 2f108a1a
 - [x] 3.2 Gałąź wypchnięta, CI na PR zielone
 
 #### Manual
