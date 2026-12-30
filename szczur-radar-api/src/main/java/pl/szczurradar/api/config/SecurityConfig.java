@@ -105,6 +105,8 @@ public class SecurityConfig {
 				// Activation links (S-07): the one-time token in the body is the credential.
 				.requestMatchers(HttpMethod.POST, "/api/auth/activation", "/api/auth/activation/lookup").permitAll()
 				.requestMatchers("/api/admin/**").hasRole(Role.ADMIN.name())
+				// Defence in depth: internalSecurity catches these paths first; a session never opens them.
+				.requestMatchers("/internal/**").denyAll()
 				.anyRequest().authenticated())
 			.csrf(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
