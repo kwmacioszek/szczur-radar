@@ -22,6 +22,7 @@ import ErrorState from '../../components/ErrorState.vue'
 import LoadingState from '../../components/LoadingState.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
 import StatusMessage from '../../components/StatusMessage.vue'
+import { warsawYesterday } from '../../days'
 import { formatCount, formatDate, formatDateTime, formatDuration, label } from '../../labels'
 import { type MissingRange, missingRanges } from '../../missingDays'
 import { useEvery } from '../../polling'
@@ -30,12 +31,6 @@ import { useAdminPanel } from './adminPanel'
 import { type Read, sectionFocus } from './sectionState'
 
 const panel = useAdminPanel()
-
-/** Yesterday in Warsaw, the usual day to run. */
-function yesterday(): string {
-  const date = new Date(Date.now() - 24 * 60 * 60 * 1000)
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(date)
-}
 
 const startHeading = useTemplateRef<HTMLElement>('start-heading')
 const missingHeading = useTemplateRef<HTMLElement>('missing-heading')
@@ -49,8 +44,9 @@ const missingFocus = sectionFocus(missingHeading, missingErrorState)
 const runsFocus = sectionFocus(runsHeading, runsErrorState)
 
 // --- start a range run ------------------------------------------------------------------
-const from = ref(yesterday())
-const to = ref(yesterday())
+// Yesterday in Warsaw, the usual day to run.
+const from = ref(warsawYesterday(new Date()))
+const to = ref(from.value)
 const sources = ref<SourceState[]>([])
 /** True until the first answer about the sources, unless an error is on screen. */
 const sourcesLoading = ref(true)

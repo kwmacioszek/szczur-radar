@@ -105,6 +105,21 @@ describe('AdminRunsView', () => {
     expect(rows[0]!.find('.status').text()).toBe('w kolejce')
   })
 
+  describe('the default day', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('fills Od and Do with yesterday in Warsaw, a calendar day back also in the night after the clock change', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      // 2026-03-30 00:30 in Warsaw (CEST): 24 hours earlier is still 2026-03-28 there.
+      vi.setSystemTime(new Date('2026-03-29T22:30:00Z'))
+      const wrapper = await mountAdmin()
+      const fields = wrapper.findAll('input[type="date"]')
+      expect(fields.map((field) => (field.element as HTMLInputElement).value)).toEqual(['2026-03-29', '2026-03-29'])
+    })
+  })
+
   it('blocks the button until the server answers', async () => {
     let answer: (runs: Run[]) => void = () => {}
     vi.mocked(startRange).mockReturnValue(new Promise((resolve) => (answer = resolve)))
