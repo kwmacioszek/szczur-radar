@@ -87,9 +87,9 @@ Testy jednostkowe Vitest z kontrolowanym zegarem i wstrzymaną odpowiedzią `fet
 
 #### Automated
 
-- [ ] 1.1 Nowe testy magazynu i widoku przechodzą, a ze starym kodem padają
-- [ ] 1.2 `npm test` przechodzi
-- [ ] 1.3 `npm run build` przechodzi
+- [x] 1.1 Nowe testy magazynu i widoku przechodzą, a ze starym kodem padają — 61c6c48c
+- [x] 1.2 `npm test` przechodzi — 61c6c48c
+- [x] 1.3 `npm run build` przechodzi — 61c6c48c
 
 #### Manual
 
