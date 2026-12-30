@@ -130,3 +130,8 @@ Cały ślad planowania jest w [`context/`](context/):
   ([#233](https://github.com/kwmacioszek/szczur-radar/issues/233)). Wykop działa bez zmian.
 - Wyszukiwanie postów z wieloma częstymi słowami przekracza próg sondy kosztu zapytań
   ([#219](https://github.com/kwmacioszek/szczur-radar/issues/219)).
+- Wyszukiwanie i filtr cytatu porównują tekst bez normalizacji Unicode (NFC). Post, w którym „ą” jest zapisane
+  jako „a” ze znakiem łączącym (tekst wklejony z macOS albo z PDF), nie trafia do wyników wyszukiwania słowa
+  zapisanego zwykłymi literami. Pomiar na produkcji z 30.12.2026: dotyczy 1 posta na 29 802 i żadnego z 43 090
+  cytatów, więc bez migracji ([M-1 w przeglądzie kodu](context/archive/2026-12-30-final-code-review/findings.md),
+  [#224](https://github.com/kwmacioszek/szczur-radar/issues/224)).
