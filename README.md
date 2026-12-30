@@ -49,3 +49,15 @@ generated local Compose file includes the production Postgres `WAL_ARCHIVE_*`
 settings, which could make local writes use the production PITR bucket. The
 committed local Compose file uses Railway's Postgres image without those
 settings. Do not copy production variables into this local setup.
+
+## Known limitations
+
+- **Search and the quote filter compare text without Unicode normalization.**
+  `search_fold` (migration V18) and `post_targets.quote_lower` (V17) lower-case
+  the text and fold the precomposed Polish letters, but do not normalize it to
+  NFC. A post whose text spells "ą" as "a" plus a combining ogonek (text pasted
+  from macOS or a PDF) is not found by a search for the composed word. Measured
+  on production on 2026-12-30: 1 post of 29 802 and 0 anchor quotes of 43 090
+  are affected, so no migration was made
+  (`context/changes/final-code-review/findings.md`, M-1). The target key (V19)
+  already normalizes to NFC.
