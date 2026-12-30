@@ -192,19 +192,19 @@ Dokładny dzień `hard_deadline` w PRD i ocena README przez właściciela na pod
 
 #### Automated
 
-- [x] 2.1 Względne odnośniki i obrazy w README.md i docs/local-development.md istnieją
-- [x] 2.2 Kotwice #testy i #testy-mutacyjne-pit-s-45 pasują do nagłówków
-- [x] 2.3 Grep bez adresu produkcji, danych logowania i linków aktywacyjnych
+- [x] 2.1 Względne odnośniki i obrazy w README.md i docs/local-development.md istnieją — 8c865882
+- [x] 2.2 Kotwice #testy i #testy-mutacyjne-pit-s-45 pasują do nagłówków — 8c865882
+- [x] 2.3 Grep bez adresu produkcji, danych logowania i linków aktywacyjnych — 8c865882
 
 #### Manual
 
-- [x] 2.4 README przeczytane jako osoba z zewnątrz: każdy punkt #223 ma sekcję, bez kopiowania treści
+- [x] 2.4 README przeczytane jako osoba z zewnątrz: każdy punkt #223 ma sekcję, bez kopiowania treści — 8c865882
 
 ### Phase 3: PRD i podgląd na GitHubie
 
 #### Automated
 
-- [ ] 3.1 Diff prd.md tylko w wierszach hard_deadline i updated
+- [x] 3.1 Diff prd.md tylko w wierszach hard_deadline i updated
 - [ ] 3.2 Gałąź wypchnięta, CI na PR zielone
 
 #### Manual

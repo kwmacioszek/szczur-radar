@@ -3,7 +3,7 @@ project: "Szczur Radar"
 version: 4
 status: draft
 created: 2026-09-26
-updated: 2026-11-21
+updated: 2026-12-30
 context_type: greenfield
 product_type: data-pipeline
 target_scale:
@@ -12,7 +12,7 @@ target_scale:
   data_volume: small
 timeline_budget:
   mvp_weeks: 10
-  hard_deadline: "2027-01" # styczeń 2027 (ostatni termin oddania projektu kursowego; dokładny dzień nieustalony) — zmienione w v4 z 2026-12-06
+  hard_deadline: "2027-01-10" # 10 stycznia 2027 (ostatni termin oddania projektu kursowego) — wcześniej 2026-12-06, w v4 „2027-01”
   after_hours_only: true
 ---
 
