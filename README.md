@@ -59,5 +59,5 @@ settings. Do not copy production variables into this local setup.
   from macOS or a PDF) is not found by a search for the composed word. Measured
   on production on 2026-12-30: 1 post of 29 802 and 0 anchor quotes of 43 090
   are affected, so no migration was made
-  (`context/changes/final-code-review/findings.md`, M-1). The target key (V19)
-  already normalizes to NFC.
+  (`context/archive/2026-12-30-final-code-review/findings.md`, M-1). The target
+  key (V19) already normalizes to NFC.
