@@ -204,9 +204,9 @@ Dokładny dzień `hard_deadline` w PRD i ocena README przez właściciela na pod
 
 #### Automated
 
-- [x] 3.1 Diff prd.md tylko w wierszach hard_deadline i updated
-- [ ] 3.2 Gałąź wypchnięta, CI na PR zielone
+- [x] 3.1 Diff prd.md tylko w wierszach hard_deadline i updated — 28b4ef9f
+- [x] 3.2 Gałąź wypchnięta, CI na PR zielone
 
 #### Manual
 
-- [ ] 3.3 Właściciel ocenił README na podglądzie GitHuba
+- [x] 3.3 Właściciel ocenił README na podglądzie GitHuba

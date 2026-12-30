@@ -1,7 +1,7 @@
 ---
 change_id: reviewer-readme
 title: Reviewer readme
-status: implementing
+status: implemented
 created: 2026-12-30
 updated: 2026-12-30
 archived_at: null
