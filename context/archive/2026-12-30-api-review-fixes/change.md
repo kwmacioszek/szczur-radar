@@ -1,10 +1,10 @@
 ---
 change_id: api-review-fixes
 title: Poprawka API z przeglądu kodu: apiSecurity zamyka /internal/**
-status: implemented
+status: archived
 created: 2026-12-30
 updated: 2026-12-30
-archived_at: null
+archived_at: 2026-12-30T13:56:54Z
 ---
 
 ## Notes
