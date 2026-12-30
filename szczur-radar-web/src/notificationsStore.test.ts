@@ -127,6 +127,29 @@ describe('notificationsStore', () => {
     expect(unreadNotifications.value).toBe(0)
   })
 
+  it.each([
+    ['one', () => markNotificationAsRead('a'), 1, [true, false]],
+    ['every', () => markAllNotificationsAsRead(), 0, [true, true]],
+  ] as const)(
+    'drops a read started before marking %s read, and reads again on the next refresh',
+    async (_which, mark, unread, read) => {
+      vi.mocked(fetchNotifications).mockResolvedValue(list([notification('a'), notification('b')]))
+      await loadNotifications()
+      const older = pending()
+      void loadNotifications()
+
+      await mark()
+      older.answer(list([notification('a'), notification('b')]))
+      await settle()
+      expect(unreadNotifications.value).toBe(unread)
+      expect(notifications.value.map((item) => item.readAt !== null)).toEqual(read)
+
+      vi.advanceTimersByTime(FRESH_MS)
+      refreshNotifications()
+      expect(fetchNotifications).toHaveBeenCalledTimes(3)
+    },
+  )
+
   it('forgets the list on a reset and drops an answer or a mark that arrives after it', async () => {
     await loadNotifications()
     const late = pending()

@@ -22,7 +22,10 @@ export const notifications = ref<AdminNotification[]>([])
 /** When the list was last read (ms since the epoch); the relative times count from it. 0 before the first read. */
 export const notificationsReadAt = ref(0)
 
-/** The number of the latest load; the answer or error of any earlier one, or of one before a reset, is dropped. */
+/**
+ * The number of the latest load; the answer or error of any earlier one, or of one before a reset or a mark, is
+ * dropped.
+ */
 let latestLoad = 0
 /** The load under way, if any. */
 let loading: Promise<void> | null = null
@@ -61,9 +64,13 @@ export function refreshNotifications(): void {
   void loadNotifications()
 }
 
-/** Marks one read on the server, then in the list. Throws when the server refuses; the list stays as it was. */
+/**
+ * Marks one read on the server, then in the list. Throws when the server refuses; the list stays as it was. A read of
+ * the list under way is dropped: its answer may come from before the mark.
+ */
 export async function markNotificationAsRead(id: string): Promise<void> {
   const current = generation
+  dropLoad()
   await markNotificationRead(id)
   if (current !== generation) return
   const readAt = new Date().toISOString()
@@ -71,9 +78,13 @@ export async function markNotificationAsRead(id: string): Promise<void> {
   if (unreadNotifications.value) unreadNotifications.value--
 }
 
-/** Marks every one read on the server, then in the list. Throws when the server refuses; the list stays as it was. */
+/**
+ * Marks every one read on the server, then in the list. Throws when the server refuses; the list stays as it was. A
+ * read of the list under way is dropped: its answer may come from before the mark.
+ */
 export async function markAllNotificationsAsRead(): Promise<void> {
   const current = generation
+  dropLoad()
   await markAllNotificationsRead()
   if (current !== generation) return
   const readAt = new Date().toISOString()
@@ -81,11 +92,16 @@ export async function markAllNotificationsAsRead(): Promise<void> {
   unreadNotifications.value = 0
 }
 
+/** Drops the read under way, if any: its answer or error changes nothing, and the next refresh may read again. */
+function dropLoad(): void {
+  latestLoad++
+  loading = null
+}
+
 /** Forgets the list (the session ended, or a test starts); an answer still under way is dropped. */
 export function resetNotifications(): void {
-  latestLoad++
+  dropLoad()
   generation++
-  loading = null
   notificationsState.value = 'loading'
   unreadNotifications.value = null
   notifications.value = []
