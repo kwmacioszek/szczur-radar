@@ -1,7 +1,7 @@
 ---
 change_id: spa-review-fixes
 title: Poprawki SPA z przeglądu kodu: powiadomienia admina i „wczoraj” po zmianie czasu
-status: new
+status: planned
 created: 2026-12-30
 updated: 2026-12-30
 archived_at: null
