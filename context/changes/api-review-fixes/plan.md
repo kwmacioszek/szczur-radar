@@ -69,8 +69,8 @@ Jeden test łańcucha `apiSecurity`; istniejące `InternalPipelineRunIT` i `Inte
 
 #### Automated
 
-- [ ] 1.1 Nowy test przechodzi, a po chwilowym usunięciu reguły `denyAll` pada
-- [ ] 1.2 `./mvnw -B verify` przechodzi
+- [x] 1.1 Nowy test przechodzi, a po chwilowym usunięciu reguły `denyAll` pada — 8f47be6e
+- [x] 1.2 `./mvnw -B verify` przechodzi — 8f47be6e
 
 #### Manual
 
