@@ -50,6 +50,9 @@ public enum ErrorCode {
 	/** A pipeline run is already queued or running; the request created nothing. */
 	PIPELINE_BUSY(HttpStatus.CONFLICT),
 
+	/** An unread notification cannot be dismissed; read it first. */
+	NOTIFICATION_UNREAD(HttpStatus.CONFLICT),
+
 	/**
 	 * A posts run named a dead post (3 failed attempts); a dead post comes back through
 	 * {@code POST /api/admin/posts/restore} (S-33).

@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,8 +32,8 @@ import pl.szczurradar.api.pipeline.run.RunStatus;
 
 /**
  * The logged-in admin's notifications (admin only: {@code /api/admin/**}): the newest with the number
- * still unread, and marking them read. Every admin has their own notifications and read times, and never
- * sees or marks another admin's.
+ * still unread, marking them read, and dismissing a read one, which never comes back to the list. Every
+ * admin has their own notifications and read times, and never sees, marks or dismisses another admin's.
  */
 @RestController
 @RequestMapping("/api/admin/notifications")
@@ -50,7 +51,10 @@ class NotificationController {
 		this.runs = runs;
 	}
 
-	/** The {@value #LATEST} newest notifications, newest first, each with its run; and how many are unread. */
+	/**
+	 * The {@value #LATEST} newest notifications that are not dismissed, newest first, each with its run; and
+	 * how many are unread.
+	 */
 	@GetMapping
 	NotificationList list(Authentication authentication) {
 		UUID recipient = recipient(authentication);
@@ -59,7 +63,7 @@ class NotificationController {
 			.findAllById(latest.stream().map(Notification::getRunId).filter(Objects::nonNull).distinct().toList())
 			.stream()
 			.collect(Collectors.toMap(PipelineRun::getId, Function.identity()));
-		return new NotificationList(notifications.countByRecipientIdAndReadAtIsNull(recipient),
+		return new NotificationList(notifications.countByRecipientIdAndReadAtIsNullAndDeletedAtIsNull(recipient),
 				latest.stream()
 					.map(notification -> NotificationItem.of(notification,
 							notification.getRunId() == null ? null : runsById.get(notification.getRunId())))
@@ -83,6 +87,21 @@ class NotificationController {
 	ResponseEntity<Void> readAll(Authentication authentication) {
 		notifications.markAllRead(recipient(authentication));
 		return ResponseEntity.noContent().build();
+	}
+
+	/**
+	 * 204 once the read notification is dismissed, also when it already was: it leaves the list for good, also
+	 * when its run is reported again. 409 {@code notification_unread} for an unread one, which stays; 404
+	 * {@code not_found} for an unknown id and for another admin's.
+	 */
+	@DeleteMapping("/{id}")
+	ResponseEntity<?> dismiss(@PathVariable UUID id, Authentication authentication) {
+		UUID recipient = recipient(authentication);
+		if (notifications.dismiss(id, recipient) == 1) {
+			return ResponseEntity.noContent().build();
+		}
+		return ApiError.response(notifications.existsByIdAndRecipientId(id, recipient) ? ErrorCode.NOTIFICATION_UNREAD
+				: ErrorCode.NOT_FOUND);
 	}
 
 	private static UUID recipient(Authentication authentication) {

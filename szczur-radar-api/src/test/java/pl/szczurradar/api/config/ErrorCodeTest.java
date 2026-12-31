@@ -30,6 +30,7 @@ class ErrorCodeTest {
 				entry("activation_link_invalid", 400),
 				entry("password_policy", 400),
 				entry("pipeline_busy", 409),
+				entry("notification_unread", 409),
 				entry("post_dead", 400),
 				entry("post_not_found", 404),
 				entry("source_not_configured", 503),
