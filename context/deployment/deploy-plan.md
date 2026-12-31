@@ -3436,6 +3436,36 @@ The API's image alone changes; the merge's deploy restarts the API, and so may s
 
 Revert the change's commit: there is no migration and no data step. The reverted image starts the server with `-XX:MaxRAMPercentage=75` again (G1 by ergonomics, 1432 MiB, no periodic GC), and the CI guard goes with the revert. After step 3 the reverted server has no GC log; set `JAVA_TOOL_OPTIONS=-Xlog:gc,gc+init` again only if a measurement needs it. No variable can raise `-Xmx`: the `ENTRYPOINT`'s flags win over `JAVA_TOOL_OPTIONS`, so a crash loop from repeated OOMs (`-XX:+ExitOnOutOfMemoryError` under Railway's on-failure restarts) shows through the "deployment crashed" rule, and the fix is this revert or a Dockerfile PR with a higher `-Xmx` (CI and a human merge).
 
+## notification-dismiss: usuwanie przeczytanych powiadomień admina (notification-dismiss)
+
+**Status:** delivered by PR #242; production verification and closure in issue #239.
+
+Change: `notification-dismiss` (its folder moves to `context/archive/` when the change is archived). Until this change a read notification stayed in the admin's bell until ten newer ones pushed it out. Now an admin dismisses their own read notification. One migration (`V20`), no new variable, no IaC change, no change to the pipeline, the crons or the runs' history.
+
+### What changes
+
+- **`V20__notification_deleted_at.sql`**: `notifications.deleted_at` (NULL while active; the existing rows stay active) and `ck_notifications_deleted_read` (only a read one can be dismissed). The row stays, so `uq_notifications_recipient_kind_run` still holds: a run reported again creates no second notification and sends no second ntfy message.
+- **`DELETE /api/admin/notifications/{id}`**: 204 for the admin's own read notification, also when repeated; 404 `not_found` for an unknown or another admin's; 409 `notification_unread` (a new error code) for an unread one. The list and the unread count take only the active ones, so older ones fill the list up to ten.
+- **The bell**: „Usuń” beside each read notification, also from the keyboard. After a dismissal the list is read again; a late answer of an earlier read does not bring the notification back (the rule of #235). On an error the notification stays, with a message above the list.
+
+### Result in the PR env (2026-12-31, `szczur-radar-pr-242`, API and web deployed from `ed031b14`)
+
+CI green on that commit; `V20` applied by the pre-deploy `migrate`. The agent made a throwaway admin, inserted two `failed` runs with one notification each, and checked `/admin` with `playwright-cli`: two unread notifications without „Usuń”; the opened one became read and got it; dismissed with Enter, it left the list, the focus moved to the next notification, the count stayed at 1, and it did not come back after a reload. The API answered 204 to a repeated DELETE, 409 for the unread one, 404 for an unknown id and 400 for a malformed one; in the database the dismissed row stayed, with `deleted_at` set.
+
+### Deploy window
+
+`V20` runs in the API's pre-deploy with the merge. The old API instance does not know the column and works on the new schema. Between the two deploys the new web may meet the old API: „Usuń” then shows its error message and changes nothing. Standing rules: no merge between about 00:30 and 01:30 UTC, nor while a run is `RUNNING` (sections S-05, S-14).
+
+### Runbook — after the merge (agent via `playwright-cli`, the owner logs in in the agent's window; tracked in issue #239, not in the plan's Progress)
+
+1. **CI on `main`** green; the API's pre-deploy `migrate` applied version 20 and its start log has no ERROR; `/api/ready` answers 200.
+2. **The bell on production**: an unread notification has no „Usuń”, a read one has it. With the owner's consent dismiss one read notification and reload: it is gone and the unread count is unchanged.
+3. **Record and close.** Comment on issue #239: the merge commit, the deployment IDs and the result of step 2. Close #239 only after this verification.
+
+### Rollback
+
+Fix-forward: the migration stays. The previous API works on the new schema but lists the dismissed notifications again; nothing is lost, `deleted_at` keeps its values.
+
 ## Phases
 
 > Historical (state of 2026-09-26 – 2026-09-27, FastAPI backend); current: the Java API in section F-03, its image in section `api-docker-image`, the pipeline in sections `first-assessed-wykop-feed` and S-05, the database backup in section F-01, CI and the deploy gate in section S-14.

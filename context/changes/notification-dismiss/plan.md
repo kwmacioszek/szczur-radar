@@ -282,11 +282,11 @@ Brak istotnych: tabela jest mała, lista ma limit 10, a filtr `deleted_at IS NUL
 
 #### Automated
 
-- [x] 3.1 `cd szczur-radar-web && npm test` przechodzi (w tym `styleContract.test.ts`)
-- [x] 3.2 `cd szczur-radar-web && npm run build` przechodzi
-- [x] 3.3 `cd szczur-radar-web && npm run e2e` przechodzi
-- [x] 3.4 `cd szczur-radar-web && npm run visual:docker` przechodzi z zaktualizowanymi wzorcami
-- [ ] 3.6 Agent na `/admin` w PR env (`playwright-cli`): nieprzeczytane nie ma „Usuń”; po oznaczeniu i usunięciu pozycja nie wraca po przeładowaniu, licznik poprawny
+- [x] 3.1 `cd szczur-radar-web && npm test` przechodzi (w tym `styleContract.test.ts`) — ed031b14
+- [x] 3.2 `cd szczur-radar-web && npm run build` przechodzi — ed031b14
+- [x] 3.3 `cd szczur-radar-web && npm run e2e` przechodzi — ed031b14
+- [x] 3.4 `cd szczur-radar-web && npm run visual:docker` przechodzi z zaktualizowanymi wzorcami — ed031b14
+- [x] 3.6 Agent na `/admin` w PR env (`playwright-cli`): nieprzeczytane nie ma „Usuń”; po oznaczeniu i usunięciu pozycja nie wraca po przeładowaniu, licznik poprawny
 
 #### Manual
 
