@@ -188,6 +188,17 @@ const notifications: AdminNotification[] = [
 
 const readNotifications = notifications.map((item) => ({ ...item, readAt: item.readAt ?? '2026-10-15T08:00:00Z' }))
 
+/** The last read one could not be dismissed: the longest marker beside "Usuń", and a run that is no longer there. */
+const dismissFailedNotifications: AdminNotification[] = [
+  notification('n8', '2026-10-15T01:30:00Z', '2026-10-15T06:00:00Z', {
+    status: 'interrupted',
+    attentionReasons: ['interrupted'],
+    interruptionCause: 'shutdown',
+    error: 'interrupted: the application was stopped',
+  }),
+  { id: 'n9', kind: 'run_attention', createdAt: '2026-10-14T00:52:00Z', readAt: '2026-10-14T06:00:00Z', run: null },
+]
+
 /** The bell in each state; `open` is each sample's own, so every one can be opened and closed. */
 const bells: {
   id: string
@@ -195,10 +206,19 @@ const bells: {
   state: 'loading' | 'error' | 'loaded'
   unread: number | null
   items: AdminNotification[]
+  dismissFailed?: true
 }[] = [
   { id: 'closed-unread', title: 'Zamknięty, 2 nieprzeczytane', state: 'loaded', unread: 2, items: notifications },
   { id: 'closed-read', title: 'Zamknięty, bez nieprzeczytanych', state: 'loaded', unread: 0, items: readNotifications },
   { id: 'open-list', title: 'Otwarty z listą', state: 'loaded', unread: 2, items: notifications },
+  {
+    id: 'open-dismiss-failed',
+    title: 'Otwarty, błąd usuwania',
+    state: 'loaded',
+    unread: 0,
+    items: dismissFailedNotifications,
+    dismissFailed: true,
+  },
   { id: 'open-empty', title: 'Otwarty, pusty', state: 'loaded', unread: 0, items: [] },
   { id: 'open-error', title: 'Otwarty, błąd', state: 'error', unread: null, items: [] },
   { id: 'open-loading', title: 'Otwarty, ładowanie', state: 'loading', unread: null, items: [] },
@@ -1504,7 +1524,7 @@ function dayPostTo(key: string) {
     <section aria-labelledby="bell-title">
       <h2 id="bell-title">Dzwoneczek</h2>
       <ul class="samples">
-        <li v-for="bell in bells" :key="bell.id" class="bell-sample" :class="{ open: bellOpen[bell.id], list: bell.items.length > 0 }">
+        <li v-for="bell in bells" :key="bell.id" class="bell-sample" :class="[bell.id, { open: bellOpen[bell.id], list: bell.items.length > 2 }]">
           <p class="sample-title">{{ bell.title }}</p>
           <div class="bell-bar">
             <NotificationMenu
@@ -1513,6 +1533,7 @@ function dayPostTo(key: string) {
               :unread="bell.unread"
               :items="bell.items"
               :now="BELL_NOW"
+              :dismiss-failed="bell.dismissFailed"
             />
           </div>
         </li>
@@ -1869,13 +1890,27 @@ h3 {
   font-weight: var(--weight-semibold);
 }
 
-/* An open bell keeps room below its bar for the panel, which overlays the page. */
+/* An open bell keeps room below its bar for the panel, which overlays the page. The samples take 114rem together: a
+   section that starts at another height is drawn with other antialiasing, so a changed sum would change the baselines
+   of the sections below this one too. The last sample also keeps its panel's shadow out of the next section. */
 .bell-sample {
   margin-bottom: var(--space-4);
 }
 
 .bell-sample.open {
+  min-height: 12rem;
+}
+
+.bell-sample.open.open-error {
+  min-height: 18rem;
+}
+
+.bell-sample.open.open-dismiss-failed {
   min-height: 24rem;
+}
+
+.bell-sample.open.open-loading {
+  min-height: 17rem;
 }
 
 /* Seven notifications wrap to about 41rem at 375 px. */

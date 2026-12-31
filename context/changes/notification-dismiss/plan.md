@@ -275,17 +275,17 @@ Brak istotnych: tabela jest mała, lista ma limit 10, a filtr `deleted_at IS NUL
 
 #### Automated
 
-- [x] 2.1 `cd szczur-radar-web && npm test` przechodzi
-- [x] 2.2 `cd szczur-radar-web && npm run build` przechodzi (typy)
+- [x] 2.1 `cd szczur-radar-web && npm test` przechodzi — 89f2552d
+- [x] 2.2 `cd szczur-radar-web && npm run build` przechodzi (typy) — 89f2552d
 
 ### Phase 3: UI dzwonka, E2E i dokumentacja
 
 #### Automated
 
-- [ ] 3.1 `cd szczur-radar-web && npm test` przechodzi (w tym `styleContract.test.ts`)
-- [ ] 3.2 `cd szczur-radar-web && npm run build` przechodzi
-- [ ] 3.3 `cd szczur-radar-web && npm run e2e` przechodzi
-- [ ] 3.4 `cd szczur-radar-web && npm run visual:docker` przechodzi z zaktualizowanymi wzorcami
+- [x] 3.1 `cd szczur-radar-web && npm test` przechodzi (w tym `styleContract.test.ts`)
+- [x] 3.2 `cd szczur-radar-web && npm run build` przechodzi
+- [x] 3.3 `cd szczur-radar-web && npm run e2e` przechodzi
+- [x] 3.4 `cd szczur-radar-web && npm run visual:docker` przechodzi z zaktualizowanymi wzorcami
 - [ ] 3.6 Agent na `/admin` w PR env (`playwright-cli`): nieprzeczytane nie ma „Usuń”; po oznaczeniu i usunięciu pozycja nie wraca po przeładowaniu, licznik poprawny
 
 #### Manual
