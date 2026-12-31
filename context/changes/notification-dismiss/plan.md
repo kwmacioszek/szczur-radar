@@ -268,15 +268,15 @@ Brak istotnych: tabela jest mała, lista ma limit 10, a filtr `deleted_at IS NUL
 
 #### Automated
 
-- [x] 1.1 `cd szczur-radar-api && ./mvnw -B verify` przechodzi (w tym NotificationsIT, JpaSchemaIT, SpaRulesTest)
-- [x] 1.2 `cd szczur-radar-web && npm test -- src/contract` przechodzi z nowym kodem błędu
+- [x] 1.1 `cd szczur-radar-api && ./mvnw -B verify` przechodzi (w tym NotificationsIT, JpaSchemaIT, SpaRulesTest) — ce176035
+- [x] 1.2 `cd szczur-radar-web && npm test -- src/contract` przechodzi z nowym kodem błędu — ce176035
 
 ### Phase 2: SPA — klient, store i atrapa
 
 #### Automated
 
-- [ ] 2.1 `cd szczur-radar-web && npm test` przechodzi
-- [ ] 2.2 `cd szczur-radar-web && npm run build` przechodzi (typy)
+- [x] 2.1 `cd szczur-radar-web && npm test` przechodzi
+- [x] 2.2 `cd szczur-radar-web && npm run build` przechodzi (typy)
 
 ### Phase 3: UI dzwonka, E2E i dokumentacja
 

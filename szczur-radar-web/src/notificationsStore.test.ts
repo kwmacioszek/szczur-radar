@@ -3,6 +3,7 @@ import { ApiError } from './api/client'
 import {
   type AdminNotification,
   type NotificationList,
+  dismissNotification,
   fetchNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -10,6 +11,7 @@ import {
 import { clearSession, resetSession, setSession } from './auth/session'
 import {
   FRESH_MS,
+  dismissNotificationById,
   isAdminPath,
   loadNotifications,
   markAllNotificationsAsRead,
@@ -26,6 +28,7 @@ vi.mock('./api/notifications', () => ({
   fetchNotifications: vi.fn(),
   markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(),
+  dismissNotification: vi.fn(),
 }))
 
 const ADMIN = { id: '1', email: 'admin@example.com', role: 'admin' } as const
@@ -50,6 +53,15 @@ function pending(): { answer: (value: NotificationList) => void } {
   return control
 }
 
+/** A dismissal the test lets the server answer. */
+function pendingDismissal(): { answer: () => void } {
+  const control = { answer: () => {} }
+  vi.mocked(dismissNotification).mockReturnValueOnce(new Promise((resolve) => (control.answer = () => resolve())))
+  return control
+}
+
+const READ_AT = '2026-10-15T08:00:00Z'
+
 describe('notificationsStore', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -57,6 +69,7 @@ describe('notificationsStore', () => {
     vi.mocked(fetchNotifications).mockReset().mockResolvedValue(list([notification('a')]))
     vi.mocked(markNotificationRead).mockReset().mockResolvedValue(undefined)
     vi.mocked(markAllNotificationsRead).mockReset().mockResolvedValue(undefined)
+    vi.mocked(dismissNotification).mockReset().mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -169,6 +182,86 @@ describe('notificationsStore', () => {
     // Not fresh after a reset: the next refresh reads.
     refreshNotifications()
     expect(fetchNotifications).toHaveBeenCalledTimes(3)
+  })
+
+  it('takes a dismissed notification off the list, then fills the list from a new read', async () => {
+    vi.mocked(fetchNotifications).mockResolvedValue(list([notification('a'), notification('b', READ_AT)], 7))
+    await loadNotifications()
+    const again = pending()
+
+    await dismissNotificationById('b')
+    expect(dismissNotification).toHaveBeenCalledExactlyOnceWith('b')
+    expect(notifications.value.map((item) => item.id)).toEqual(['a'])
+    expect(unreadNotifications.value).toBe(7)
+    expect(fetchNotifications).toHaveBeenCalledTimes(2)
+
+    again.answer(list([notification('a'), notification('older', READ_AT)], 7))
+    await settle()
+    expect(notifications.value.map((item) => item.id)).toEqual(['a', 'older'])
+    expect(unreadNotifications.value).toBe(7)
+  })
+
+  it('drops a read started before a dismissal that answers after it', async () => {
+    const before = list([notification('a'), notification('b', READ_AT)])
+    vi.mocked(fetchNotifications).mockResolvedValue(before)
+    await loadNotifications()
+    const older = pending()
+    void loadNotifications()
+    // The read after the dismissal gets no answer here, so it cannot hide what the older one does.
+    pending()
+
+    await dismissNotificationById('b')
+    older.answer(before)
+    await settle()
+    expect(fetchNotifications).toHaveBeenCalledTimes(3)
+    expect(notifications.value.map((item) => item.id)).toEqual(['a'])
+  })
+
+  it('drops a read started before a dismissal that answers while the dismissal is under way', async () => {
+    vi.mocked(fetchNotifications).mockResolvedValue(list([notification('a'), notification('b', READ_AT)]))
+    await loadNotifications()
+    const older = pending()
+    void loadNotifications()
+    const dismissal = pendingDismissal()
+    const dismissing = dismissNotificationById('b')
+
+    older.answer(list([notification('late'), notification('a'), notification('b', READ_AT)]))
+    await settle()
+    expect(notifications.value.map((item) => item.id)).toEqual(['a', 'b'])
+    expect(unreadNotifications.value).toBe(1)
+
+    pending()
+    dismissal.answer()
+    await dismissing
+    expect(notifications.value.map((item) => item.id)).toEqual(['a'])
+  })
+
+  it('keeps the list and the count when the server refuses a dismissal', async () => {
+    vi.mocked(fetchNotifications).mockResolvedValue(list([notification('a'), notification('b', READ_AT)], 7))
+    await loadNotifications()
+
+    vi.mocked(dismissNotification).mockRejectedValueOnce(new ApiError(500, 'internal_error'))
+    await expect(dismissNotificationById('b')).rejects.toThrow(ApiError)
+    await settle()
+    expect(notifications.value.map((item) => item.id)).toEqual(['a', 'b'])
+    expect(unreadNotifications.value).toBe(7)
+    expect(fetchNotifications).toHaveBeenCalledTimes(1)
+  })
+
+  it('changes nothing when a dismissal is answered after a reset', async () => {
+    vi.mocked(fetchNotifications).mockResolvedValue(list([notification('b', READ_AT)]))
+    await loadNotifications()
+    const dismissal = pendingDismissal()
+    const dismissing = dismissNotificationById('b')
+
+    resetNotifications()
+    // The list read after the reset still has the notification, so taking it off would show.
+    await loadNotifications()
+    dismissal.answer()
+    await dismissing
+    await settle()
+    expect(notifications.value.map((item) => item.id)).toEqual(['b'])
+    expect(fetchNotifications).toHaveBeenCalledTimes(2)
   })
 
   it('is forgotten when the session ends or another account logs in, not when the same one does', async () => {

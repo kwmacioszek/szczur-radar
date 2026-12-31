@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchNotifications, markAllNotificationsRead, markNotificationRead } from './notifications'
+import { dismissNotification, fetchNotifications, markAllNotificationsRead, markNotificationRead } from './notifications'
 
 function respond(status: number, body?: unknown) {
   // A new Response per call: a body can be read only once.
@@ -41,6 +41,17 @@ describe('notifications API', () => {
     const fetchMock = respond(204)
     await expect(markAllNotificationsRead()).resolves.toBeUndefined()
     expect(sent(fetchMock)).toEqual({ path: '/api/admin/notifications/read', method: 'POST', body: undefined })
+  })
+
+  it('dismisses one notification by its encoded id, without a body', async () => {
+    const fetchMock = respond(204)
+    await expect(dismissNotification('a/b')).resolves.toBeUndefined()
+    expect(sent(fetchMock)).toEqual({ path: '/api/admin/notifications/a%2Fb', method: 'DELETE', body: undefined })
+  })
+
+  it('says an unread notification cannot be dismissed', async () => {
+    respond(409, { detail: 'notification_unread' })
+    await expect(dismissNotification('x')).rejects.toMatchObject({ status: 409, detail: 'notification_unread' })
   })
 
   it("says another admin's or an unknown notification is not found", async () => {

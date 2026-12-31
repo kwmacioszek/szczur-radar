@@ -156,6 +156,8 @@ const ok = (api: MockApi, method: string, path: string, body?: unknown) => answe
 const id = (kind: number, n: number) => `00000000-0000-4000-8000-${String(kind).padStart(4, '0')}${String(n).padStart(8, '0')}`
 const RUN_1 = id(1, 1)
 const NOTIFICATION_1 = id(2, 1)
+/** The one notification that is read from the start. */
+const NOTIFICATION_READ = id(2, 6)
 const FAILED_1 = id(3, 1)
 const FAILED_DEAD = id(3, 3)
 const POST_0 = id(4, 0)
@@ -664,6 +666,7 @@ const ROUTES_WITHOUT_SHAPE: Request[] = [
   { method: 'GET', path: `/api/posts/${POST_0}/raw` },
   { method: 'POST', path: '/api/admin/notifications/read' },
   { method: 'POST', path: `/api/admin/notifications/${NOTIFICATION_1}/read` },
+  { method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}` },
 ]
 
 /** The routes behind a session: every request of ROUTES (once per method and path) but the public ones. */
@@ -746,6 +749,14 @@ const ROWS: Row[] = [
   { name: 'a notification id that is no UUID', method: 'POST', path: '/api/admin/notifications/n-skipped/read', status: 400, detail: 'invalid_request' },
   { name: 'an unknown notification', method: 'POST', path: `/api/admin/notifications/${UNKNOWN}/read`, status: 404, detail: 'not_found' },
   { name: 'a known notification is read', method: 'POST', path: `/api/admin/notifications/${NOTIFICATION_1}/read`, status: 204 },
+  { name: 'dismissing a notification id that is no UUID', method: 'DELETE', path: '/api/admin/notifications/n-skipped', status: 400, detail: 'invalid_request' },
+  { name: 'dismissing "read", which is no id', method: 'DELETE', path: '/api/admin/notifications/read', status: 400, detail: 'invalid_request' },
+  { name: 'dismissing an unknown notification', method: 'DELETE', path: `/api/admin/notifications/${UNKNOWN}`, status: 404, detail: 'not_found' },
+  { name: 'dismissing in NOTIFICATIONS none', constants: { NOTIFICATIONS: 'none' }, method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 404, detail: 'not_found' },
+  { name: 'dismissing an unread notification', method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_1}`, status: 409, detail: 'notification_unread' },
+  { name: 'dismissing a read notification', method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 204 },
+  { name: 'dismissing a dismissed notification', given: [{ method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 204 }], method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 204 },
+  { name: 'reading a dismissed notification', given: [{ method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 204 }], method: 'POST', path: `/api/admin/notifications/${NOTIFICATION_READ}/read`, status: 204 },
 
   // the page limits of the four lists
   ...['/api/posts', PIPELINE_RUNS, '/api/admin/posts/failed', '/api/targets'].flatMap((path) => [
@@ -1415,6 +1426,29 @@ describe('dev/mock-api.js behaves like the API', () => {
       total: number
     }
     expect(empty).toMatchObject({ items: [], total: 0 })
+  })
+
+  it('a dismissed notification is off the list for good, and an unread one stays until it is read', async () => {
+    const api = await installMock()
+    const listed = async () => {
+      const { unread, items } = (await ok(api, 'GET', '/api/admin/notifications')) as { unread: number; items: { id: string }[] }
+      return { unread, ids: items.map((item) => item.id) }
+    }
+    expect(await listed()).toEqual({ unread: 5, ids: [1, 2, 3, 4, 5, 6].map((n) => id(2, n)) })
+
+    await answered(api, 204, 'DELETE', `/api/admin/notifications/${NOTIFICATION_READ}`)
+    expect(await listed()).toEqual({ unread: 5, ids: [1, 2, 3, 4, 5].map((n) => id(2, n)) })
+
+    await answered(api, 409, 'DELETE', `/api/admin/notifications/${NOTIFICATION_1}`)
+    expect(await listed()).toEqual({ unread: 5, ids: [1, 2, 3, 4, 5].map((n) => id(2, n)) })
+    await answered(api, 204, 'POST', `/api/admin/notifications/${NOTIFICATION_1}/read`)
+    await answered(api, 204, 'DELETE', `/api/admin/notifications/${NOTIFICATION_1}`)
+    expect(await listed()).toEqual({ unread: 4, ids: [2, 3, 4, 5].map((n) => id(2, n)) })
+
+    // Neither marking brings a dismissed one back.
+    await answered(api, 204, 'POST', `/api/admin/notifications/${NOTIFICATION_READ}/read`)
+    await answered(api, 204, 'POST', '/api/admin/notifications/read')
+    expect(await listed()).toEqual({ unread: 0, ids: [2, 3, 4, 5].map((n) => id(2, n)) })
   })
 
   it('a started range is the newest run, behind a retry run when posts are left', async () => {
