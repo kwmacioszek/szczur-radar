@@ -290,4 +290,4 @@ Brak istotnych: tabela jest mała, lista ma limit 10, a filtr `deleted_at IS NUL
 
 #### Manual
 
-- [ ] 3.5 Zrzuty dzwonka z przyciskiem „Usuń” (oba motywy, 375 px; stany default, hover, focus-visible, error) zaakceptowane przez właściciela
+- [x] 3.5 Zrzuty dzwonka z przyciskiem „Usuń” (oba motywy, 375 px; stany default, hover, focus-visible, error) zaakceptowane przez właściciela — 5b2c051d
