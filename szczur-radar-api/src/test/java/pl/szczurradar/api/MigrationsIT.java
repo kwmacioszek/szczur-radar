@@ -36,7 +36,7 @@ class MigrationsIT {
 		List<Map<String, Object>> history = jdbc.queryForList(
 				"SELECT version, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 		assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4", "5", "6", "7",
-				"8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19");
+				"8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20");
 		assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
 	}
 
@@ -347,7 +347,7 @@ class MigrationsIT {
 	void notificationsHaveNamedConstraintsAndTheirIndex() {
 		assertThat(constraintsOf("notifications")).contains("notifications_pkey", "fk_notifications_recipient",
 				"fk_notifications_run", "ck_notifications_kind", "ck_notifications_run",
-				"uq_notifications_recipient_kind_run");
+				"uq_notifications_recipient_kind_run", "ck_notifications_deleted_read");
 		assertThat(jdbc.queryForList("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'", String.class))
 			.contains("ix_notifications_recipient_created");
 	}
@@ -367,6 +367,21 @@ class MigrationsIT {
 		assertRejected(notificationInsert(recipient, "run_attention", null), "ck_notifications_run");
 		assertRejected(notificationInsert(recipient, "run_attention", UUID.randomUUID()), "fk_notifications_run");
 		assertRejected(notificationInsert(UUID.randomUUID(), "run_attention", run), "fk_notifications_recipient");
+	}
+
+	@Test
+	void onlyAReadNotificationIsDismissedAndItsRowKeepsTheKey() {
+		UUID recipient = user("notification-dismissed@example.com");
+		UUID run = run(user("notification-dismissed-run@example.com"), "failed");
+		jdbc.update(notificationInsert(recipient, "run_attention", run));
+		assertThat(jdbc.queryForMap("SELECT deleted_at FROM notifications WHERE recipient_id = ?", recipient))
+			.containsEntry("deleted_at", null);
+
+		assertRejected("UPDATE notifications SET deleted_at = now() WHERE recipient_id = '" + recipient + "'",
+				"ck_notifications_deleted_read");
+		jdbc.update("UPDATE notifications SET read_at = now(), deleted_at = now() WHERE recipient_id = ?", recipient);
+
+		assertRejected(notificationInsert(recipient, "run_attention", run), "uq_notifications_recipient_kind_run");
 	}
 
 	@Test

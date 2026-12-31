@@ -279,7 +279,8 @@ class JpaSchemaIT {
 		assertThat(loaded.getRunId()).isEqualTo(run.getId());
 		assertThat(loaded.getCreatedAt()).isNotNull();
 		assertThat(loaded.getReadAt()).isNull();
-		assertThat(notifications.countByRecipientIdAndReadAtIsNull(admin.getId())).isOne();
+		assertThat(loaded.getDeletedAt()).isNull();
+		assertThat(notifications.countByRecipientIdAndReadAtIsNullAndDeletedAtIsNull(admin.getId())).isOne();
 		assertThat(jdbc.queryForObject("SELECT kind FROM notifications WHERE id = ?", String.class, loaded.getId()))
 			.isEqualTo("run_attention");
 
@@ -288,7 +289,11 @@ class JpaSchemaIT {
 		assertThat(readAt).isNotNull();
 		assertThat(notifications.markRead(loaded.getId(), admin.getId())).isOne();
 		assertThat(notifications.findById(loaded.getId()).orElseThrow().getReadAt()).isEqualTo(readAt);
-		assertThat(notifications.countByRecipientIdAndReadAtIsNull(admin.getId())).isZero();
+		assertThat(notifications.countByRecipientIdAndReadAtIsNullAndDeletedAtIsNull(admin.getId())).isZero();
+
+		assertThat(notifications.dismiss(loaded.getId(), admin.getId())).isOne();
+		assertThat(notifications.findById(loaded.getId()).orElseThrow().getDeletedAt()).isNotNull();
+		assertThat(notifications.findLatest(admin.getId(), 10)).isEmpty();
 	}
 
 	private static Provenance modelProvenance() {

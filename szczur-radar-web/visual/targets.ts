@@ -763,6 +763,17 @@ function groupOption(region: Locator): Locator {
 }
 
 /**
+ * "Usuń" of the first read notification in the open list of „Dzwoneczek”: other samples of the section have the button
+ * too, so the sample is found by its title.
+ */
+function dismissButton(region: Locator): Locator {
+  return region
+    .getByRole('listitem')
+    .filter({ hasText: 'Otwarty z listą' })
+    .getByRole('button', { name: 'Usuń powiadomienie: zakres dat, 15.10.2026, 03:30', exact: true })
+}
+
+/**
  * A cell of a run's row in the runs table of „Tabela”, in its second column, which is in the frame at 375 px: the
  * pointer over it is over the row, and the frame does not scroll sideways to bring it into view.
  */
@@ -896,6 +907,20 @@ export const STATES: readonly State[] = [
     risk: 'pierścień fokusu niewybranej opcji grupy opcji nie zmienia wyglądu',
     region: 'Grupa opcji',
     control: groupOption,
+    state: 'focus',
+  },
+  {
+    name: 'state-dzwoneczek-usun-hover',
+    risk: 'hover „Usuń” przy powiadomieniu nie zmienia wyglądu',
+    region: 'Dzwoneczek',
+    control: dismissButton,
+    state: 'hover',
+  },
+  {
+    name: 'state-dzwoneczek-usun-focus',
+    risk: 'pierścień fokusu „Usuń” przy powiadomieniu nie zmienia wyglądu',
+    region: 'Dzwoneczek',
+    control: dismissButton,
     state: 'focus',
   },
   {

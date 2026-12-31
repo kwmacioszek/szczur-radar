@@ -54,3 +54,11 @@ export function markNotificationRead(id: string): Promise<void> {
 export function markAllNotificationsRead(): Promise<void> {
   return apiFetch<void>('/api/admin/notifications/read', { method: 'POST' })
 }
+
+/**
+ * Dismisses one read notification for good (204 also when it already was); 404 `not_found` for an unknown id or another
+ * admin's, 409 `notification_unread` for an unread one, which stays.
+ */
+export function dismissNotification(id: string): Promise<void> {
+  return apiFetch<void>(`/api/admin/notifications/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}

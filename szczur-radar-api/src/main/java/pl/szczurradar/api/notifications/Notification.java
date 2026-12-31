@@ -11,8 +11,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A notification of one recipient ({@code notifications}, owned by Flyway,
- * {@code V9__create_notifications.sql}), with its own read time. Rows are created and marked read only
- * by the statements of {@link NotificationRepository}; JPA only reads them.
+ * {@code V9__create_notifications.sql}), with its own read time. Rows are created, marked read and
+ * dismissed only by the statements of {@link NotificationRepository}; JPA only reads them.
  */
 @Entity
 @Table(name = "notifications")
@@ -38,6 +38,13 @@ public class Notification {
 	/** When its recipient read it; {@code null} while unread. */
 	@Column(name = "read_at", insertable = false, updatable = false)
 	private @Nullable Instant readAt;
+
+	/**
+	 * When its recipient dismissed it; {@code null} while active. Only a read one can be dismissed
+	 * ({@code ck_notifications_deleted_read}).
+	 */
+	@Column(name = "deleted_at", insertable = false, updatable = false)
+	private @Nullable Instant deletedAt;
 
 	/** For JPA. */
 	protected Notification() {
@@ -65,6 +72,10 @@ public class Notification {
 
 	public @Nullable Instant getReadAt() {
 		return readAt;
+	}
+
+	public @Nullable Instant getDeletedAt() {
+		return deletedAt;
 	}
 
 }

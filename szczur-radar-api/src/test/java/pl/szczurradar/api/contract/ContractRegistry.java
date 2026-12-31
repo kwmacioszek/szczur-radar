@@ -78,7 +78,8 @@ final class ContractRegistry {
 			"POST /api/auth/logout", "204 without a body",
 			"POST /api/auth/activation", "204 without a body",
 			"POST /api/admin/notifications/{id}/read", "204 without a body",
-			"POST /api/admin/notifications/read", "204 without a body");
+			"POST /api/admin/notifications/read", "204 without a body",
+			"DELETE /api/admin/notifications/{id}", "204 without a body");
 
 	private ContractRegistry() {
 	}

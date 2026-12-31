@@ -133,6 +133,62 @@ test('powiadomienie z dzwonka otwiera przebieg i zmniejsza licznik', async ({ pa
   await expect(banner.getByRole('button', { name: 'Powiadomienia, 4 nieprzeczytane', exact: true })).toBeVisible()
 })
 
+test('przeczytane powiadomienie usuwa się z dzwonka i nie wraca po przeładowaniu', async ({ page }) => {
+  await page.goto('/admin')
+  const banner = page.getByRole('banner')
+  const bell = banner.getByRole('button', { name: 'Powiadomienia, 5 nieprzeczytanych', exact: true })
+  const panel = banner.getByRole('region', { name: 'Powiadomienia', exact: true })
+  const links = panel.getByRole('link')
+  // Notification 6, the oldest and the only read one (dev/mock-api.js).
+  const dismiss = panel.getByRole('button', { name: 'Usuń powiadomienie: zakres dat, 13.10.2026, 02:52', exact: true })
+  await bell.press('Enter')
+  await expect(links).toHaveCount(6)
+  await expect(panel.getByRole('button', { name: /^Usuń powiadomienie: / })).toHaveCount(1)
+
+  await links.last().focus()
+  await page.keyboard.press('Tab')
+  await expect(dismiss).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  await expect(dismiss).toHaveCount(0)
+  await expect(links).toHaveCount(5)
+  // No next one: the focus is back on the bell, whose name still counts 5 unread, and the list stays open.
+  await expect(bell).toBeFocused()
+  await expect(bell).toHaveAttribute('aria-expanded', 'true')
+
+  // The mock lives in the test's process, so what it has dismissed outlives the page.
+  await page.reload()
+  await bell.click()
+  await expect(links).toHaveCount(5)
+  await expect(dismiss).toHaveCount(0)
+})
+
+test.describe('usuwanie powiadomienia się nie udaje', () => {
+  // A low window: the six notifications do not fit in the panel, and the read one is the last.
+  test.use({ modes: { NOTIFICATIONS: 'dismiss-error' }, viewport: { width: 375, height: 500 } })
+
+  test('komunikat o nieudanym usunięciu widać także na dole przewiniętej listy', async ({ page }) => {
+    await page.goto('/admin')
+    const banner = page.getByRole('banner')
+    const panel = banner.getByRole('region', { name: 'Powiadomienia', exact: true })
+    const dismiss = panel.getByRole('button', { name: 'Usuń powiadomienie: zakres dat, 13.10.2026, 02:52', exact: true })
+    const title = panel.getByText('Powiadomienia', { exact: true })
+    await banner.getByRole('button', { name: 'Powiadomienia, 5 nieprzeczytanych', exact: true }).click()
+    await dismiss.focus()
+    await expect(title).not.toBeInViewport()
+
+    await page.keyboard.press('Space')
+
+    const alert = panel.getByRole('alert')
+    await expect(alert).toHaveText('Nie udało się usunąć powiadomienia.')
+    await expect(alert).toBeInViewport({ ratio: 1 })
+    // The list is still scrolled, the notification stays, and its button has the focus back.
+    await expect(title).not.toBeInViewport()
+    await expect(dismiss).toBeFocused()
+    await expect(dismiss).toBeInViewport({ ratio: 1 })
+  })
+})
+
 test.describe('części panelu', () => {
   const region = (page: Page, name: string) => page.getByRole('main').getByRole('region', { name, exact: true })
   const parts = (page: Page) => page.getByRole('main').getByRole('navigation', { name: 'Panel admina', exact: true })

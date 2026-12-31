@@ -5,7 +5,7 @@
 
 export const MOCK_MODE_VALUES = {
   MODE: ['data', 'loading', 'error', 'empty', 'loading-next', 'error-next', 'raw-loading', 'raw-error'],
-  NOTIFICATIONS: ['unread', 'none', 'error'],
+  NOTIFICATIONS: ['unread', 'none', 'error', 'dismiss-error'],
   AUTH: ['admin', 'user', 'anonymous'],
   LOGIN: ['ok', 'invalid', 'limited'],
   START: ['accepted', 'busy', 'not_configured'],

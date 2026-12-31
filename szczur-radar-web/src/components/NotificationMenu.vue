@@ -8,7 +8,7 @@
 import { onBeforeUnmount, useId, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AdminNotification } from '../api/notifications'
-import { formatRelative, label, plural } from '../labels'
+import { formatDateTime, formatRelative, label, plural } from '../labels'
 import { runStatusLabel, runTone } from '../runs'
 import AppButton from './AppButton.vue'
 import AppIcon from './AppIcon.vue'
@@ -29,8 +29,12 @@ const props = withDefaults(
     markingAll?: boolean
     /** The last "Oznacz wszystkie jako przeczytane" failed. */
     markAllFailed?: boolean
+    /** The id of the notification being dismissed; its "Usuń" is busy. */
+    dismissing?: string | null
+    /** The last "Usuń" failed. */
+    dismissFailed?: boolean
   }>(),
-  { now: () => Date.now(), markingAll: false, markAllFailed: false },
+  { now: () => Date.now(), markingAll: false, markAllFailed: false, dismissing: null, dismissFailed: false },
 )
 
 const emit = defineEmits<{
@@ -38,6 +42,8 @@ const emit = defineEmits<{
   select: [notification: AdminNotification]
   retry: []
   markAll: []
+  /** "Usuń" of a read notification. */
+  dismiss: [notification: AdminNotification]
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -45,6 +51,8 @@ const open = defineModel<boolean>('open', { default: false })
 const router = useRouter()
 const root = useTemplateRef<HTMLElement>('root')
 const toggle = useTemplateRef<InstanceType<typeof AppButton>>('toggle')
+const panel = useTemplateRef<HTMLElement>('panel')
+const list = useTemplateRef<HTMLUListElement>('list')
 const id = useId()
 const panelId = `${id}-panel`
 const titleId = `${id}-title`
@@ -55,6 +63,40 @@ function unreadText(count: number): string {
 
 function focusToggle(): void {
   ;(toggle.value?.$el as HTMLElement | undefined)?.focus()
+}
+
+/** The panel is open and the focus is in it, or nowhere: a button that was disabled or taken away has lost it. */
+function holdsFocus(): boolean {
+  const active = document.activeElement
+  return open.value && (active === null || active === document.body || !!panel.value?.contains(active))
+}
+
+/** Focuses the first control matching `selector` in the notification's row; the bell without such a row or control. */
+function focusInRow(notificationId: string | undefined, selector: string): void {
+  const index = props.items.findIndex((item) => item.id === notificationId)
+  const control = list.value?.children[index]?.querySelector<HTMLElement>(selector)
+  if (control) control.focus()
+  else focusToggle()
+}
+
+/** Focuses the notification's link, else its "Usuń"; the bell when it has neither or is not on the list. */
+function focusItem(notificationId: string | undefined): void {
+  focusInRow(notificationId, 'a, button')
+}
+
+/**
+ * Focuses "Usuń" of the notification; the bell when it is no longer on the list. The focus alone does not scroll to a
+ * button that the message of the failure covers.
+ */
+function focusDismiss(notificationId: string): void {
+  focusInRow(notificationId, 'button')
+  document.activeElement?.scrollIntoView({ block: 'nearest' })
+}
+
+/** The run's kind and the exact time: two notifications of one hour still have different names. */
+function dismissName(item: AdminNotification): string {
+  const when = formatDateTime(item.createdAt)
+  return `Usuń powiadomienie: ${item.run ? `${label('runKind', item.run.kind)}, ${when}` : when}`
 }
 
 function runHref(runId: string): string {
@@ -102,7 +144,7 @@ function listen(on: boolean): void {
 watch(open, listen, { immediate: true })
 onBeforeUnmount(() => listen(false))
 
-defineExpose({ focusToggle })
+defineExpose({ focusToggle, holdsFocus, focusItem, focusDismiss })
 </script>
 
 <template>
@@ -121,6 +163,7 @@ defineExpose({ focusToggle })
     <div
       v-show="open"
       :id="panelId"
+      ref="panel"
       class="panel"
       role="region"
       :aria-labelledby="titleId"
@@ -141,13 +184,16 @@ defineExpose({ focusToggle })
       <StatusMessage v-if="props.markAllFailed" tone="error" class="message">
         Nie udało się oznaczyć powiadomień jako przeczytanych.
       </StatusMessage>
+      <StatusMessage v-if="props.dismissFailed" tone="error" class="message dismiss-error">
+        Nie udało się usunąć powiadomienia.
+      </StatusMessage>
       <p v-if="props.state === 'loading'" class="loading">Wczytywanie…</p>
       <template v-else-if="props.state === 'error'">
         <StatusMessage tone="error" class="message">Nie udało się wczytać powiadomień.</StatusMessage>
         <AppButton @click="retry">Spróbuj ponownie</AppButton>
       </template>
       <p v-else-if="props.items.length === 0" class="empty">Brak powiadomień.</p>
-      <ul v-else class="items">
+      <ul v-else ref="list" class="items">
         <li v-for="item in props.items" :key="item.id" :class="{ unread: !item.readAt }">
           <a v-if="item.run" class="item" :href="runHref(item.run.id)" @click="choose($event, item)">
             <span class="item-head">
@@ -165,6 +211,16 @@ defineExpose({ focusToggle })
               <time :datetime="item.createdAt">{{ formatRelative(item.createdAt, props.now) }}</time>
             </span>
           </span>
+          <!-- Beside the link, never in it. While busy the work mark takes the place of the text: the row keeps its widths. -->
+          <AppButton
+            v-if="item.readAt"
+            class="dismiss"
+            :aria-label="dismissName(item)"
+            :busy="props.dismissing === item.id"
+            @click="emit('dismiss', item)"
+          >
+            <template v-if="props.dismissing !== item.id">Usuń</template>
+          </AppButton>
         </li>
       </ul>
     </div>
@@ -239,10 +295,24 @@ defineExpose({ focusToggle })
   margin-block: var(--space-3);
 }
 
+/* "Usuń" may stand far down a scrolled list: its message stays at the top of the panel, over the list. The margin the
+   button is scrolled into view with (.dismiss) keeps it out from under the message. Over the panel's padding, so no
+   strip of the list shows above it. */
+.panel .dismiss-error {
+  position: sticky;
+  top: calc(-1 * var(--space-3));
+  z-index: 1;
+}
+
 .items {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.items li {
+  display: flex;
+  align-items: center;
 }
 
 .items li + li {
@@ -251,6 +321,8 @@ defineExpose({ focusToggle })
 
 .item {
   display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
   gap: var(--space-0);
   padding: var(--space-2) var(--space-1);
@@ -279,5 +351,22 @@ a.item:hover {
 .item-meta {
   color: var(--text);
   font-size: var(--font-size-sm);
+}
+
+/* Quiet: up to ten of them stand under each other, so the edge shows only when pointed at. As tall as any button. */
+.dismiss {
+  flex: none;
+  min-width: calc(var(--control-height) + var(--space-4));
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  /* Two lines of the message of a failure at 320 px, with its margins. */
+  scroll-margin-top: 6rem;
+}
+
+.dismiss:hover:not(:disabled) {
+  border-color: var(--border);
+  color: var(--text-h);
 }
 </style>

@@ -48,11 +48,11 @@ import pl.szczurradar.api.user.SystemAccount;
 
 /**
  * The admins' notifications about runs that need attention: who gets one from
- * {@link RunNotifications#runEnded}, that a second report adds none, and the logged-in admin's list and
- * read marks ({@code /api/admin/notifications}), and the operator alert of an admin's run that needs
- * attention, raised once to the server's queue (here a mock) — not for a run whose only reason is a dead
- * post, which the night's summary counts (S-34). Runs are written as the pipeline leaves
- * them. Every test has its own admins, so the notifications about other tests' runs (which every admin
+ * {@link RunNotifications#runEnded}, that a second report adds none, also after a dismissal, the logged-in
+ * admin's list, read marks and dismissals ({@code /api/admin/notifications}), and the operator alert of an
+ * admin's run that needs attention, raised once to the server's queue (here a mock) — not for a run whose
+ * only reason is a dead post, which the night's summary counts (S-34). Runs are written as the pipeline
+ * leaves them. Every test has its own admins, so the notifications about other tests' runs (which every admin
  * of this database gets) never reach its assertions.
  */
 @SpringBootTest(properties = MigrateCommand.ENABLE_FLYWAY)
@@ -266,6 +266,106 @@ class NotificationsIT {
 	}
 
 	@Test
+	void anAdminDismissesTheirOwnReadNotificationAndAgainKeepsTheFirstTime() {
+		UUID own = notificationId(admin, notifiedRuns(1).getFirst());
+		assertThat(read(admin, own)).hasStatus(HttpStatus.NO_CONTENT);
+		Timestamp readAt = readAt(own);
+
+		assertThat(dismiss(admin, own)).hasStatus(HttpStatus.NO_CONTENT);
+
+		Timestamp deletedAt = deletedAt(own);
+		assertThat(deletedAt).isNotNull();
+		assertThat(list(admin)).bodyJson().isStrictlyEqualTo("{\"unread\":0,\"items\":[]}");
+		// Dismissed again: still 204, the first time stays.
+		assertThat(dismiss(admin, own)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(deletedAt(own)).isEqualTo(deletedAt);
+		// Read again: still 204, it stays dismissed with its first read time.
+		assertThat(read(admin, own)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(readAt(own)).isEqualTo(readAt);
+		assertThat(deletedAt(own)).isEqualTo(deletedAt);
+	}
+
+	@Test
+	void dismissingAnotherAdminsOrAnUnknownNotificationIsNotFound() {
+		UUID run = notifiedRuns(1).getFirst();
+		UUID others = notificationId(otherAdmin, run);
+		assertThat(read(otherAdmin, others)).hasStatus(HttpStatus.NO_CONTENT);
+
+		assertThat(dismiss(admin, others)).hasStatus(HttpStatus.NOT_FOUND)
+			.bodyJson()
+			.isStrictlyEqualTo("{\"detail\":\"not_found\"}");
+
+		assertThat(deletedAt(others)).isNull();
+		assertThat(list(otherAdmin)).bodyJson()
+			.extractingPath("$.items[*].id")
+			.asArray()
+			.containsExactly(others.toString());
+		assertThat(dismiss(admin, UUID.randomUUID())).hasStatus(HttpStatus.NOT_FOUND)
+			.bodyJson()
+			.isStrictlyEqualTo("{\"detail\":\"not_found\"}");
+		assertThat(mvc.delete().uri(NOTIFICATIONS + "/not-a-uuid").with(as(admin)))
+			.hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson()
+			.isStrictlyEqualTo("{\"detail\":\"invalid_request\"}");
+	}
+
+	@Test
+	void anUnreadNotificationCannotBeDismissedAndStaysActive() {
+		UUID own = notificationId(admin, notifiedRuns(1).getFirst());
+
+		assertThat(dismiss(admin, own)).hasStatus(HttpStatus.CONFLICT)
+			.bodyJson()
+			.isStrictlyEqualTo("{\"detail\":\"notification_unread\"}");
+
+		assertThat(deletedAt(own)).isNull();
+		MvcTestResult list = list(admin);
+		assertThat(list).bodyJson().extractingPath("$.unread").isEqualTo(1);
+		assertThat(list).bodyJson().extractingPath("$.items[*].id").asArray().containsExactly(own.toString());
+	}
+
+	@Test
+	void anOlderNotificationTakesThePlaceOfADismissedOneAndTheUnreadCountStays() {
+		List<UUID> runs = notifiedRuns(12);
+		UUID dismissed = runs.get(6);
+		UUID notification = notificationId(admin, dismissed);
+		assertThat(read(admin, notification)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(list(admin)).bodyJson().extractingPath("$.unread").isEqualTo(11);
+
+		assertThat(dismiss(admin, notification)).hasStatus(HttpStatus.NO_CONTENT);
+
+		// The ten newest of the eleven left: runs.get(1), beyond the list before, is its last now.
+		List<String> expected = runs.reversed()
+			.stream()
+			.filter(run -> !run.equals(dismissed))
+			.limit(10)
+			.map(UUID::toString)
+			.toList();
+		assertThat(expected).last().isEqualTo(runs.get(1).toString());
+		MvcTestResult list = list(admin);
+		assertThat(list).bodyJson().extractingPath("$.unread").isEqualTo(11);
+		assertThat(list).bodyJson()
+			.extractingPath("$.items[*].run.id")
+			.asArray()
+			.containsExactlyElementsOf(expected);
+	}
+
+	@Test
+	void aRunReportedAgainNeitherBringsBackADismissedNotificationNorAlertsAgain() {
+		UUID run = run("failed", 0, 0, 0, admin);
+		runNotifications.runEnded(run);
+		UUID own = notificationId(admin, run);
+		assertThat(read(admin, own)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(dismiss(admin, own)).hasStatus(HttpStatus.NO_CONTENT);
+
+		runNotifications.runEnded(run);
+
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE recipient_id = ? AND run_id = ?",
+				Integer.class, admin, run)).isOne();
+		assertThat(deletedAt(own)).isNotNull();
+		verify(alerts, times(1)).raise(eq(AlertEvent.RUN_NEEDS_ATTENTION), eq(run), any());
+	}
+
+	@Test
 	void theListMatchesTheSharedContract() {
 		List<UUID> runs = notifiedRuns(2);
 		// The newest: interrupted by a deploy, with its cause and error; still unread.
@@ -343,12 +443,20 @@ class NotificationsIT {
 		return jdbc.queryForObject("SELECT read_at FROM notifications WHERE id = ?", Timestamp.class, notification);
 	}
 
+	private Timestamp deletedAt(UUID notification) {
+		return jdbc.queryForObject("SELECT deleted_at FROM notifications WHERE id = ?", Timestamp.class, notification);
+	}
+
 	private MvcTestResult list(UUID recipient) {
 		return mvc.get().uri(NOTIFICATIONS).with(as(recipient)).exchange();
 	}
 
 	private MvcTestResult read(UUID recipient, UUID notification) {
 		return mvc.post().uri(NOTIFICATIONS + "/" + notification + "/read").with(as(recipient)).exchange();
+	}
+
+	private MvcTestResult dismiss(UUID recipient, UUID notification) {
+		return mvc.delete().uri(NOTIFICATIONS + "/" + notification).with(as(recipient)).exchange();
 	}
 
 	private static String content(MvcTestResult result) {

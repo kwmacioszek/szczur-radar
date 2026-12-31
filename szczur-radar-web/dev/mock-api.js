@@ -108,9 +108,13 @@
  * NOTIFICATIONS (the bell; MODE 'loading' and 'error' apply first), like notifications/api/NotificationController.java:
  *       'unread' 5 unread (notifications 1–5, about runs 3, 4, 5, 7, 8) and 1 read (6, about run 9), the
  *                default; a read one stays read until the mock is installed again
- *                (POST /api/admin/notifications/<notification N>/read and …/notifications/read → 204; a malformed id 400),
- *       'none'   no notifications (unread 0),
- *       'error'  500.
+ *                (POST /api/admin/notifications/<notification N>/read and …/notifications/read → 204; a malformed id 400);
+ *                DELETE /api/admin/notifications/<notification N> dismisses a read one: 204, also when repeated, and it is
+ *                off the list until the mock is installed again; an unread one is 409 notification_unread and stays, an
+ *                unknown one 404 not_found, a malformed id 400,
+ *       'none'   no notifications (unread 0; reading or dismissing one is 404 not_found),
+ *       'error'  500,
+ *       'dismiss-error' the list of 'unread', but dismissing a read one is 500 and it stays.
  * Failed posts (/api/admin/posts/failed?page&size, like posts/api/FailedPostController.java; failed posts 1 and 2
  * failed, 3 dead, 4 on hold, each attempt with its violations; posts 1 and 3 are Wykop's, channel gielda, posts 2 and 4
  * Reddit's, channel stocks). POST /api/admin/posts/restore {postIds} answers like posts/api/DeadPostController.java: each named post that is
@@ -228,7 +232,7 @@ async (page, modes = {}) => {
   // The modes and their values, the first one the default (src/contract/mockModes.ts has the same table).
   const MODE_VALUES = {
     MODE: ['data', 'loading', 'error', 'empty', 'loading-next', 'error-next', 'raw-loading', 'raw-error'],
-    NOTIFICATIONS: ['unread', 'none', 'error'],
+    NOTIFICATIONS: ['unread', 'none', 'error', 'dismiss-error'],
     AUTH: ['admin', 'user', 'anonymous'],
     LOGIN: ['ok', 'invalid', 'limited'],
     START: ['accepted', 'busy', 'not_configured'],
@@ -411,8 +415,9 @@ async (page, modes = {}) => {
     }),
   ]
   // Notifications as notifications/api/NotificationController.java answers them, about the runs above; reading one
-  // (or all) is kept until the mock is installed again.
+  // (or all) and dismissing a read one are kept until the mock is installed again.
   const readIds = new Set()
+  const deletedIds = new Set()
   const notifiedRun = (r) => ({ id: r.id, kind: r.kind, status: r.status, interruptionCause: r.interruptionCause,
     attentionReasons: r.attentionReasons, finishedAt: r.finishedAt, assessedFailed: r.assessedFailed, dead: r.dead,
     processingErrors: r.processingErrors, skipped: r.skipped, error: r.error })
@@ -1037,10 +1042,10 @@ async (page, modes = {}) => {
     }
     if (p === '/api/admin/notifications') {
       if (NOTIFICATIONS === 'error') return json(route, { detail: 'internal_error' }, 500)
-      const items = NOTIFICATIONS === 'none' ? [] : allNotifications()
+      const items = NOTIFICATIONS === 'none' ? [] : allNotifications().filter((n) => !deletedIds.has(n.id))
       return json(route, { unread: items.filter((n) => !n.readAt).length, items })
     }
-    if (p === '/api/admin/notifications/read') {
+    if (p === '/api/admin/notifications/read' && method === 'POST') {
       allNotifications().forEach((n) => readIds.add(n.id))
       return fulfill(route, { status: 204 })
     }
@@ -1050,6 +1055,18 @@ async (page, modes = {}) => {
       if (!UUID.test(id)) return invalid(route)
       if (NOTIFICATIONS === 'none' || !allNotifications().some((n) => n.id === id)) return json(route, { detail: 'not_found' }, 404)
       readIds.add(id)
+      return fulfill(route, { status: 204 })
+    }
+    const notificationPath = p.match(/^\/api\/admin\/notifications\/([^/]+)$/)
+    if (notificationPath && method === 'DELETE') {
+      const id = decodeURIComponent(notificationPath[1])
+      if (!UUID.test(id)) return invalid(route)
+      if (deletedIds.has(id)) return fulfill(route, { status: 204 })
+      const found = NOTIFICATIONS === 'none' ? undefined : allNotifications().find((n) => n.id === id)
+      if (!found) return json(route, { detail: 'not_found' }, 404)
+      if (!found.readAt) return json(route, { detail: 'notification_unread' }, 409)
+      if (NOTIFICATIONS === 'dismiss-error') return json(route, { detail: 'internal_error' }, 500)
+      deletedIds.add(id)
       return fulfill(route, { status: 204 })
     }
     if (p === '/api/admin/posts/failed') {

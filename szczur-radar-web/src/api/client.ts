@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'activation_link_invalid'
   | 'password_policy'
   | 'pipeline_busy'
+  | 'notification_unread'
   | 'post_dead'
   | 'post_not_found'
   | 'source_not_configured'
