@@ -144,12 +144,13 @@ describe('notificationsStore', () => {
     ['one', () => markNotificationAsRead('a'), 1, [true, false]],
     ['every', () => markAllNotificationsAsRead(), 0, [true, true]],
   ] as const)(
-    'drops a read started before marking %s read, and reads again on the next refresh',
+    'drops a read started before marking %s read, and reads again once it is marked',
     async (_which, mark, unread, read) => {
       vi.mocked(fetchNotifications).mockResolvedValue(list([notification('a'), notification('b')]))
       await loadNotifications()
       const older = pending()
       void loadNotifications()
+      const again = pending()
 
       await mark()
       older.answer(list([notification('a'), notification('b')]))
@@ -157,11 +158,68 @@ describe('notificationsStore', () => {
       expect(unreadNotifications.value).toBe(unread)
       expect(notifications.value.map((item) => item.readAt !== null)).toEqual(read)
 
-      vi.advanceTimersByTime(FRESH_MS)
-      refreshNotifications()
+      // The dropped read is replaced at once, not only by the next poll.
       expect(fetchNotifications).toHaveBeenCalledTimes(3)
+      again.answer(list([notification('new')]))
+      await settle()
+      expect(notifications.value.map((item) => item.id)).toEqual(['new'])
     },
   )
+
+  it('replaces the read after a dismissal when marking every one read ends during it', async () => {
+    const before = [notification('a'), notification('b', READ_AT)]
+    vi.mocked(fetchNotifications).mockResolvedValue(list(before))
+    await loadNotifications()
+    let marked: () => void = () => {}
+    vi.mocked(markAllNotificationsRead).mockReturnValueOnce(new Promise((resolve) => (marked = () => resolve())))
+    const dismissal = pendingDismissal()
+    const dismissing = dismissNotificationById('b')
+    const marking = markAllNotificationsAsRead()
+
+    const stale = pending()
+    dismissal.answer()
+    await dismissing
+    pending()
+    marked()
+    await marking
+    expect(unreadNotifications.value).toBe(0)
+
+    // The server took this answer before the mark.
+    stale.answer(list([notification('a')]))
+    await settle()
+    expect(unreadNotifications.value).toBe(0)
+    expect(notifications.value.map((item) => item.readAt !== null)).toEqual([true])
+    expect(fetchNotifications).toHaveBeenCalledTimes(3)
+  })
+
+  it('counts a marked notification once when a read answered meanwhile already shows it read', async () => {
+    vi.mocked(fetchNotifications).mockResolvedValue(list([notification('a'), notification('b')], 7))
+    await loadNotifications()
+    let marked: () => void = () => {}
+    vi.mocked(markNotificationRead).mockReturnValueOnce(new Promise((resolve) => (marked = () => resolve())))
+    const marking = markNotificationAsRead('a')
+    vi.mocked(fetchNotifications).mockResolvedValueOnce(list([notification('a', READ_AT), notification('b')], 6))
+    await loadNotifications()
+
+    pending()
+    marked()
+    await marking
+    expect(unreadNotifications.value).toBe(6)
+  })
+
+  it('reads the list again after a refused dismissal that dropped a read', async () => {
+    vi.mocked(fetchNotifications).mockResolvedValue(list([notification('a', READ_AT), notification('b', READ_AT)]))
+    await loadNotifications()
+    // The read that fills the list after the first dismissal is still under way when the second one starts.
+    pending()
+    await dismissNotificationById('a')
+    vi.mocked(dismissNotification).mockRejectedValueOnce(new ApiError(500, 'internal_error'))
+    vi.mocked(fetchNotifications).mockResolvedValue(list([notification('b', READ_AT), notification('older', READ_AT)]))
+
+    await expect(dismissNotificationById('b')).rejects.toThrow(ApiError)
+    await settle()
+    expect(notifications.value.map((item) => item.id)).toEqual(['b', 'older'])
+  })
 
   it('forgets the list on a reset and drops an answer or a mark that arrives after it', async () => {
     await loadNotifications()

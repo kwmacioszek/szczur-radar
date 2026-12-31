@@ -71,19 +71,26 @@ function holdsFocus(): boolean {
   return open.value && (active === null || active === document.body || !!panel.value?.contains(active))
 }
 
-/** Focuses the first control of the row at `index`: its link, else its "Usuń"; the bell without such a row or control. */
-function focusItem(index: number): void {
-  const control = list.value?.children[index]?.querySelector<HTMLElement>('a, button')
+/** Focuses the first control matching `selector` in the notification's row; the bell without such a row or control. */
+function focusInRow(notificationId: string | undefined, selector: string): void {
+  const index = props.items.findIndex((item) => item.id === notificationId)
+  const control = list.value?.children[index]?.querySelector<HTMLElement>(selector)
   if (control) control.focus()
   else focusToggle()
 }
 
-/** Focuses "Usuń" of the notification; the bell when it is no longer on the list. */
+/** Focuses the notification's link, else its "Usuń"; the bell when it has neither or is not on the list. */
+function focusItem(notificationId: string | undefined): void {
+  focusInRow(notificationId, 'a, button')
+}
+
+/**
+ * Focuses "Usuń" of the notification; the bell when it is no longer on the list. The focus alone does not scroll to a
+ * button that the message of the failure covers.
+ */
 function focusDismiss(notificationId: string): void {
-  const index = props.items.findIndex((item) => item.id === notificationId)
-  const control = list.value?.children[index]?.querySelector<HTMLElement>('button')
-  if (control) control.focus()
-  else focusToggle()
+  focusInRow(notificationId, 'button')
+  document.activeElement?.scrollIntoView({ block: 'nearest' })
 }
 
 /** The run's kind and the exact time: two notifications of one hour still have different names. */
@@ -177,7 +184,7 @@ defineExpose({ focusToggle, holdsFocus, focusItem, focusDismiss })
       <StatusMessage v-if="props.markAllFailed" tone="error" class="message">
         Nie udało się oznaczyć powiadomień jako przeczytanych.
       </StatusMessage>
-      <StatusMessage v-if="props.dismissFailed" tone="error" class="message">
+      <StatusMessage v-if="props.dismissFailed" tone="error" class="message dismiss-error">
         Nie udało się usunąć powiadomienia.
       </StatusMessage>
       <p v-if="props.state === 'loading'" class="loading">Wczytywanie…</p>
@@ -288,6 +295,15 @@ defineExpose({ focusToggle, holdsFocus, focusItem, focusDismiss })
   margin-block: var(--space-3);
 }
 
+/* "Usuń" may stand far down a scrolled list: its message stays at the top of the panel, over the list. The margin the
+   button is scrolled into view with (.dismiss) keeps it out from under the message. Over the panel's padding, so no
+   strip of the list shows above it. */
+.panel .dismiss-error {
+  position: sticky;
+  top: calc(-1 * var(--space-3));
+  z-index: 1;
+}
+
 .items {
   margin: 0;
   padding: 0;
@@ -345,6 +361,8 @@ a.item:hover {
   border-color: transparent;
   color: var(--text);
   font-size: var(--font-size-sm);
+  /* Two lines of the message of a failure at 320 px, with its margins. */
+  scroll-margin-top: 6rem;
 }
 
 .dismiss:hover:not(:disabled) {

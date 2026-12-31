@@ -103,6 +103,8 @@ describe('NotificationBell', () => {
     vi.mocked(dismissNotification).mockReset().mockResolvedValue(undefined)
     // The router scrolls to the top on a path change (router/scroll.ts); jsdom does not implement scrolling.
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    // Nor this one: "Usuń" of a failed dismissal is scrolled out from under the message.
+    Element.prototype.scrollIntoView = vi.fn()
   })
 
   afterEach(() => {
@@ -454,6 +456,7 @@ describe('NotificationBell', () => {
       const again = dismissButton(wrapper, '10:02')
       expect(again.attributes('disabled')).toBeUndefined()
       expect(document.activeElement).toBe(again.element)
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([again.element])
 
       const second = pendingDismissal()
       await press(again)
@@ -502,6 +505,45 @@ describe('NotificationBell', () => {
       expect(rowIds(wrapper)).toEqual(['new', 'b', 'older'])
       expect(wrapper.find('a.item[href="/admin/runs/run-b"]').element).toBe(link)
       expect(document.activeElement).toBe(link)
+    })
+
+    it('moves the focus to the next one also when a new one came above it during the dismissal', async () => {
+      const request = pendingDismissal()
+      const { wrapper } = await openBell([read('a', 3), read('b', 2)])
+      await press(dismissButton(wrapper, '10:03'))
+      vi.mocked(fetchNotifications).mockResolvedValueOnce(list([notification('new'), read('a', 3), read('b', 2)]))
+      await loadNotifications()
+      await flushPromises()
+      expect(rowIds(wrapper)).toEqual(['new', 'a', 'b'])
+
+      request.resolve()
+      await flushPromises()
+
+      expect(rowIds(wrapper)).toEqual(['new', 'b'])
+      expect(document.activeElement).toBe(wrapper.find('a.item[href="/admin/runs/run-b"]').element)
+    })
+
+    it('forgets a failure once the list is closed, and says one that came after that on the next opening', async () => {
+      vi.mocked(dismissNotification).mockRejectedValueOnce(new ApiError(500, 'internal_error'))
+      vi.mocked(markAllNotificationsRead).mockRejectedValueOnce(new ApiError(500, 'internal_error'))
+      const { wrapper } = await openBell([notification('unread'), read('a', 1)])
+      await press(dismissButton(wrapper, '10:01'))
+      await button(wrapper, 'Oznacz wszystkie jako przeczytane').trigger('click')
+      await flushPromises()
+      expect(panel(wrapper).findAll('[role="alert"]')).toHaveLength(2)
+
+      await open(wrapper)
+      await open(wrapper)
+      expect(bell(wrapper).attributes('aria-expanded')).toBe('true')
+      expect(panel(wrapper).find('[role="alert"]').exists()).toBe(false)
+
+      const late = pendingDismissal()
+      await press(dismissButton(wrapper, '10:01'))
+      await open(wrapper)
+      late.reject()
+      await flushPromises()
+      await open(wrapper)
+      expect(panel(wrapper).find('[role="alert"]').text()).toBe(FAILED)
     })
 
     it.each(['resolve', 'reject'] as const)(

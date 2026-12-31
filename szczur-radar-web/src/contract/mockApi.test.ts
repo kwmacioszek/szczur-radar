@@ -754,6 +754,7 @@ const ROWS: Row[] = [
   { name: 'dismissing an unknown notification', method: 'DELETE', path: `/api/admin/notifications/${UNKNOWN}`, status: 404, detail: 'not_found' },
   { name: 'dismissing in NOTIFICATIONS none', constants: { NOTIFICATIONS: 'none' }, method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 404, detail: 'not_found' },
   { name: 'dismissing an unread notification', method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_1}`, status: 409, detail: 'notification_unread' },
+  { name: 'dismissing in NOTIFICATIONS dismiss-error', constants: { NOTIFICATIONS: 'dismiss-error' }, method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 500, detail: 'internal_error' },
   { name: 'dismissing a read notification', method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 204 },
   { name: 'dismissing a dismissed notification', given: [{ method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 204 }], method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 204 },
   { name: 'reading a dismissed notification', given: [{ method: 'DELETE', path: `/api/admin/notifications/${NOTIFICATION_READ}`, status: 204 }], method: 'POST', path: `/api/admin/notifications/${NOTIFICATION_READ}/read`, status: 204 },

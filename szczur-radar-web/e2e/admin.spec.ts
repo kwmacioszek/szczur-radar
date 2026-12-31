@@ -163,6 +163,32 @@ test('przeczytane powiadomienie usuwa się z dzwonka i nie wraca po przeładowan
   await expect(dismiss).toHaveCount(0)
 })
 
+test.describe('usuwanie powiadomienia się nie udaje', () => {
+  // A low window: the six notifications do not fit in the panel, and the read one is the last.
+  test.use({ modes: { NOTIFICATIONS: 'dismiss-error' }, viewport: { width: 375, height: 500 } })
+
+  test('komunikat o nieudanym usunięciu widać także na dole przewiniętej listy', async ({ page }) => {
+    await page.goto('/admin')
+    const banner = page.getByRole('banner')
+    const panel = banner.getByRole('region', { name: 'Powiadomienia', exact: true })
+    const dismiss = panel.getByRole('button', { name: 'Usuń powiadomienie: zakres dat, 13.10.2026, 02:52', exact: true })
+    const title = panel.getByText('Powiadomienia', { exact: true })
+    await banner.getByRole('button', { name: 'Powiadomienia, 5 nieprzeczytanych', exact: true }).click()
+    await dismiss.focus()
+    await expect(title).not.toBeInViewport()
+
+    await page.keyboard.press('Space')
+
+    const alert = panel.getByRole('alert')
+    await expect(alert).toHaveText('Nie udało się usunąć powiadomienia.')
+    await expect(alert).toBeInViewport({ ratio: 1 })
+    // The list is still scrolled, the notification stays, and its button has the focus back.
+    await expect(title).not.toBeInViewport()
+    await expect(dismiss).toBeFocused()
+    await expect(dismiss).toBeInViewport({ ratio: 1 })
+  })
+})
+
 test.describe('części panelu', () => {
   const region = (page: Page, name: string) => page.getByRole('main').getByRole('region', { name, exact: true })
   const parts = (page: Page) => page.getByRole('main').getByRole('navigation', { name: 'Panel admina', exact: true })

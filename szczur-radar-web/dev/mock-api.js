@@ -113,7 +113,8 @@
  *                off the list until the mock is installed again; an unread one is 409 notification_unread and stays, an
  *                unknown one 404 not_found, a malformed id 400,
  *       'none'   no notifications (unread 0; reading or dismissing one is 404 not_found),
- *       'error'  500.
+ *       'error'  500,
+ *       'dismiss-error' the list of 'unread', but dismissing a read one is 500 and it stays.
  * Failed posts (/api/admin/posts/failed?page&size, like posts/api/FailedPostController.java; failed posts 1 and 2
  * failed, 3 dead, 4 on hold, each attempt with its violations; posts 1 and 3 are Wykop's, channel gielda, posts 2 and 4
  * Reddit's, channel stocks). POST /api/admin/posts/restore {postIds} answers like posts/api/DeadPostController.java: each named post that is
@@ -231,7 +232,7 @@ async (page, modes = {}) => {
   // The modes and their values, the first one the default (src/contract/mockModes.ts has the same table).
   const MODE_VALUES = {
     MODE: ['data', 'loading', 'error', 'empty', 'loading-next', 'error-next', 'raw-loading', 'raw-error'],
-    NOTIFICATIONS: ['unread', 'none', 'error'],
+    NOTIFICATIONS: ['unread', 'none', 'error', 'dismiss-error'],
     AUTH: ['admin', 'user', 'anonymous'],
     LOGIN: ['ok', 'invalid', 'limited'],
     START: ['accepted', 'busy', 'not_configured'],
@@ -1064,6 +1065,7 @@ async (page, modes = {}) => {
       const found = NOTIFICATIONS === 'none' ? undefined : allNotifications().find((n) => n.id === id)
       if (!found) return json(route, { detail: 'not_found' }, 404)
       if (!found.readAt) return json(route, { detail: 'notification_unread' }, 409)
+      if (NOTIFICATIONS === 'dismiss-error') return json(route, { detail: 'internal_error' }, 500)
       deletedIds.add(id)
       return fulfill(route, { status: 204 })
     }

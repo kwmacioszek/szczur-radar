@@ -8,7 +8,7 @@
 // NotificationMenu draws it. Opening or closing a post over the list is no page change: the posts screen stays
 // (router/screens.ts), so the list is not read again; nor is opening, closing or stepping a target's card over the
 // catalogue of targets, nor a change of the catalogue's address keys.
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AdminNotification } from '../api/notifications'
 import { currentUser } from '../auth/session'
@@ -40,6 +40,13 @@ const markAllFailed = ref(false)
 /** The id of the notification being dismissed. */
 const dismissing = ref<string | null>(null)
 const dismissFailed = ref(false)
+
+// A failure is said until the list is closed; one that comes after that waits for the next opening.
+watch(open, (isOpen) => {
+  if (isOpen) return
+  markAllFailed.value = false
+  dismissFailed.value = false
+})
 
 /** Reads the list again unless it is fresh, while an admin is logged in (not on the way to /login after a logout). */
 function refresh(): void {
@@ -83,12 +90,13 @@ async function markAll(): Promise<void> {
 /**
  * Dismisses a read notification; while one is being dismissed another "Usuń" does nothing. The pressed button is
  * disabled meanwhile and then gone, so the focus is put back by hand, unless the admin has moved it out of the panel or
- * closed it: on success to the next notification, which now stands at the same place (the bell without one), on failure
- * to the same button.
+ * closed it: on success to the notification that was next (the bell without one), on failure to the same button. The next
+ * one is kept by its id: a read answered meanwhile may put a new one above it.
  */
 async function dismiss(notification: AdminNotification): Promise<void> {
   if (dismissing.value !== null) return
   const index = notifications.value.findIndex((item) => item.id === notification.id)
+  const next = notifications.value[index + 1]?.id
   dismissing.value = notification.id
   dismissFailed.value = false
   try {
@@ -102,7 +110,7 @@ async function dismiss(notification: AdminNotification): Promise<void> {
   await nextTick()
   if (!menu.value?.holdsFocus()) return
   if (dismissFailed.value) menu.value.focusDismiss(notification.id)
-  else menu.value.focusItem(index)
+  else menu.value.focusItem(next)
 }
 
 let removeAfterEach: (() => void) | undefined
